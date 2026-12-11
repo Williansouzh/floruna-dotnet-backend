@@ -220,6 +220,13 @@ public sealed class CouponsController(ISender sender) : ApiController
         return result.IsSuccess ? Ok(new { success = true }) : Failure(result.Error);
     }
 
+    /// <summary>Usos, receita e clientes únicos de um cupom (admin).</summary>
+    [HttpGet("{id:guid}/performance")]
+    [Authorize(Roles = Roles.Admins)]
+    [ProducesResponseType<CouponPerformanceResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Performance(Guid id, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new GetCouponPerformanceQuery(id), cancellationToken), Ok);
+
     /// <summary>Pré-visualização no carrinho. Não consome o cupom.</summary>
     [HttpGet("validate")]
     [AllowAnonymous]

@@ -15,6 +15,17 @@ internal sealed class CommerceQueries(FlorunaDbContext db) : ICouponQueries, IDe
     public async Task<IReadOnlyList<CouponResponse>> ListAsync(CancellationToken cancellationToken) =>
         (await db.Coupons.AsNoTracking().OrderByDescending(c => c.CreatedAt).ToListAsync(cancellationToken)).Select(CouponResponse.From).ToList();
 
+    public async Task<CouponPerformanceTotals> PerformanceAsync(Guid couponId, CancellationToken cancellationToken)
+    {
+        var redemptions = db.CouponRedemptions.AsNoTracking().Where(r => r.CouponId == couponId);
+        var totals = await redemptions
+            .GroupBy(_ => 1)
+            .Select(g => new { Uses = g.Count(), Revenue = g.Sum(r => r.OrderTotalCents), Discount = g.Sum(r => r.DiscountCents) })
+            .FirstOrDefaultAsync(cancellationToken);
+        var customers = await redemptions.Where(r => r.Email != string.Empty).Select(r => r.Email).Distinct().CountAsync(cancellationToken);
+        return new CouponPerformanceTotals(totals?.Uses ?? 0, totals?.Revenue ?? 0, totals?.Discount ?? 0, customers);
+    }
+
     public async Task<IReadOnlyList<ZoneResponse>> ZonesAsync(CancellationToken cancellationToken) =>
         (await db.DeliveryZones.AsNoTracking().OrderBy(z => z.ZipStart).ToListAsync(cancellationToken)).Select(ZoneResponse.From).ToList();
 
