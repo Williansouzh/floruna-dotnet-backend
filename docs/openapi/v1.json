@@ -10161,6 +10161,146 @@
         ]
       }
     },
+    "/api/v1/delivery-log/notifications": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "State",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "OrderId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Mensagens ao cliente e seu estado de entrega (at\u00E9 200, mais recentes primeiro).",
+        "tags": [
+          "DeliveryLog"
+        ]
+      }
+    },
+    "/api/v1/delivery-log/notifications/{id}/attempts": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Tentativas de entrega de uma mensagem.",
+        "tags": [
+          "DeliveryLog"
+        ]
+      }
+    },
+    "/api/v1/delivery-log/webhooks": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "State",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "EventType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Entregas de webhook e seu estado.",
+        "tags": [
+          "DeliveryLog"
+        ]
+      }
+    },
+    "/api/v1/delivery-log/webhooks/{id}/attempts": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Tentativas de uma entrega de webhook.",
+        "tags": [
+          "DeliveryLog"
+        ]
+      }
+    },
     "/api/v1/delivery-promises/quote": {
       "post": {
         "requestBody": {
@@ -15845,6 +15985,9 @@
     },
     {
       "name": "CustomQuotes"
+    },
+    {
+      "name": "DeliveryLog"
     },
     {
       "name": "Events"

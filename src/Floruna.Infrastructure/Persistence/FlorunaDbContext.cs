@@ -143,6 +143,12 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Fulfillments.StateTransition> StateTransitions => Set<Domain.Fulfillments.StateTransition>();
 
+    public DbSet<Domain.Communications.Notification> Notifications => Set<Domain.Communications.Notification>();
+
+    public DbSet<Domain.Communications.WebhookDelivery> WebhookDeliveries => Set<Domain.Communications.WebhookDelivery>();
+
+    public DbSet<Domain.Communications.DeliveryAttempt> DeliveryAttempts => Set<Domain.Communications.DeliveryAttempt>();
+
     public DbSet<Domain.Operations.AppLog> AppLogs => Set<Domain.Operations.AppLog>();
 
     public DbSet<Domain.Availability.AvailabilityQuote> AvailabilityQuotes => Set<Domain.Availability.AvailabilityQuote>();
