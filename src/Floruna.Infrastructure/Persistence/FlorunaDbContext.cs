@@ -137,6 +137,12 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Production.WasteRecord> WasteRecords => Set<Domain.Production.WasteRecord>();
 
+    public DbSet<Domain.Fulfillments.Fulfillment> Fulfillments => Set<Domain.Fulfillments.Fulfillment>();
+
+    public DbSet<Domain.Fulfillments.DeliveryTask> DeliveryTasks => Set<Domain.Fulfillments.DeliveryTask>();
+
+    public DbSet<Domain.Fulfillments.StateTransition> StateTransitions => Set<Domain.Fulfillments.StateTransition>();
+
     public DbSet<Domain.Operations.AppLog> AppLogs => Set<Domain.Operations.AppLog>();
 
     public DbSet<Domain.Availability.AvailabilityQuote> AvailabilityQuotes => Set<Domain.Availability.AvailabilityQuote>();

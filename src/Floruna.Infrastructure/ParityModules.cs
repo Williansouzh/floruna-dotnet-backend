@@ -28,6 +28,7 @@ internal static class ParityModules
         services.AddSingleton<Application.Operations.IAppLogSink>(sp => sp.GetRequiredService<Operations.AppLogSink>());
         services.AddHostedService(sp => sp.GetRequiredService<Operations.AppLogSink>());
         services.AddScoped<Application.Operations.IAppLogQueries, Operations.AppLogQueries>();
+        services.AddScoped<Domain.Fulfillments.IFulfillmentRepository, Fulfillments.FulfillmentRepository>();
         return services;
     }
 }

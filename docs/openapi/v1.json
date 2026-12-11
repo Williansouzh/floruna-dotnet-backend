@@ -6440,6 +6440,55 @@
         ],
         "type": "object"
       },
+      "TransitionFulfillmentRequest": {
+        "properties": {
+          "courier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedState": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "idempotencyKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetState": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trackingCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "targetState",
+          "expectedState",
+          "idempotencyKey",
+          "reason",
+          "courier",
+          "trackingCode"
+        ],
+        "type": "object"
+      },
       "UpdateCompositionRequest": {
         "properties": {
           "archive": {
@@ -11165,6 +11214,105 @@
         ]
       }
     },
+    "/api/v1/fulfillments": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "State",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Execu\u00E7\u00F5es da loja, por estado.",
+        "tags": [
+          "Fulfillments"
+        ]
+      }
+    },
+    "/api/v1/fulfillments/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Execu\u00E7\u00E3o e suas tarefas de entrega.",
+        "tags": [
+          "Fulfillments"
+        ]
+      }
+    },
+    "/api/v1/fulfillments/{id}/state": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionFulfillmentRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionFulfillmentRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionFulfillmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Move a execu\u00E7\u00E3o. Reenvio da mesma chave n\u00E3o repete efeito; sair para entrega e entregar projetam no pedido.",
+        "tags": [
+          "Fulfillments"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "responses": {
@@ -15703,6 +15851,9 @@
     },
     {
       "name": "Finance"
+    },
+    {
+      "name": "Fulfillments"
     },
     {
       "name": "Health"
