@@ -149,6 +149,22 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Communications.DeliveryAttempt> DeliveryAttempts => Set<Domain.Communications.DeliveryAttempt>();
 
+    public DbSet<Domain.Communications.NotificationTemplate> NotificationTemplates => Set<Domain.Communications.NotificationTemplate>();
+
+    public DbSet<Domain.I18n.TranslationOverride> TranslationOverrides => Set<Domain.I18n.TranslationOverride>();
+
+    public DbSet<Domain.Whatsapp.WhatsappConfig> WhatsappConfigs => Set<Domain.Whatsapp.WhatsappConfig>();
+
+    public DbSet<Domain.Whatsapp.ConversationRef> ConversationRefs => Set<Domain.Whatsapp.ConversationRef>();
+
+    public DbSet<Domain.Integrations.IntegrationConfig> IntegrationConfigs => Set<Domain.Integrations.IntegrationConfig>();
+
+    public DbSet<Domain.Integrations.WebhookSubscription> WebhookSubscriptions => Set<Domain.Integrations.WebhookSubscription>();
+
+    public DbSet<Domain.Fiscal.FiscalProfile> FiscalProfiles => Set<Domain.Fiscal.FiscalProfile>();
+
+    public DbSet<Domain.Fiscal.FiscalDocument> FiscalDocuments => Set<Domain.Fiscal.FiscalDocument>();
+
     public DbSet<Domain.Operations.AppLog> AppLogs => Set<Domain.Operations.AppLog>();
 
     public DbSet<Domain.Availability.AvailabilityQuote> AvailabilityQuotes => Set<Domain.Availability.AvailabilityQuote>();

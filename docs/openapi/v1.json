@@ -557,6 +557,20 @@
         ],
         "type": "object"
       },
+      "CancelFiscalRequest": {
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "CapabilityCatalogResponse": {
         "properties": {
           "capabilities": {
@@ -2341,6 +2355,20 @@
           "role",
           "capabilities",
           "grants"
+        ],
+        "type": "object"
+      },
+      "EraseMyAccountRequest": {
+        "properties": {
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "password"
         ],
         "type": "object"
       },
@@ -4683,6 +4711,27 @@
         ],
         "type": "object"
       },
+      "PublishTemplateRequest": {
+        "properties": {
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "type": "object"
+      },
       "PurchaseInstallmentRequest": {
         "properties": {
           "amount": {
@@ -5349,6 +5398,160 @@
         ],
         "type": "object"
       },
+      "SaveFiscalProfileRequest": {
+        "properties": {
+          "certificateA1": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificatePassword": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cnpj": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "complement": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "csc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cscId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docTypeDefault": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "draftMode": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "environment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inscricaoEstadual": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "neighborhood": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pdvFiscalDefault": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "providerRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "razaoSocial": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regime": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "zipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "draftMode",
+          "environment",
+          "cnpj",
+          "razaoSocial",
+          "inscricaoEstadual",
+          "regime",
+          "certificateA1",
+          "certificatePassword",
+          "csc",
+          "cscId",
+          "providerRef",
+          "docTypeDefault",
+          "pdvFiscalDefault",
+          "street",
+          "number",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "zipCode"
+        ],
+        "type": "object"
+      },
       "SendBouquetPreviewRequest": {
         "properties": {
           "note": {
@@ -5937,6 +6140,27 @@
           "occasions",
           "goal",
           "region"
+        ],
+        "type": "object"
+      },
+      "SubjectContactRequest": {
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "phone"
         ],
         "type": "object"
       },
@@ -6769,6 +6993,44 @@
         ],
         "type": "object"
       },
+      "UpdateIntegrationRequest": {
+        "properties": {
+          "rotateSecret": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "webhookActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "webhookEvents": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "webhookUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "webhookUrl",
+          "webhookActive",
+          "webhookEvents",
+          "rotateSecret"
+        ],
+        "type": "object"
+      },
       "UpdateInventoryItemRequest": {
         "description": "PATCH parcial. \u0060defaultShelfLifeDays: null\u0060 expl\u00EDcito limpa a vida \u00FAtil; ausente mant\u00E9m (por isso o setter marca a presen\u00E7a).",
         "properties": {
@@ -7041,6 +7303,58 @@
         ],
         "type": "object"
       },
+      "UpdateWhatsappConfigRequest": {
+        "properties": {
+          "accessToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "displayNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phoneNumberId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/WhatsappTemplateRequest"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "wabaId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "wabaId",
+          "phoneNumberId",
+          "displayNumber",
+          "accessToken",
+          "templates",
+          "active"
+        ],
+        "type": "object"
+      },
       "UpgradeResponse": {
         "properties": {
           "changed": {
@@ -7061,6 +7375,41 @@
         "required": [
           "checkoutUrl",
           "changed"
+        ],
+        "type": "object"
+      },
+      "UpsertTranslationRequest": {
+        "properties": {
+          "baselineHash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "locale",
+          "key",
+          "value",
+          "baselineHash"
         ],
         "type": "object"
       },
@@ -7239,6 +7588,27 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "WhatsappTemplateRequest": {
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name"
         ],
         "type": "object"
       },
@@ -11600,6 +11970,148 @@
         ]
       }
     },
+    "/api/v1/fiscal/orders/{id}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelFiscalRequest"
+                  }
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelFiscalRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelFiscalRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cancela o documento fiscal autorizado (at\u00E9 30 minutos depois da autoriza\u00E7\u00E3o; motivo com ao menos 15 caracteres).",
+        "tags": [
+          "Fiscal"
+        ]
+      }
+    },
+    "/api/v1/fiscal/orders/{id}/retry": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Refaz a emiss\u00E3o do documento fiscal de um pedido pago.",
+        "tags": [
+          "Fiscal"
+        ]
+      }
+    },
+    "/api/v1/fiscal/profile": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Perfil fiscal (sem segredos), se o plano permite e o que falta para emitir.",
+        "tags": [
+          "Fiscal"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFiscalProfileRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFiscalProfileRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFiscalProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Grava o perfil fiscal. Habilitar com cadastro incompleto \u00E9 recusado e deixa o perfil desabilitado.",
+        "tags": [
+          "Fiscal"
+        ]
+      }
+    },
     "/api/v1/fulfillments": {
       "get": {
         "parameters": [
@@ -11776,6 +12288,199 @@
         "summary": "Readiness: as depend\u00EAncias (banco) respondem.",
         "tags": [
           "Health"
+        ]
+      }
+    },
+    "/api/v1/i18n/api-baseline": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cat\u00E1logo em arquivo da API (e-mails), para o painel.",
+        "tags": [
+          "I18n"
+        ]
+      }
+    },
+    "/api/v1/i18n/overrides": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Tradu\u00E7\u00F5es publicadas para um idioma. P\u00FAblico: \u00E9 o texto da interface, que o front precisa antes de haver sess\u00E3o.",
+        "tags": [
+          "I18n"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertTranslationRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertTranslationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertTranslationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Publica uma tradu\u00E7\u00E3o.",
+        "tags": [
+          "I18n"
+        ]
+      }
+    },
+    "/api/v1/i18n/overrides/managed": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Overrides com metadados, para o painel.",
+        "tags": [
+          "I18n"
+        ]
+      }
+    },
+    "/api/v1/i18n/overrides/{locale}/{key}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "locale",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Remove a tradu\u00E7\u00E3o; o baseline volta a valer.",
+        "tags": [
+          "I18n"
+        ]
+      }
+    },
+    "/api/v1/integrations": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Configura\u00E7\u00E3o de webhooks da loja.",
+        "tags": [
+          "Integrations"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIntegrationRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIntegrationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIntegrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Atualiza endpoint, eventos ou gira o segredo. O segredo novo aparece uma \u00FAnica vez, na resposta.",
+        "tags": [
+          "Integrations"
         ]
       }
     },
@@ -12535,6 +13240,94 @@
         "summary": "Faturamento di\u00E1rio dos \u00FAltimos N dias (1\u201390, padr\u00E3o 30). Como no Nest, o corpo \u00E9 \u0060{ data: [...] }\u0060 dentro do envelope.",
         "tags": [
           "Metrics"
+        ]
+      }
+    },
+    "/api/v1/notification-templates": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Vers\u00E3o em uso de cada texto de comunica\u00E7\u00E3o.",
+        "tags": [
+          "NotificationTemplates"
+        ]
+      }
+    },
+    "/api/v1/notification-templates/{key}": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishTemplateRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishTemplateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Publica a pr\u00F3xima vers\u00E3o do texto. A anterior continua leg\u00EDvel para as notifica\u00E7\u00F5es j\u00E1 enviadas.",
+        "tags": [
+          "NotificationTemplates"
+        ]
+      }
+    },
+    "/api/v1/notification-templates/{key}/versions": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Hist\u00F3rico de vers\u00F5es de um texto.",
+        "tags": [
+          "NotificationTemplates"
         ]
       }
     },
@@ -13579,6 +14372,130 @@
         },
         "tags": [
           "PlatformOutbox"
+        ]
+      }
+    },
+    "/api/v1/privacy/me/erase": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseMyAccountRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseMyAccountRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseMyAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Exclui a conta do cliente e anonimiza seus pedidos.",
+        "tags": [
+          "Privacy"
+        ]
+      }
+    },
+    "/api/v1/privacy/me/export": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Exporta todos os dados do cliente autenticado.",
+        "tags": [
+          "Privacy"
+        ]
+      }
+    },
+    "/api/v1/privacy/subjects/erase": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectContactRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectContactRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Anonimiza pedidos e remove conta/inscri\u00E7\u00F5es de um titular (painel).",
+        "tags": [
+          "Privacy"
+        ]
+      }
+    },
+    "/api/v1/privacy/subjects/export": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectContactRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectContactRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Exporta os dados de um titular por e-mail/telefone (painel).",
+        "tags": [
+          "Privacy"
         ]
       }
     },
@@ -16334,6 +17251,93 @@
           "Permissions"
         ]
       }
+    },
+    "/api/v1/whatsapp/config": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Configura\u00E7\u00E3o do canal (sem o token).",
+        "tags": [
+          "Whatsapp"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappConfigRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappConfigRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Atualiza a configura\u00E7\u00E3o do canal. O token \u00E9 guardado cifrado e nunca devolvido; ativar exige WABA, n\u00FAmero e token.",
+        "tags": [
+          "Whatsapp"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/conversations": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "State",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Conversas do canal e em que m\u00E3os elas est\u00E3o.",
+        "tags": [
+          "Whatsapp"
+        ]
+      }
     }
   },
   "tags": [
@@ -16413,10 +17417,19 @@
       "name": "Finance"
     },
     {
+      "name": "Fiscal"
+    },
+    {
       "name": "Fulfillments"
     },
     {
       "name": "Health"
+    },
+    {
+      "name": "I18n"
+    },
+    {
+      "name": "Integrations"
     },
     {
       "name": "InventoryItems"
@@ -16431,6 +17444,9 @@
       "name": "Metrics"
     },
     {
+      "name": "NotificationTemplates"
+    },
+    {
       "name": "Operations"
     },
     {
@@ -16441,6 +17457,9 @@
     },
     {
       "name": "Permissions"
+    },
+    {
+      "name": "Privacy"
     },
     {
       "name": "Settings"
@@ -16477,6 +17496,9 @@
     },
     {
       "name": "Users"
+    },
+    {
+      "name": "Whatsapp"
     }
   ]
 }

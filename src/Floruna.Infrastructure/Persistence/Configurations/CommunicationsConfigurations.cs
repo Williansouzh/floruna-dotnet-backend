@@ -63,3 +63,21 @@ internal sealed class DeliveryAttemptConfiguration : IEntityTypeConfiguration<De
         builder.HasOne<Tenant>().WithMany().HasForeignKey(a => a.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class NotificationTemplateConfiguration : IEntityTypeConfiguration<NotificationTemplate>
+{
+    public void Configure(EntityTypeBuilder<NotificationTemplate> builder)
+    {
+        builder.ToTable("notification_templates");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.Key).HasMaxLength(60).IsRequired();
+        builder.Property(t => t.Subject).HasMaxLength(NotificationTemplate.MaxSubject).IsRequired();
+        builder.Property(t => t.Body).HasMaxLength(NotificationTemplate.MaxBody).IsRequired();
+        builder.Property(t => t.Source).HasMaxLength(16).IsRequired();
+        builder.HasIndex(t => new { t.TenantId, t.Key, t.Version }).IsUnique();
+        // Uma versão em uso por chave: o banco decide a corrida entre dois publicadores.
+        builder.HasIndex(t => new { t.TenantId, t.Key }).IsUnique().HasFilter("active");
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(t => t.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

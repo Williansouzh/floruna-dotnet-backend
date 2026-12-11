@@ -3,7 +3,7 @@
 Gerado por `tools/api_parity.py` a partir dos dois `openapi.json` (método + caminho; parâmetros normalizados).
 Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a API .NET no BFF.
 
-**Cobertura geral: 260 de 282 operações do Nest (92%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
+**Cobertura geral: 281 de 282 operações do Nest (100%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
 
 | Módulo | Nest | Já no .NET | % | Situação |
 |---|---:|---:|---:|---|
@@ -31,17 +31,22 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `delivery-zones` | 5 | 5 | 100% | pronto para rotear |
 | `events` | 7 | 7 | 100% | pronto para rotear |
 | `finance` | 17 | 17 | 100% | pronto para rotear |
+| `fiscal` | 4 | 4 | 100% | pronto para rotear |
 | `fulfillments` | 3 | 3 | 100% | pronto para rotear |
 | `health` | 3 | 3 | 100% | pronto para rotear |
+| `i18n` | 5 | 5 | 100% | pronto para rotear |
+| `integrations` | 2 | 2 | 100% | pronto para rotear |
 | `inventory-items` | 6 | 6 | 100% | pronto para rotear |
 | `inventory-source` | 3 | 3 | 100% | pronto para rotear |
 | `loyalty` | 9 | 9 | 100% | pronto para rotear |
 | `metrics` | 4 | 4 | 100% | pronto para rotear |
+| `notification-templates` | 3 | 3 | 100% | pronto para rotear |
 | `operations` | 2 | 2 | 100% | pronto para rotear |
 | `orders` | 13 | 13 | 100% | pronto para rotear |
 | `payments` | 4 | 4 | 100% | pronto para rotear |
 | `permissions` | 1 | 1 | 100% | pronto para rotear |
 | `pickup-points` | 5 | 5 | 100% | pronto para rotear |
+| `privacy` | 4 | 4 | 100% | pronto para rotear |
 | `products` | 6 | 6 | 100% | pronto para rotear |
 | `reviews` | 11 | 11 | 100% | pronto para rotear |
 | `settings` | 3 | 3 | 100% | pronto para rotear |
@@ -53,13 +58,8 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `substitutions` | 5 | 5 | 100% | pronto para rotear |
 | `tenants` | 20 | 20 | 100% | pronto para rotear |
 | `users` | 9 | 9 | 100% | pronto para rotear |
+| `whatsapp` | 3 | 3 | 100% | pronto para rotear |
 | `campaigns` | 8 | 7 | 87% | parcial |
-| `fiscal` | 4 | 0 | 0% | não portado |
-| `i18n` | 5 | 0 | 0% | não portado |
-| `integrations` | 2 | 0 | 0% | não portado |
-| `notification-templates` | 3 | 0 | 0% | não portado |
-| `privacy` | 4 | 0 | 0% | não portado |
-| `whatsapp` | 3 | 0 | 0% | não portado |
 
 ## Operações do Nest ainda ausentes nos módulos parciais
 
@@ -78,3 +78,11 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 - `GET /api/v1/settings/payments`
 - `PUT /api/v1/settings/payments`
 - `GET /api/v1/substitutions/{}`
+
+## O que ficou de fora nos módulos de comunicação, integrações e fiscal
+
+- **integrations**: o `WebhookSubscription` espelha a configuração, mas o despachante de entrega (assinatura HMAC, tentativas, atualização de `lastDeliveryAt`/`endpointState`) não foi portado; o `WebhookDelivery` do .NET segue só como log. Desvio: reativar o webhook volta o estado para `healthy` (o Nest só voltava na primeira entrega).
+- **fiscal**: portados perfil, retry e cancel. Não foram portados o worker de emissão (outbox `fiscal.emit` + chamada `emit` ao provedor; após o retry o documento fica `pendente`) nem a checagem "N produto(s) ativo(s) sem tributação completa", porque o `Product` do .NET não tem campos fiscais. O cancelamento usa `IFiscalProvider` (HTTP neutro, `Fiscal:ProviderUrl`/`Fiscal:ProviderToken`); sem configuração responde 503.
+- **whatsapp**: só as 3 rotas públicas do contrato (config e conversas); o envio/recebimento de mensagens não existe.
+- **i18n**: os e-mails do .NET ainda não consomem os overrides.
+- **privacy**: contas de fidelidade não são alteradas pela eliminação.

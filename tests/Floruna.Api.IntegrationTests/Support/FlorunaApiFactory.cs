@@ -1,6 +1,9 @@
 using Floruna.Api.Security;
+using Floruna.Application.Fiscal;
+using Floruna.SharedKernel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
@@ -46,6 +49,9 @@ public sealed class FlorunaApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         builder.ConfigureServices(services =>
             services.AddControllers().AddApplicationPart(typeof(ContractProbeController).Assembly));
+
+        // Nenhuma chamada externa de verdade nos testes: o provedor fiscal é um falso, observável pelo teste.
+        builder.ConfigureTestServices(services => services.AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>()));
     }
 }
 
@@ -57,4 +63,18 @@ public sealed class FlorunaApiFactory : WebApplicationFactory<Program>, IAsyncLi
 public sealed class ApiCollection : ICollectionFixture<FlorunaApiFactory>
 {
     public const string Name = "api";
+}
+
+/// <summary>Provedor fiscal falso: guarda o que recebeu e pode ser instruído a falhar.</summary>
+public sealed class FakeFiscalProvider : IFiscalProvider
+{
+    public List<(string ProviderId, string Reason)> Cancellations { get; } = [];
+
+    public bool Fail { get; set; }
+
+    public Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken)
+    {
+        Cancellations.Add((providerId, reason));
+        return Task.FromResult(Fail ? Result.Failure(Error.Upstream("FISCAL_PROVIDER_ERROR", "Provedor recusou.")) : Result.Success());
+    }
 }

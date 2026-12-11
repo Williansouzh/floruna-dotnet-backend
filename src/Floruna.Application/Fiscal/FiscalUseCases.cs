@@ -1,0 +1,219 @@
+using System.Text.RegularExpressions;
+using Floruna.Application.Abstractions;
+using Floruna.Application.Catalog;
+using Floruna.Application.Messaging;
+using Floruna.Application.Payments;
+using Floruna.Domain.Fiscal;
+using Floruna.Domain.Ordering;
+using Floruna.Domain.Platform;
+using Floruna.SharedKernel;
+using FluentValidation;
+
+namespace Floruna.Application.Fiscal;
+
+/// <summary>Perfil sem os segredos: a tela só sabe se existem (<c>has*</c>).</summary>
+public sealed record FiscalProfileView(
+    string Id, bool Enabled, bool DraftMode, string Environment, string Cnpj, string RazaoSocial, string InscricaoEstadual, string Regime, string CscId, string ProviderRef,
+    string DocTypeDefault, bool PdvFiscalDefault, string Street, string Number, string Complement, string Neighborhood, string City, string State, string ZipCode,
+    string CreatedAt, string UpdatedAt, bool HasCertificate, bool HasCertificatePassword, bool HasCsc)
+{
+    public static FiscalProfileView From(FiscalProfile p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        return new(p.Id.ToString(), p.Enabled, p.DraftMode, p.Environment, p.Cnpj, p.RazaoSocial, p.InscricaoEstadual, p.Regime, p.CscId, p.ProviderRef, p.DocTypeDefault,
+            p.PdvFiscalDefault, p.Street, p.Number, p.Complement, p.Neighborhood, p.City, p.State, p.ZipCode, CatalogMapping.Iso(p.CreatedAt), CatalogMapping.Iso(p.UpdatedAt),
+            p.HasCertificate, p.HasCertificatePassword, p.HasCsc);
+    }
+}
+
+public sealed record FiscalProfileResponse(FiscalProfileView? Profile, bool Allowed, IReadOnlyList<string> Readiness);
+
+public sealed record QueuedResponse(bool Queued);
+
+public sealed record CancelledResponse(bool Cancelled);
+
+public interface IFiscalRepository
+{
+    /// <summary>Perfil da loja, rastreado (null se nunca configurou).</summary>
+    Task<FiscalProfile?> GetProfileAsync(CancellationToken cancellationToken);
+
+    void Add(FiscalProfile profile);
+
+    Task<FiscalDocument?> GetDocumentAsync(Guid orderId, CancellationToken cancellationToken);
+
+    void Add(FiscalDocument document);
+}
+
+/// <summary>Provedor fiscal da PLATAFORMA (um adaptador neutro; o endpoint configurado traduz para Focus, PlugNotas etc.).</summary>
+public interface IFiscalProvider
+{
+    Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken);
+}
+
+public static class FiscalSecretContexts
+{
+    /// <summary>Um contexto por campo: o certificado copiado para o campo da senha não decifra.</summary>
+    public static string Field(TenantId tenantId, string field) => $"fiscal:{tenantId}:{field}";
+}
+
+public sealed record GetFiscalProfileQuery : IQuery<FiscalProfileResponse>;
+
+public sealed record SaveFiscalProfileCommand(
+    bool? Enabled, bool? DraftMode, string? Environment, string? Cnpj, string? RazaoSocial, string? InscricaoEstadual, string? Regime, string? CertificateA1,
+    string? CertificatePassword, string? Csc, string? CscId, string? ProviderRef, string? DocTypeDefault, bool? PdvFiscalDefault, string? Street, string? Number,
+    string? Complement, string? Neighborhood, string? City, string? State, string? ZipCode) : ICommand<FiscalProfileResponse>;
+
+public sealed record RetryFiscalCommand(string OrderId) : ICommand<QueuedResponse>;
+
+public sealed record CancelFiscalCommand(string OrderId, string? Reason) : ICommand<CancelledResponse>;
+
+internal sealed partial class SaveFiscalProfileValidator : AbstractValidator<SaveFiscalProfileCommand>
+{
+    public SaveFiscalProfileValidator()
+    {
+        RuleFor(x => x.Enabled).NotNull();
+        RuleFor(x => x.DraftMode).NotNull();
+        RuleFor(x => x.PdvFiscalDefault).NotNull();
+        RuleFor(x => x.Environment).Must(v => v is not null && FiscalEnvironments.All.Contains(v)).WithMessage("environment deve ser um de: " + string.Join(", ", FiscalEnvironments.All));
+        RuleFor(x => x.Cnpj).NotNull().Matches(Digits14()).WithMessage("cnpj deve ter 14 dígitos.");
+        RuleFor(x => x.RazaoSocial).NotNull().MaximumLength(160);
+        RuleFor(x => x.InscricaoEstadual).NotNull().MaximumLength(30);
+        RuleFor(x => x.Regime).Must(v => v is not null && TaxRegimes.All.Contains(v)).WithMessage("regime deve ser um de: " + string.Join(", ", TaxRegimes.All));
+        RuleFor(x => x.CscId).NotNull();
+        RuleFor(x => x.DocTypeDefault).Must(v => v is not null && FiscalDocTypes.All.Contains(v)).WithMessage("docTypeDefault deve ser um de: " + string.Join(", ", FiscalDocTypes.All));
+        RuleFor(x => x.Street).NotNull();
+        RuleFor(x => x.Number).NotNull();
+        RuleFor(x => x.Neighborhood).NotNull();
+        RuleFor(x => x.City).NotNull();
+        RuleFor(x => x.State).NotNull().Matches(TwoLetters()).WithMessage("state deve ser a UF com duas letras maiúsculas.");
+        RuleFor(x => x.ZipCode).NotNull().Matches(Digits8()).WithMessage("zipCode deve ter 8 dígitos.");
+    }
+
+    [GeneratedRegex(@"^\d{14}$")]
+    private static partial Regex Digits14();
+
+    [GeneratedRegex(@"^[A-Z]{2}$")]
+    private static partial Regex TwoLetters();
+
+    [GeneratedRegex(@"^\d{8}$")]
+    private static partial Regex Digits8();
+}
+
+internal sealed class FiscalHandlers(
+    IFiscalRepository repository, IOrderRepository orders, IFiscalProvider provider, ISecretProtector secrets, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)
+    : IQueryHandler<GetFiscalProfileQuery, FiscalProfileResponse>,
+      ICommandHandler<SaveFiscalProfileCommand, FiscalProfileResponse>,
+      ICommandHandler<RetryFiscalCommand, QueuedResponse>,
+      ICommandHandler<CancelFiscalCommand, CancelledResponse>
+{
+    private bool Allowed => PlanCatalog.For(tenantContext.Tenant?.EffectivePlan ?? TenantPlan.Free).Allows(PlanFeature.Fiscal);
+
+    public async Task<Result<FiscalProfileResponse>> Handle(GetFiscalProfileQuery request, CancellationToken cancellationToken)
+    {
+        var profile = await repository.GetProfileAsync(cancellationToken);
+        return profile is null
+            ? new FiscalProfileResponse(null, Allowed, FiscalProfile.NotConfigured)
+            : new FiscalProfileResponse(FiscalProfileView.From(profile), Allowed, profile.Readiness());
+    }
+
+    public async Task<Result<FiscalProfileResponse>> Handle(SaveFiscalProfileCommand request, CancellationToken cancellationToken)
+    {
+        if (!Allowed)
+        {
+            return FiscalErrors.PlanRequired;
+        }
+
+        var tenantId = tenantContext.RequiredTenantId;
+        var now = clock.GetUtcNow();
+        var existing = await repository.GetProfileAsync(cancellationToken);
+        var profile = existing ?? FiscalProfile.CreateEmpty(tenantId, now);
+
+        // Segredo vazio/ausente mantém o que está guardado; preenchido é cifrado por campo.
+        string? Seal(string field, string? incoming) =>
+            string.IsNullOrWhiteSpace(incoming) ? null : secrets.Protect(incoming.Trim(), FiscalSecretContexts.Field(tenantId, field));
+
+        var applied = profile.Apply(
+            new FiscalProfileInput(
+                request.Enabled!.Value, request.DraftMode!.Value, request.Environment!, request.Cnpj!, request.RazaoSocial!, request.InscricaoEstadual!, request.Regime!, request.CscId!,
+                request.ProviderRef, request.DocTypeDefault!, request.PdvFiscalDefault!.Value, request.Street!, request.Number!, request.Complement, request.Neighborhood!,
+                request.City!, request.State!, request.ZipCode!),
+            new FiscalSecrets(Seal("certificateA1", request.CertificateA1), Seal("certificatePassword", request.CertificatePassword), Seal("csc", request.Csc)),
+            now);
+        if (applied.IsFailure)
+        {
+            return applied.Error;
+        }
+
+        var readiness = profile.Readiness();
+        var incomplete = profile.Enabled && readiness.Count > 0;
+        if (incomplete)
+        {
+            // Habilitar com cadastro incompleto: grava desabilitado e recusa.
+            profile.Disable(now);
+        }
+
+        if (existing is null)
+        {
+            repository.Add(profile);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return incomplete ? FiscalErrors.Incomplete(readiness) : new FiscalProfileResponse(FiscalProfileView.From(profile), true, readiness);
+    }
+
+    public async Task<Result<QueuedResponse>> Handle(RetryFiscalCommand request, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(request.OrderId, out var orderId) || await orders.GetAsync(new OrderId(orderId), cancellationToken) is not { } order)
+        {
+            return FiscalErrors.OrderNotFound;
+        }
+
+        if (order.PaymentStatus != "approved")
+        {
+            return FiscalErrors.OrderNotPaid;
+        }
+
+        var tenantId = tenantContext.RequiredTenantId;
+        var now = clock.GetUtcNow();
+        var document = await repository.GetDocumentAsync(orderId, cancellationToken);
+        if (document is null)
+        {
+            document = FiscalDocument.CreateFor(tenantId, orderId, now);
+            repository.Add(document);
+        }
+
+        // Repetir parte de "rejeitada" (como no Nest); a marcação fica mesmo se a loja não estiver pronta para emitir.
+        document.MarkRejected(now);
+        var profile = await repository.GetProfileAsync(cancellationToken);
+        var queued = Allowed && profile is { IsOperational: true } && document.Request(document.DocType, document.BuyerCnpj, now);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new QueuedResponse(queued);
+    }
+
+    public async Task<Result<CancelledResponse>> Handle(CancelFiscalCommand request, CancellationToken cancellationToken)
+    {
+        var reason = request.Reason?.Trim() ?? string.Empty;
+        if (reason.Length < 15)
+        {
+            return FiscalErrors.ReasonTooShort;
+        }
+
+        var document = Guid.TryParse(request.OrderId, out var orderId) ? await repository.GetDocumentAsync(orderId, cancellationToken) : null;
+        var now = clock.GetUtcNow();
+        var can = document?.CanCancel(now) ?? Result.Failure(FiscalErrors.NoAuthorizedDocument);
+        if (can.IsFailure)
+        {
+            return can.Error;
+        }
+
+        var cancelled = await provider.CancelAsync(document!.ProviderId, reason, cancellationToken);
+        if (cancelled.IsFailure)
+        {
+            return cancelled.Error;
+        }
+
+        document.MarkCancelled(clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new CancelledResponse(true);
+    }
+}

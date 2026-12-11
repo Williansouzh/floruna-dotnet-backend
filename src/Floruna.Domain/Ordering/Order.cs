@@ -282,6 +282,9 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Quando os dados pessoais foram removidos a pedido do titular (LGPD); o registro financeiro permanece.</summary>
+    public DateTimeOffset? PrivacyErasedAt { get; private set; }
+
     /// <summary>
     /// Cria o pedido. Devolve também o token de acesso público EM CLARO (só desta vez):
     /// o banco guarda o hash, então um vazamento da tabela não abre a página dos pedidos.
@@ -394,6 +397,26 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         UpdatedAt = now;
         Raise(new OrderStatusChanged(Id, TenantId, change.From!.Value, target, now));
         return change;
+    }
+
+    /// <summary>Texto que substitui o nome do titular nos pedidos anonimizados.</summary>
+    public const string ErasedName = "Titular removido (LGPD)";
+
+    /// <summary>Estados em que o pedido já não muda mais: só neles os dados pessoais podem ser apagados.</summary>
+    public bool IsSettled => Status is OrderStatus.Entregue or OrderStatus.Cancelado;
+
+    /// <summary>
+    /// Remove a PII (contato, endereço, cartão-mensagem, vínculo com a conta) e mantém o registro financeiro: itens, valores,
+    /// status e trilha de pagamento (obrigação fiscal e contábil).
+    /// </summary>
+    public void ErasePersonalData(DateTimeOffset now)
+    {
+        Customer = new CustomerContact(ErasedName, string.Empty, null);
+        Address = null;
+        GiftCard = null;
+        CustomerId = null;
+        PrivacyErasedAt = now;
+        UpdatedAt = now;
     }
 
     public void PaymentReady(string rail, string pixCode, DateTimeOffset now)
