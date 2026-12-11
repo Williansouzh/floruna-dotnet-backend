@@ -11,6 +11,7 @@ using Floruna.Domain.Ordering;
 using Floruna.Domain.Payments;
 using Floruna.Domain.Platform;
 using Floruna.Domain.Promotions;
+using Floruna.Domain.Settings;
 using Floruna.Infrastructure.Persistence;
 using Floruna.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -60,7 +61,7 @@ public sealed class MigrationReport
 /// <summary>
 /// ETL de UMA loja: Mongo do Nest → PostgreSQL da API .NET, numa transação. Ordem de dependência:
 /// loja → equipe → clientes → catálogo → estoque (saldo de abertura com os lotes, FEFO preservado) → cupons →
-/// zonas → pagamento → pedidos (histórico + intenção de pagamento dos pagos). No fim, CONFERE origem x destino;
+/// zonas → pagamento e configuração da loja → cobrança e storage → pedidos (histórico + intenção de pagamento dos pagos). No fim, CONFERE origem x destino;
 /// se algo não bater, desfaz tudo.
 /// </summary>
 public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db, TenantContext tenantContext, ISecretProtector secrets, TimeProvider clock)
@@ -153,6 +154,7 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             await ImportCatalogAsync(filter, tenantId, report, ct);
             await ImportCouponsAndZonesAsync(filter, tenantId, report, ct);
             await ImportPaymentSettingsAsync(filter, legacyTenant, tenantId, request.NestSettingsKey, report, ct);
+            await ImportBillingAndStorageAsync(filter, tenantId, report, ct);
             await ImportOrdersAsync(filter, tenantId, customers, report, ct);
             ClearDomainEvents(); // histórico importado não dispara e-mail, cashback nem nada
             await db.SaveChangesAsync(ct);
@@ -245,6 +247,33 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             Restore.Set(tenant, nameof(Tenant.CustomDomainVerified), d.Str("customDomainStatus") == "verified");
             Restore.Set(tenant, nameof(Tenant.CustomDomainVerifiedAt), d.Date("customDomainVerifiedAt"));
             Restore.Set(tenant, nameof(Tenant.CustomDomainToken), d.NStr("customDomainToken"));
+        }
+
+        // Publicação e onboarding: sem isto a loja migrada nasceria em rascunho (vitrine "em preparação").
+        Restore.Set(tenant, nameof(Tenant.OnboardingCompleted), d.Bool("onboardingCompleted"));
+        Restore.Set(tenant, nameof(Tenant.GoLiveAt), d.Date("goLiveAt"));
+        if (d.Doc("profile") is { } profile)
+        {
+            Restore.Set(tenant, nameof(Tenant.Profile), new StoreProfile(
+                profile.NStr("personality"), [.. profile.Strings("occasions")], profile.NStr("goal"), profile.Str("region")));
+        }
+
+        tenant.SetSupportedLocales(d.Strings("supportedLocales").Where(StoreLocales.All.Contains));
+
+        // Assinatura na conta da plataforma: o webhook de cobrança acha a loja pelo id do preapproval.
+        Restore.Set(tenant, nameof(Tenant.PlanActivatedAt), d.Date("planActivatedAt"));
+        Restore.Set(tenant, nameof(Tenant.SubscriptionId), d.NStr("mpPreapprovalId"));
+        Restore.Set(tenant, nameof(Tenant.PendingPlan), d.NStr("pendingPlan") switch
+        {
+            "essential" => TenantPlan.Essential,
+            "pro" => TenantPlan.Pro,
+            "complete" => TenantPlan.Complete,
+            _ => (TenantPlan?)null,
+        });
+        Restore.Set(tenant, nameof(Tenant.DunningNoticesSent), d.Int("dunningNoticesSent"));
+        if (d.Oid("referredByTenantId") is { } referrer)
+        {
+            Restore.Set(tenant, nameof(Tenant.ReferredByTenantId), (TenantId?)new TenantId(LegacyIds.For("tenant", referrer)));
         }
 
         tenant.ClearDomainEvents();
@@ -462,6 +491,108 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
 
         db.PaymentSettings.Add(settings);
         report.Count("configuração de pagamento");
+        ImportStoreSettings(d, tenantId, report);
+    }
+
+    /// <summary>Aparência e regras da loja (o resto do documento <c>settings</c>): tema, seções, mensagens, checkout.</summary>
+    private void ImportStoreSettings(BsonDocument d, TenantId tenantId, MigrationReport report)
+    {
+        var now = clock.GetUtcNow();
+        var store = StoreSettings.For(tenantId, d.Date("createdAt") ?? now);
+        // O produto do "arranjo do dia" muda de id (ObjectId → Guid determinístico do catálogo importado).
+        var dailyPick = d.NStr("dailyPickProductId") is { } pick && ObjectId.TryParse(pick, out var pickId)
+            ? LegacyIds.For("product", pickId).ToString()
+            : null;
+        store.UpdateScalars(
+            new StoreSettingsPatch(
+                d.NLong("giftCardPrice"),
+                d.NLong("deliveryFee"),
+                d.NStr("alertEmails"),
+                d.Contains("checkoutStrictWorkflow") ? d.Bool("checkoutStrictWorkflow") : null,
+                d.Contains("assemblyQueueEnabled") ? d.Bool("assemblyQueueEnabled") : null,
+                d.Contains("bouquetApprovalEnabled") ? d.Bool("bouquetApprovalEnabled") : null,
+                d.NLong("bouquetApprovalWindowMinutes") is { } window ? (int)window : null,
+                d.NStr("bouquetApprovalOnTimeout") is "ship" or "hold" ? d.Str("bouquetApprovalOnTimeout") : null,
+                d.NStr("whatsappNumber"),
+                d.NLong("deliveryTimeCutoffHour") is { } hour and >= 0 and <= 23 ? (int)hour : null,
+                dailyPick,
+                d.NStr("inventorySourceOfTruth") is "product" or "balance" ? d.Str("inventorySourceOfTruth") : null),
+            d.Date("updatedAt") ?? now);
+        store.UpdateDocuments(Json(d, "theme"), Json(d, "homeSections"), Json(d, "savedThemes"), Json(d, "orderFields"), Json(d, "messageTemplates"), d.Date("updatedAt") ?? now);
+        db.Set<StoreSettings>().Add(store);
+        report.Count("configuração da loja");
+    }
+
+    /// <summary>Histórico de cobrança da assinatura (página Plano) e o contador de armazenamento de imagens.</summary>
+    private async Task ImportBillingAndStorageAsync(BsonDocument filter, TenantId tenantId, MigrationReport report, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var d in await Collection("billingevents").Find(filter).ToListAsync(ct))
+        {
+            BillingEventType? type = d.Str("type") switch
+            {
+                "subscription_activated" => BillingEventType.SubscriptionActivated,
+                "payment_recovered" => BillingEventType.PaymentRecovered,
+                "payment_failed" => BillingEventType.PaymentFailed,
+                "subscription_canceled" => BillingEventType.SubscriptionCanceled,
+                "downgraded" => BillingEventType.Downgraded,
+                _ => null,
+            };
+            if (type is null)
+            {
+                report.Warnings.Add($"Evento de cobrança {d.Id()} com tipo desconhecido \"{d.Str("type")}\": ignorado.");
+                continue;
+            }
+
+            var entry = BillingEvent.Record(tenantId, type.Value, d.NLong("amountCents"), d.Date("createdAt") ?? now);
+            Restore.Set(entry, "Id", LegacyIds.For("billingevent", d.Id()));
+            db.Set<BillingEvent>().Add(entry);
+            report.Count("eventos de cobrança");
+        }
+
+        // Só o contador já semeado: sem semente, o BFF mede o uso real no próximo upload (needs-init), como no Nest.
+        var storage = await Collection("tenant_storage").Find(filter).FirstOrDefaultAsync(ct);
+        if (storage is not null && storage.Bool("initialized"))
+        {
+            db.Set<StorageUsage>().Add(StorageUsage.Seed(tenantId, storage.Long("usedBytes"), storage.Date("updatedAt") ?? now));
+            report.Count("uso de armazenamento");
+        }
+    }
+
+    /// <summary>Subdocumento/lista do Mongo como JSON puro (sem <c>_id</c> dos subdocumentos nem tipos estendidos).</summary>
+    private static string? Json(BsonDocument d, string field)
+    {
+        if (!d.TryGetValue(field, out var value) || value.IsBsonNull)
+        {
+            return null;
+        }
+
+        var json = value.ToJson(new MongoDB.Bson.IO.JsonWriterSettings { OutputMode = MongoDB.Bson.IO.JsonOutputMode.RelaxedExtendedJson });
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json);
+        StripIds(node);
+        return node?.ToJsonString();
+    }
+
+    private static void StripIds(System.Text.Json.Nodes.JsonNode? node)
+    {
+        switch (node)
+        {
+            case System.Text.Json.Nodes.JsonObject obj:
+                obj.Remove("_id");
+                foreach (var (_, child) in obj)
+                {
+                    StripIds(child);
+                }
+
+                break;
+            case System.Text.Json.Nodes.JsonArray array:
+                foreach (var child in array)
+                {
+                    StripIds(child);
+                }
+
+                break;
+        }
     }
 
     // ── Pedidos ──

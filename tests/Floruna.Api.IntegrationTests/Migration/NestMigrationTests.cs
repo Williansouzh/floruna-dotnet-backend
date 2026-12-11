@@ -93,6 +93,34 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
                 .Unprotect(settings.MercadoPagoTokenCiphertext!, SecretContexts.MercadoPagoToken(settings.TenantId)).ShouldBe(MercadoPagoToken);
         }
 
+        // Loja publicada continua no ar; aparência, contato e "arranjo do dia" (com o id novo do produto) vêm junto.
+        using (var current = await (await store.GetAsync("/api/v1/tenants/current")).ReadJsonAsync())
+        {
+            current.Data().GetProperty("live").GetBoolean().ShouldBeTrue();
+            current.Data().GetProperty("locales").GetProperty("supported").EnumerateArray().Select(l => l.GetString()).ShouldBe(["pt-BR", "en-US"]);
+        }
+
+        using (var publicSettings = await (await store.GetAsync("/api/v1/settings")).ReadJsonAsync())
+        {
+            var cfg = publicSettings.Data().GetProperty("settings");
+            cfg.GetProperty("giftCardPrice").GetInt64().ShouldBe(790);
+            cfg.GetProperty("whatsappNumber").GetString().ShouldBe("5511988887777");
+            cfg.GetProperty("dailyPickProductId").GetString().ShouldBe(LegacyIds.For("product", seed.Roses).ToString());
+            cfg.GetProperty("theme").GetProperty("primaryColor").GetString().ShouldBe("#123456");
+            cfg.GetProperty("theme").GetProperty("tagline").GetString().ShouldBe("Flores com alma");
+            var sections = cfg.GetProperty("homeSections").EnumerateArray().ToList();
+            sections.Select(h => h.GetProperty("key").GetString()).ShouldBe(["hero", "stats"]);
+            sections[1].GetProperty("enabled").GetBoolean().ShouldBeFalse();
+            sections[0].TryGetProperty("_id", out _).ShouldBeFalse();
+        }
+
+        using (var history = await (await admin.GetAsync("/api/v1/billing/history")).ReadJsonAsync())
+        {
+            var entry = history.Data().GetProperty("events").EnumerateArray().ShouldHaveSingleItem();
+            entry.GetProperty("type").GetString().ShouldBe("subscription_activated");
+            entry.GetProperty("amountCents").GetInt64().ShouldBe(14_900);
+        }
+
         // Pedido pago migrado continua reembolsável (tem intenção de pagamento).
         using var intent = await (await admin.GetAsync($"/api/v1/payments/intents?orderId={orderId}")).ReadJsonAsync();
         intent.Data().GetProperty("paymentIntent").GetProperty("status").GetString().ShouldBe("paid");
@@ -223,7 +251,25 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
             ["currency"] = "BRL",
             ["timeZone"] = "America/Sao_Paulo",
             ["defaultLocale"] = "pt-BR",
+            ["supportedLocales"] = new BsonArray { "pt-BR", "en-US" },
+            ["onboardingCompleted"] = true,
+            ["goLiveAt"] = now.AddMonths(-6),
+            ["profile"] = new BsonDocument { ["personality"] = "romantica", ["occasions"] = new BsonArray { "aniversario" }, ["goal"] = BsonNull.Value, ["region"] = "Centro" },
+            ["mpPreapprovalId"] = "pre-legado",
             ["createdAt"] = now.AddYears(-1),
+        });
+        await db.GetCollection<BsonDocument>("billingevents").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = tenant,
+            ["type"] = "subscription_activated",
+            ["amountCents"] = 14_900,
+            ["createdAt"] = now.AddMonths(-2),
+        });
+        await db.GetCollection<BsonDocument>("tenant_storage").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = tenant,
+            ["usedBytes"] = 1_234_567L,
+            ["initialized"] = true,
         });
         var staffEmail = $"dona@{slug}.com.br";
         var customerEmail = $"cliente@{slug}.com.br";
@@ -311,6 +357,15 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
             ["pixReceiverName"] = "Flora Migrada",
             ["pixCity"] = "Sao Paulo",
             ["mercadoPagoAccessToken"] = NestEncrypt(MercadoPagoToken, $"settings.mercadoPagoAccessToken:{tenant}"),
+            ["giftCardPrice"] = 790,
+            ["whatsappNumber"] = "5511988887777",
+            ["dailyPickProductId"] = roses.ToString(),
+            ["theme"] = new BsonDocument { ["primaryColor"] = "#123456", ["tagline"] = "Flores com alma" },
+            ["homeSections"] = new BsonArray
+            {
+                new BsonDocument { ["_id"] = ObjectId.GenerateNewId(), ["key"] = "hero", ["enabled"] = true },
+                new BsonDocument { ["_id"] = ObjectId.GenerateNewId(), ["key"] = "stats", ["enabled"] = false },
+            },
         });
         var paid = ObjectId.GenerateNewId();
         var accessToken = Guid.NewGuid().ToString();
