@@ -45,6 +45,70 @@ public sealed class AuthFlowTests(FlorunaApiFactory factory)
     }
 
     [Fact]
+    public async Task Signup_returns_a_single_use_login_code_that_opens_the_panel_on_the_store_host()
+    {
+        var slug = TestApi.NewSlug();
+        var response = await factory.CreateClient().PostAsJsonAsync("/api/v1/tenants/signup", new
+        {
+            storeName = "Jardim Secreto",
+            slug,
+            adminName = "Maria",
+            email = $"maria@{slug}.com.br",
+            password = TestApi.StrongPassword,
+            personality = "natural",
+        });
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        using var body = await response.ReadJsonAsync();
+        var code = body.Data().GetProperty("loginCode").GetString()!;
+        code.Length.ShouldBe(64);
+
+        var exchange = await factory.ForStore(slug).PostAsJsonAsync("/api/v1/auth/admin/app-pairing/exchange", new { code });
+        exchange.StatusCode.ShouldBe(HttpStatusCode.OK, await exchange.Content.ReadAsStringAsync());
+        using var session = await exchange.ReadJsonAsync();
+        var token = session.Data().GetProperty("accessToken").GetString()!;
+        using var me = await (await factory.ForStore(slug, token).GetAsync("/api/v1/tenants/me")).ReadJsonAsync();
+        me.Data().GetProperty("profile").GetProperty("personality").GetString().ShouldBe("natural");
+
+        // Uso único, como o QR do app.
+        (await factory.ForStore(slug).PostAsJsonAsync("/api/v1/auth/admin/app-pairing/exchange", new { code }))
+            .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Signup_with_a_referral_code_counts_for_the_referring_store_and_unknown_codes_are_ignored()
+    {
+        var (referrerSlug, referrerEmail) = await factory.SignupStoreAsync();
+        var referrer = factory.ForStore(referrerSlug, await factory.LoginStaffAsync(referrerSlug, referrerEmail));
+        string referralCode;
+        using (var me = await (await referrer.GetAsync("/api/v1/tenants/me")).ReadJsonAsync())
+        {
+            referralCode = me.Data().GetProperty("referral").GetProperty("code").GetString()!;
+        }
+
+        async Task<HttpStatusCode> SignupWith(string code)
+        {
+            var slug = TestApi.NewSlug();
+            var r = await factory.CreateClient().PostAsJsonAsync("/api/v1/tenants/signup", new
+            {
+                storeName = "Indicada",
+                slug,
+                adminName = "Ana",
+                email = $"ana@{slug}.com.br",
+                password = TestApi.StrongPassword,
+                referralCode = code,
+            });
+            return r.StatusCode;
+        }
+
+        (await SignupWith(referralCode.ToLowerInvariant())).ShouldBe(HttpStatusCode.Created);
+        (await SignupWith("FLORA-NAOEXISTE")).ShouldBe(HttpStatusCode.Created);
+        (await SignupWith("x")).ShouldBe(HttpStatusCode.BadRequest);
+
+        using var after = await (await referrer.GetAsync("/api/v1/tenants/me")).ReadJsonAsync();
+        after.Data().GetProperty("referral").GetProperty("referrals").GetInt32().ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Signup_with_taken_slug_returns_conflict()
     {
         var (slug, _) = await factory.SignupStoreAsync();

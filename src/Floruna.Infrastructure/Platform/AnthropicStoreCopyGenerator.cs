@@ -20,7 +20,7 @@ public sealed class AiOptions
     public Uri BaseUrl { get; set; } = new("https://api.anthropic.com/");
 }
 
-/// <summary>Gera os textos do banner da vitrine com o Claude via HTTP (mesma decisão do Nest: sem SDK).</summary>
+/// <summary>Gera os textos da vitrine (banner do onboarding e campanhas) com o Claude via HTTP (mesma decisão do Nest: sem SDK).</summary>
 internal sealed class AnthropicStoreCopyGenerator(HttpClient http, IOptions<AiOptions> options, ILogger<AnthropicStoreCopyGenerator> logger) : IStoreCopyGenerator
 {
     private static readonly Error Disabled = Error.Unavailable("INTERNAL_ERROR", "Geração de textos por IA não está disponível.");
@@ -86,6 +86,45 @@ internal sealed class AnthropicStoreCopyGenerator(HttpClient http, IOptions<AiOp
             "\n\nRegras de tamanho: heroTitle até ~45 caracteres; heroSubtitle até ~120 caracteres; tagline até ~30 caracteres. " +
             "O título deve ser convidativo e específico da marca (não genérico).";
 
+        var copy = await CompleteAsync(prompt, ["heroTitle", "heroSubtitle", "tagline"], cancellationToken);
+        return copy.IsFailure
+            ? copy.Error
+            : new StoreCopy(Cut(copy.Value, "heroTitle", 80), Cut(copy.Value, "heroSubtitle", 160), Cut(copy.Value, "tagline", 80));
+    }
+
+    public async Task<Result<CampaignCopy>> GenerateCampaignAsync(string storeName, string campaignName, CancellationToken cancellationToken)
+    {
+        if (!Enabled)
+        {
+            return Disabled;
+        }
+
+        var prompt = "Crie os textos de uma CAMPANHA sazonal desta floricultura.\n\n" +
+            $"Floricultura: {storeName}\nCampanha: {campaignName}\n\n" +
+            "Escreva no clima da data comemorativa da campanha. Regras de tamanho: heroTitle até ~45 caracteres; heroSubtitle até ~120; " +
+            "ctaLabel até ~30 (texto do botão, ex.: \"Ver presentes\"); announcementText até ~90 (faixa no topo do site, pode ter 1 emoji); " +
+            "collectionTitle até ~40 (título da coleção de produtos, ex.: \"Presentes para o Dia das Mães\").";
+
+        var copy = await CompleteAsync(prompt, ["heroTitle", "heroSubtitle", "ctaLabel", "announcementText", "collectionTitle"], cancellationToken);
+        return copy.IsFailure
+            ? copy.Error
+            : new CampaignCopy(
+                Cut(copy.Value, "heroTitle", 120), Cut(copy.Value, "heroSubtitle", 200), Cut(copy.Value, "ctaLabel", 60),
+                Cut(copy.Value, "announcementText", 160), Cut(copy.Value, "collectionTitle", 120));
+    }
+
+    private static string Cut(IReadOnlyDictionary<string, string> fields, string name, int max) =>
+        fields[name].Length > max ? fields[name][..max] : fields[name];
+
+    /// <summary>Chamada ao Claude com saída estruturada: cada campo vira string obrigatória no schema; volta tudo já aparado.</summary>
+    private async Task<Result<IReadOnlyDictionary<string, string>>> CompleteAsync(string prompt, string[] fields, CancellationToken cancellationToken)
+    {
+        var properties = new JsonObject();
+        foreach (var field in fields)
+        {
+            properties[field] = new JsonObject { ["type"] = "string" };
+        }
+
         var body = new JsonObject
         {
             ["model"] = options.Value.Model,
@@ -100,13 +139,8 @@ internal sealed class AnthropicStoreCopyGenerator(HttpClient http, IOptions<AiOp
                     {
                         ["type"] = "object",
                         ["additionalProperties"] = false,
-                        ["properties"] = new JsonObject
-                        {
-                            ["heroTitle"] = new JsonObject { ["type"] = "string" },
-                            ["heroSubtitle"] = new JsonObject { ["type"] = "string" },
-                            ["tagline"] = new JsonObject { ["type"] = "string" },
-                        },
-                        ["required"] = new JsonArray("heroTitle", "heroSubtitle", "tagline"),
+                        ["properties"] = properties,
+                        ["required"] = new JsonArray([.. fields.Select(f => (JsonNode)f)]),
                     },
                 },
             },
@@ -123,7 +157,7 @@ internal sealed class AnthropicStoreCopyGenerator(HttpClient http, IOptions<AiOp
             using var response = await http.SendAsync(message, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogError("Claude respondeu {Status} ao gerar os textos da vitrine.", (int)response.StatusCode);
+                logger.LogError("Claude respondeu {Status} ao gerar textos.", (int)response.StatusCode);
                 return Failed;
             }
 
@@ -135,17 +169,11 @@ internal sealed class AnthropicStoreCopyGenerator(HttpClient http, IOptions<AiOp
 
             var text = json?["content"]?.AsArray().FirstOrDefault(b => b?["type"]?.GetValue<string>() == "text")?["text"]?.GetValue<string>() ?? string.Empty;
             var parsed = JsonNode.Parse(text);
-            string Field(string name, int max)
-            {
-                var value = (parsed?[name]?.GetValue<string>() ?? string.Empty).Trim();
-                return value.Length > max ? value[..max] : value;
-            }
-
-            return new StoreCopy(Field("heroTitle", 80), Field("heroSubtitle", 160), Field("tagline", 80));
+            return fields.ToDictionary(f => f, f => (parsed?[f]?.GetValue<string>() ?? string.Empty).Trim());
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or InvalidOperationException)
         {
-            logger.LogError(ex, "Falha ao chamar o Claude para gerar os textos da vitrine.");
+            logger.LogError(ex, "Falha ao chamar o Claude para gerar textos.");
             return Failed;
         }
     }

@@ -59,4 +59,6 @@ public sealed record LocalesResponse(string Default, IReadOnlyList<string> Suppo
 
 public sealed record TenantProfileResponse(string? Personality, IReadOnlyList<string> Occasions, string? Goal, string Region);
 
-public sealed record SignupResponse(TenantResponse Tenant);
+/// <param name="LoginCode">Grant de uso único (2 min) do login automático: o site troca em <c>/auth/admin/app-pairing/exchange</c>
+/// no endereço da loja. <c>null</c> = o site cai na tela de "entre no painel".</param>
+public sealed record SignupResponse(TenantResponse Tenant, string? LoginCode);

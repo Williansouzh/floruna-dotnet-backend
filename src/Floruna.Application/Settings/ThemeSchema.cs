@@ -55,6 +55,7 @@ internal static partial class ThemeSchema
         new("ctaSubtitle", Text, "", 200),
         new("productGridColumns", Choice, "3", Options: ["2", "3", "4"]),
         new("headerLogoPosition", Choice, "left", Options: ["left", "center"]),
+        new("headerBrand", Choice, "auto", Options: ["auto", "logo", "name", "both"]),
         new("headerStyle", Choice, "transparent", Options: ["transparent", "solid"]),
         new("productCardStyle", Choice, "clean", Options: ["clean", "border", "shadow", "editorial"]),
         new("contentDensity", Choice, "balanced", Options: ["airy", "balanced", "compact"]),

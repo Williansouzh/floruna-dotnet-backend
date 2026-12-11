@@ -2,6 +2,7 @@ using System.Text.Json;
 using Floruna.Api.Security;
 using Floruna.Application.Messaging;
 using Floruna.Application.Storefront;
+using Floruna.Application.Tenants;
 using Floruna.Domain.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,8 @@ public sealed record CampaignRequest(
         AccentColor, AnnouncementText, ShowCountdown, CollectionTitle, ProductIds);
 }
 
+public sealed record GenerateCampaignCopyRequest(string? Name);
+
 /// <summary>Campanhas sazonais (<c>/campaigns</c>); a ativa e a landing por slug são públicas.</summary>
 [Route(Contracts.ApiVersion.RoutePrefix + "/campaigns")]
 public sealed class CampaignsController(ISender sender) : ApiController
@@ -32,6 +35,17 @@ public sealed class CampaignsController(ISender sender) : ApiController
     [AllowAnonymous]
     public async Task<IActionResult> BySlug(string slug, CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new GetCampaignBySlugQuery(slug), cancellationToken), Ok);
+
+    /// <summary>Gera hero, faixa e título da coleção da campanha por IA (503 quando a plataforma não tem a credencial).</summary>
+    [HttpPost("copy")]
+    [Authorize(Roles = Roles.Admins)]
+    [EnableRateLimiting(RateLimitingSetup.AuthPolicy)]
+    [ProducesResponseType<CampaignCopy>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Copy(GenerateCampaignCopyRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return FromResult(await sender.Send(new GenerateCampaignCopyCommand(body.Name), cancellationToken), Ok);
+    }
 
     [HttpGet]
     [Authorize(Roles = Roles.Admins)]

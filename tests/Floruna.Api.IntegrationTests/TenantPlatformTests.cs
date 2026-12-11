@@ -178,6 +178,18 @@ public sealed class TenantPlatformTests(FlorunaApiFactory factory)
         (await owner.PostAsJsonAsync("/api/v1/tenants/me/onboarding/copy", new { personality = "xx" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    // ── POST /campaigns/copy ─────────────────────────────────────────────
+
+    [Fact]
+    public async Task Campaign_copy_is_unavailable_without_the_platform_ai_key_and_validates_the_name()
+    {
+        var (_, _, owner, _) = await factory.NewStoreAsync();
+
+        (await owner.PostAsJsonAsync("/api/v1/campaigns/copy", new { name = "Dia das Mães 2026" })).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        (await owner.PostAsJsonAsync("/api/v1/campaigns/copy", new { name = "x" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await factory.CreateClient().PostAsJsonAsync("/api/v1/campaigns/copy", new { name = "Natal" })).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     // ── go-live ──────────────────────────────────────────────────────────
 
     [Fact]

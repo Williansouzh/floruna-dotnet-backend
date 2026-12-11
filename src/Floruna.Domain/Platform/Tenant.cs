@@ -184,6 +184,15 @@ public sealed class Tenant : AggregateRoot<TenantId>
 
     public void SetOnboardingCompleted(bool completed) => OnboardingCompleted = completed;
 
+    /// <summary>Indicação no cadastro: a loja que indicou (nunca ela mesma).</summary>
+    public void ReferredBy(TenantId referrer)
+    {
+        if (referrer != Id)
+        {
+            ReferredByTenantId = referrer;
+        }
+    }
+
     public void UpdateProfile(StoreProfile profile) => Profile = profile ?? throw new ArgumentNullException(nameof(profile));
 
     /// <summary>Idiomas da vitrine; o padrão entra na lista mesmo que o lojista o tenha desmarcado.</summary>

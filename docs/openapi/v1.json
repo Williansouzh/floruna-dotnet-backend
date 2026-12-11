@@ -428,6 +428,34 @@
         ],
         "type": "object"
       },
+      "CampaignCopy": {
+        "description": "Textos de uma campanha sazonal (hero, bot\u00E3o, faixa e t\u00EDtulo da cole\u00E7\u00E3o).",
+        "properties": {
+          "announcementText": {
+            "type": "string"
+          },
+          "collectionTitle": {
+            "type": "string"
+          },
+          "ctaLabel": {
+            "type": "string"
+          },
+          "heroSubtitle": {
+            "type": "string"
+          },
+          "heroTitle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "heroTitle",
+          "heroSubtitle",
+          "ctaLabel",
+          "announcementText",
+          "collectionTitle"
+        ],
+        "type": "object"
+      },
       "CampaignRequest": {
         "properties": {
           "accentColor": {
@@ -2494,6 +2522,20 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "GenerateCampaignCopyRequest": {
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -5684,12 +5726,20 @@
       },
       "SignupResponse": {
         "properties": {
+          "loginCode": {
+            "description": "Grant de uso \u00FAnico (2 min) do login autom\u00E1tico: o site troca em \u0060/auth/admin/app-pairing/exchange\u0060\n            no endere\u00E7o da loja. \u0060null\u0060 = o site cai na tela de \u0022entre no painel\u0022.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "tenant": {
             "$ref": "#/components/schemas/TenantResponse"
           }
         },
         "required": [
-          "tenant"
+          "tenant",
+          "loginCode"
         ],
         "type": "object"
       },
@@ -5713,6 +5763,18 @@
               "string"
             ]
           },
+          "personality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "referralCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "slug": {
             "type": [
               "null",
@@ -5731,7 +5793,9 @@
           "slug",
           "adminName",
           "email",
-          "password"
+          "password",
+          "referralCode",
+          "personality"
         ],
         "type": "object"
       },
@@ -8722,6 +8786,46 @@
           }
         },
         "summary": "Chamada a cada visita \u00E0 home: a campanha que veste a vitrine agora (ou \u0060{campaign:null, products:[]}\u0060).",
+        "tags": [
+          "Campaigns"
+        ]
+      }
+    },
+    "/api/v1/campaigns/copy": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateCampaignCopyRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateCampaignCopyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateCampaignCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignCopy"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Gera hero, faixa e t\u00EDtulo da cole\u00E7\u00E3o da campanha por IA (503 quando a plataforma n\u00E3o tem a credencial).",
         "tags": [
           "Campaigns"
         ]

@@ -10,6 +10,9 @@ public sealed record StoreCopyInput(string StoreName, string? Personality, IRead
 
 public sealed record StoreCopy(string HeroTitle, string HeroSubtitle, string Tagline);
 
+/// <summary>Textos de uma campanha sazonal (hero, botão, faixa e título da coleção).</summary>
+public sealed record CampaignCopy(string HeroTitle, string HeroSubtitle, string CtaLabel, string AnnouncementText, string CollectionTitle);
+
 /// <summary>Gera os textos do banner da vitrine por IA (porta; o adaptador chama a API da Anthropic).</summary>
 public interface IStoreCopyGenerator
 {
@@ -17,6 +20,9 @@ public interface IStoreCopyGenerator
     bool Enabled { get; }
 
     Task<Result<StoreCopy>> GenerateAsync(StoreCopyInput input, CancellationToken cancellationToken);
+
+    /// <summary>Textos de campanha (<c>POST /campaigns/copy</c>) a partir do nome da loja e do tema da campanha.</summary>
+    Task<Result<CampaignCopy>> GenerateCampaignAsync(string storeName, string campaignName, CancellationToken cancellationToken);
 }
 
 /// <summary>Valores aceitos do perfil de onboarding (mesmos do Nest).</summary>
@@ -66,5 +72,25 @@ internal sealed class GenerateOnboardingCopyHandler(ITenantContext context, ITen
         return await generator.GenerateAsync(
             new StoreCopyInput(tenant.Name, p.Personality, p.Occasions ?? [], p.Goal, p.Region ?? string.Empty),
             cancellationToken);
+    }
+}
+
+/// <summary><c>POST /campaigns/copy</c>: hero, faixa e coleção da campanha por IA.</summary>
+public sealed record GenerateCampaignCopyCommand(string? Name) : ICommand<CampaignCopy>;
+
+internal sealed class GenerateCampaignCopyValidator : AbstractValidator<GenerateCampaignCopyCommand>
+{
+    public GenerateCampaignCopyValidator() =>
+        RuleFor(x => x.Name).NotEmpty().MinimumLength(2).MaximumLength(120).WithMessage("name deve ter entre 2 e 120 caracteres.");
+}
+
+internal sealed class GenerateCampaignCopyHandler(ITenantContext context, ITenantRepository tenants, IStoreCopyGenerator generator)
+    : ICommandHandler<GenerateCampaignCopyCommand, CampaignCopy>
+{
+    public async Task<Result<CampaignCopy>> Handle(GenerateCampaignCopyCommand request, CancellationToken cancellationToken)
+    {
+        // Como o Nest: sem loja no contexto, o prompt usa "a loja" (o superadmin também pode gerar).
+        var tenant = await CurrentTenantLoader.LoadAsync(context, tenants, cancellationToken);
+        return await generator.GenerateCampaignAsync(tenant?.Name ?? "a loja", request.Name!.Trim(), cancellationToken);
     }
 }
