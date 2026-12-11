@@ -1989,6 +1989,12 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("trial_ends_at");
 
+                    b.Property<string>("TrialPlan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("trial_plan");
+
                     b.HasKey("Id")
                         .HasName("pk_tenants");
 

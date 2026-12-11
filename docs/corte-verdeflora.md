@@ -11,16 +11,16 @@ Específico da primeira loja. O procedimento geral e os porquês estão em [migr
 | Elegibilidade | elegível: sem pedido pendente, sem dado de módulo não importado |
 | Importado | 1 loja, 1 usuário da equipe, 3 produtos (exemplo), 3 estoques, 1 configuração de pagamento |
 | Conferência | produtos 3/3, pedidos 0/0, clientes 0/0, equipe 1/1, unidades 12/12, faturamento 0/0 |
-| Aviso | `loyaltyprograms`: configuração de fidelidade não migra (reconfigurar no painel) |
+| Avisos | `loyaltyprograms`: configuração de fidelidade não migra (reconfigurar no painel); cortesia do plano Completo detectada |
 
 A loja tem 0 pedidos e 0 clientes: o risco de perda de dados é baixo e o corte é curto.
 
 ## Decisões que dependem do dono (antes do corte)
 
-1. **Cortesia do plano Completo.** No Nest a loja tem teste de cortesia do plano `complete` até 11/03/2027
-   (`trialPlan`). O .NET só concede teste do plano Pro: depois do corte ela perde os recursos exclusivos do
-   Completo. As opções são aceitar o rebaixamento por ora ou implementar `TrialPlan` no domínio (campo novo +
-   migration + ETL) antes de cortar. O ETL avisa disso no relatório.
+1. **Cortesia do plano Completo (resolvida).** No Nest a loja tem teste de cortesia do plano `complete` até
+   11/03/2027 (`trialPlan`). O .NET passou a ter `Tenant.TrialPlan` e o ETL o restaura: a cortesia vale até o fim
+   do teste e depois a loja volta ao Grátis, como no Nest. O relatório avisa "Cortesia do plano Complete
+   preservada". Confira no ensaio final e, depois do corte, em `GET /tenants/me` (`effectivePlan`).
 2. **Domínio próprio.** Confirme no Mongo se a loja tem `customDomain`. Se tiver, os DOIS hosts (subdomínio e
    domínio próprio) entram em `DOTNET_TENANT_HOSTS`.
 3. **Janela.** Equipe e clientes terão de entrar de novo (o token do Nest carrega o `tenantId` do Mongo).
@@ -30,7 +30,7 @@ A loja tem 0 pedidos e 0 clientes: o risco de perda de dados é baixo e o corte 
 - [ ] PR do ETL mergeado e deploy da API .NET concluído (a imagem na VPS contém o ETL corrigido).
 - [ ] Ensaio repetido com a imagem nova: `--dry-run` sem bloqueio e conferência toda OK.
 - [ ] Backup do Postgres .NET recente (`backup` roda a cada 6 h; confira o último arquivo).
-- [ ] Decisões acima tomadas.
+- [ ] Decisões acima tomadas e deploy com `TrialPlan` concluído (migration `TenantTrialPlan` aplicada).
 
 ## Passos
 
