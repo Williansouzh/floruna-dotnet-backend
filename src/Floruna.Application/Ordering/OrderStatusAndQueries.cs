@@ -48,6 +48,8 @@ internal sealed class ChangeOrderStatusHandler(
     ICatalogCache cache,
     Payments.PaidOrderCancellation paidCancellation,
     IPaymentRepository payments,
+    BouquetPolicyReader bouquetPolicies,
+    ISender sender,
     TimeProvider clock) : ICommandHandler<ChangeOrderStatusCommand, OrderEnvelope>
 {
     public async Task<Result<OrderEnvelope>> Handle(ChangeOrderStatusCommand request, CancellationToken cancellationToken)
@@ -70,6 +72,7 @@ internal sealed class ChangeOrderStatusHandler(
             refundedNow = paidBefore;
         }
 
+        var moved = false;
         var result = await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var order = await orders.GetAsync(new OrderId(request.OrderId), ct);
@@ -80,6 +83,16 @@ internal sealed class ChangeOrderStatusHandler(
 
             var previous = order.Status;
             var now = clock.GetUtcNow();
+
+            // Aprovação do buquê: com ela ligada, o pedido online só sai da loja depois de aprovado, vencido no modo "seguir" ou liberado.
+            // Replay idempotente não é checado de novo (a transição já aconteceu).
+            var isReplay = request.IdempotencyKey is not null && order.History.Any(h => h.IdempotencyKey == request.IdempotencyKey);
+            if (!isReplay && BouquetApprovalRules.IsGatedTarget(target) &&
+                BouquetApprovalRules.DispatchBlocker(order, target, await bouquetPolicies.ReadAsync(ct), now) is { } blocker)
+            {
+                return Result.Failure<Order>(blocker);
+            }
+
             var change = order.ChangeStatus(target, request.ActorId, request.ActorRole, request.Reason, expected, request.IdempotencyKey, now);
             if (change.IsFailure)
             {
@@ -88,6 +101,7 @@ internal sealed class ChangeOrderStatusHandler(
 
             if (change.Value is not null)
             {
+                moved = true;
                 var effects = previous == OrderStatus.Pendente && target != OrderStatus.Cancelado
                     ? await CommitSaleAsync(order, now, ct)
                     : previous == OrderStatus.Pendente && target == OrderStatus.Cancelado
@@ -116,6 +130,12 @@ internal sealed class ChangeOrderStatusHandler(
         }
 
         await cache.InvalidateAsync(cancellationToken);
+        if (moved)
+        {
+            // Mantém a execução da entrega em sincronia (sem projetar de volta; nunca derruba a venda: o handler engole a falha).
+            await sender.Send(new Fulfillments.SyncFulfillmentWithOrderStatusCommand(request.OrderId, request.Status), cancellationToken);
+        }
+
         return new OrderEnvelope(OrderResponse.From(result.Value, internalView: true));
     }
 

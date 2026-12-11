@@ -119,6 +119,40 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Commercial.EventProposal> EventProposals => Set<Domain.Commercial.EventProposal>();
 
+    public DbSet<Domain.Inventory.InventoryItem> InventoryItems => Set<Domain.Inventory.InventoryItem>();
+
+    public DbSet<Domain.Inventory.VariantInventoryLink> VariantInventoryLinks => Set<Domain.Inventory.VariantInventoryLink>();
+
+    public DbSet<Domain.Inventory.InventoryLot> InventoryLots => Set<Domain.Inventory.InventoryLot>();
+
+    public DbSet<Domain.Compositions.CompositionTemplate> CompositionTemplates => Set<Domain.Compositions.CompositionTemplate>();
+
+    public DbSet<Domain.Compositions.CompositionVersion> CompositionVersions => Set<Domain.Compositions.CompositionVersion>();
+
+    public DbSet<Domain.Production.AssemblyJob> AssemblyJobs => Set<Domain.Production.AssemblyJob>();
+
+    public DbSet<Domain.Production.MaterialAllocation> MaterialAllocations => Set<Domain.Production.MaterialAllocation>();
+
+    public DbSet<Domain.Production.MaterialConsumption> MaterialConsumptions => Set<Domain.Production.MaterialConsumption>();
+
+    public DbSet<Domain.Production.WasteRecord> WasteRecords => Set<Domain.Production.WasteRecord>();
+
+    public DbSet<Domain.Fulfillments.Fulfillment> Fulfillments => Set<Domain.Fulfillments.Fulfillment>();
+
+    public DbSet<Domain.Fulfillments.DeliveryTask> DeliveryTasks => Set<Domain.Fulfillments.DeliveryTask>();
+
+    public DbSet<Domain.Fulfillments.StateTransition> StateTransitions => Set<Domain.Fulfillments.StateTransition>();
+
+    public DbSet<Domain.Communications.Notification> Notifications => Set<Domain.Communications.Notification>();
+
+    public DbSet<Domain.Communications.WebhookDelivery> WebhookDeliveries => Set<Domain.Communications.WebhookDelivery>();
+
+    public DbSet<Domain.Communications.DeliveryAttempt> DeliveryAttempts => Set<Domain.Communications.DeliveryAttempt>();
+
+    public DbSet<Domain.Operations.AppLog> AppLogs => Set<Domain.Operations.AppLog>();
+
+    public DbSet<Domain.Availability.AvailabilityQuote> AvailabilityQuotes => Set<Domain.Availability.AvailabilityQuote>();
+
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
 
     internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();

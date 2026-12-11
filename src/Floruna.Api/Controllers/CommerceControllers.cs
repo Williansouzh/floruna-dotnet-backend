@@ -37,12 +37,18 @@ public sealed record CheckoutRequest(
 
 public sealed record UpdateOrderStatusRequest(string? Status, string? ExpectedState, string? IdempotencyKey, string? Reason);
 
+public sealed record SendBouquetPreviewRequest(string? PhotoUrl, string? Note);
+
+public sealed record BouquetPreviewDecisionRequest(string? Token, bool? Approve, string? Comment);
+
 public sealed record OrderQueryParameters(string? Status, string? Search, long? MinTotal, long? MaxTotal, int? Page, int? Limit);
 
 /// <summary>Pedidos (<c>/orders</c>), contrato do Nest.</summary>
 [Route(Contracts.ApiVersion.RoutePrefix + "/orders")]
 public sealed class OrdersController(ISender sender) : ApiController
 {
+    private string ActorEmail() => User.FindFirstValue("email") ?? User.FindFirstValue("sub") ?? string.Empty;
+
     /// <summary>Checkout. Login OPCIONAL: com token de cliente, o pedido fica vinculado à conta.</summary>
     [HttpPost]
     [AllowAnonymous]
@@ -132,6 +138,35 @@ public sealed class OrdersController(ISender sender) : ApiController
             body.Reason, body.RestockOriginal ?? false, body.IdempotencyKey, CurrentActor());
         return FromResult(await sender.Send(command, cancellationToken),
             outcome => outcome.Applied ? Ok(outcome) : StatusCode(StatusCodes.Status202Accepted, outcome));
+    }
+
+    /// <summary>A loja envia a foto do buquê pronto para o comprador aprovar e abre o prazo (rodada anterior sem resposta é substituída).</summary>
+    [HttpPost("{id:guid}/bouquet-previews")]
+    [Authorize(Roles = Roles.Admins)]
+    [ProducesResponseType<OrderEnvelope>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> SendBouquetPreview(Guid id, SendBouquetPreviewRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var command = new SendBouquetPreviewCommand(id, body.PhotoUrl, body.Note, CurrentActor(), ActorEmail());
+        return FromResult(await sender.Send(command, cancellationToken), order => StatusCode(StatusCodes.Status201Created, order));
+    }
+
+    /// <summary>A loja libera o envio sem aguardar a aprovação do comprador.</summary>
+    [HttpPost("{id:guid}/bouquet-previews/release")]
+    [Authorize(Roles = Roles.Admins)]
+    [ProducesResponseType<OrderEnvelope>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReleaseBouquet(Guid id, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new ReleaseBouquetCommand(id, CurrentActor(), ActorEmail()), cancellationToken), Ok);
+
+    /// <summary>O comprador aprova a foto do buquê ou pede ajuste (público; autorizado pelo token do acompanhamento; com limite de tentativas).</summary>
+    [HttpPost("{id:guid}/bouquet-previews/decision")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingSetup.CheckoutPolicy)]
+    [ProducesResponseType<OrderEnvelope>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DecideBouquetPreview(Guid id, BouquetPreviewDecisionRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return FromResult(await sender.Send(new DecideBouquetPreviewCommand(id, body.Token, body.Approve, body.Comment), cancellationToken), Ok);
     }
 
     [HttpGet("{id:guid}/substitutions")]

@@ -3,18 +3,21 @@
 Gerado por `tools/api_parity.py` a partir dos dois `openapi.json` (método + caminho; parâmetros normalizados).
 Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a API .NET no BFF.
 
-**Cobertura geral: 225 de 282 operações do Nest (79%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
+**Cobertura geral: 260 de 282 operações do Nest (92%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
 
 | Módulo | Nest | Já no .NET | % | Situação |
 |---|---:|---:|---:|---|
 | `analytics` | 3 | 3 | 100% | pronto para rotear |
+| `assembly-jobs` | 6 | 6 | 100% | pronto para rotear |
 | `audit` | 1 | 1 | 100% | pronto para rotear |
 | `auth` | 13 | 13 | 100% | pronto para rotear |
+| `availability` | 1 | 1 | 100% | pronto para rotear |
 | `billing` | 6 | 6 | 100% | pronto para rotear |
 | `cash-sessions` | 5 | 5 | 100% | pronto para rotear |
 | `categories` | 6 | 6 | 100% | pronto para rotear |
 | `collections` | 8 | 8 | 100% | pronto para rotear |
 | `commercial` | 8 | 8 | 100% | pronto para rotear |
+| `compositions` | 6 | 6 | 100% | pronto para rotear |
 | `coupons` | 6 | 6 | 100% | pronto para rotear |
 | `crm` | 3 | 3 | 100% | pronto para rotear |
 | `custom-orders` | 6 | 6 | 100% | pronto para rotear |
@@ -22,14 +25,20 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `customers` | 1 | 1 | 100% | pronto para rotear |
 | `daily-pick` | 1 | 1 | 100% | pronto para rotear |
 | `delivery-capacity` | 4 | 4 | 100% | pronto para rotear |
+| `delivery-log` | 4 | 4 | 100% | pronto para rotear |
 | `delivery-promises` | 1 | 1 | 100% | pronto para rotear |
 | `delivery-slots` | 1 | 1 | 100% | pronto para rotear |
 | `delivery-zones` | 5 | 5 | 100% | pronto para rotear |
 | `events` | 7 | 7 | 100% | pronto para rotear |
 | `finance` | 17 | 17 | 100% | pronto para rotear |
+| `fulfillments` | 3 | 3 | 100% | pronto para rotear |
 | `health` | 3 | 3 | 100% | pronto para rotear |
+| `inventory-items` | 6 | 6 | 100% | pronto para rotear |
+| `inventory-source` | 3 | 3 | 100% | pronto para rotear |
 | `loyalty` | 9 | 9 | 100% | pronto para rotear |
 | `metrics` | 4 | 4 | 100% | pronto para rotear |
+| `operations` | 2 | 2 | 100% | pronto para rotear |
+| `orders` | 13 | 13 | 100% | pronto para rotear |
 | `payments` | 4 | 4 | 100% | pronto para rotear |
 | `permissions` | 1 | 1 | 100% | pronto para rotear |
 | `pickup-points` | 5 | 5 | 100% | pronto para rotear |
@@ -41,23 +50,14 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `storage` | 2 | 2 | 100% | pronto para rotear |
 | `storefront-stats` | 1 | 1 | 100% | pronto para rotear |
 | `substitution-policy` | 2 | 2 | 100% | pronto para rotear |
+| `substitutions` | 5 | 5 | 100% | pronto para rotear |
 | `tenants` | 20 | 20 | 100% | pronto para rotear |
 | `users` | 9 | 9 | 100% | pronto para rotear |
 | `campaigns` | 8 | 7 | 87% | parcial |
-| `substitutions` | 5 | 4 | 80% | parcial |
-| `orders` | 13 | 10 | 76% | parcial |
-| `assembly-jobs` | 6 | 0 | 0% | não portado |
-| `availability` | 1 | 0 | 0% | não portado |
-| `compositions` | 6 | 0 | 0% | não portado |
-| `delivery-log` | 4 | 0 | 0% | não portado |
 | `fiscal` | 4 | 0 | 0% | não portado |
-| `fulfillments` | 3 | 0 | 0% | não portado |
 | `i18n` | 5 | 0 | 0% | não portado |
 | `integrations` | 2 | 0 | 0% | não portado |
-| `inventory-items` | 6 | 0 | 0% | não portado |
-| `inventory-source` | 3 | 0 | 0% | não portado |
 | `notification-templates` | 3 | 0 | 0% | não portado |
-| `operations` | 2 | 0 | 0% | não portado |
 | `privacy` | 4 | 0 | 0% | não portado |
 | `whatsapp` | 3 | 0 | 0% | não portado |
 
@@ -66,20 +66,6 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 <details><summary><code>campaigns</code>: 1 faltando</summary>
 
 - `POST /api/v1/campaigns/copy`
-
-</details>
-
-<details><summary><code>substitutions</code>: 1 faltando</summary>
-
-- `POST /api/v1/substitutions`
-
-</details>
-
-<details><summary><code>orders</code>: 3 faltando</summary>
-
-- `POST /api/v1/orders/{}/bouquet-previews`
-- `POST /api/v1/orders/{}/bouquet-previews/decision`
-- `POST /api/v1/orders/{}/bouquet-previews/release`
 
 </details>
 

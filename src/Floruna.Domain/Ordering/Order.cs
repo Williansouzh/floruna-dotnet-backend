@@ -83,10 +83,11 @@ public sealed record PosPlacement(
 
 /// <summary>
 /// Troca aplicada num item. Os ITENS do pedido não mudam (são o registro da venda); a troca fica registrada à parte.
+/// Na troca de MATERIAL (bancada), os ids e nomes são os dos itens de inventário e a quantidade pode ser fracionária.
 /// </summary>
 public sealed record OrderSubstitution(
     int ItemIndex, string OriginalProductId, string OriginalName, string SubstituteProductId, string SubstituteName,
-    int Quantity, Guid ProposalId, string DecidedBy, bool Restocked, DateTimeOffset AppliedAt);
+    decimal Quantity, Guid ProposalId, string DecidedBy, bool Restocked, DateTimeOffset AppliedAt);
 
 public sealed record OrderPlacement(
     TenantId TenantId,
@@ -129,6 +130,7 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
     private readonly List<StatusChange> _history = [];
     private readonly List<PosPayment> _payments = [];
     private readonly List<OrderSubstitution> _substitutions = [];
+    private readonly List<BouquetPreview> _bouquetPreviews = [];
 
     private Order()
         : base(default)
@@ -263,6 +265,11 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
     public IReadOnlyList<PosPayment> Payments => _payments.AsReadOnly();
 
     public IReadOnlyList<OrderSubstitution> Substitutions => _substitutions.AsReadOnly();
+
+    /// <summary>Rodadas de aprovação do buquê pronto, da mais antiga para a mais nova.</summary>
+    public IReadOnlyList<BouquetPreview> BouquetPreviews => _bouquetPreviews.AsReadOnly();
+
+    public BouquetPreview? CurrentBouquetPreview => _bouquetPreviews.Count > 0 ? _bouquetPreviews[^1] : null;
 
     public Guid? OperatorId { get; private set; }
 
@@ -418,6 +425,123 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         UpdatedAt = now;
     }
 
+    /// <summary>Aprovação do buquê só vale para pedido online confirmado ou em preparo.</summary>
+    private Result CheckPreviewable() =>
+        Origin == "pdv" ? BouquetApprovalErrors.PosSale
+        : Status is OrderStatus.Confirmado or OrderStatus.EmPreparo ? Result.Success()
+        : BouquetApprovalErrors.NotPreviewable;
+
+    /// <summary>A loja envia a foto do buquê pronto e abre o prazo de resposta; a rodada anterior sem resposta é substituída.</summary>
+    public Result<BouquetPreview> SendBouquetPreview(string photoUrl, string? note, BouquetApprovalPolicy policy, string sentBy, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        var allowed = CheckPreviewable();
+        if (allowed.IsFailure)
+        {
+            return allowed.Error;
+        }
+
+        foreach (var open in _bouquetPreviews)
+        {
+            open.Replace(now);
+        }
+
+        var trimmedNote = (note ?? string.Empty).Trim();
+        var preview = new BouquetPreview(photoUrl.Trim(), trimmedNote.Length > 500 ? trimmedNote[..500] : trimmedNote, now,
+            now.AddMinutes(policy.WindowMinutes), policy.OnTimeout, sentBy);
+        _bouquetPreviews.Add(preview);
+        UpdatedAt = now;
+        Raise(new BouquetPreviewChanged(Id, TenantId, preview.Id, "sent", now));
+        return preview;
+    }
+
+    /// <summary>
+    /// Resposta do comprador. Pedido de ajuste exige dizer o que mudar. Se o prazo venceu, a rodada é gravada como vencida
+    /// e o erro volta (<paramref name="expiredNow"/> avisa quem chama que há algo a persistir mesmo na falha).
+    /// </summary>
+    public Result DecideBouquetPreview(bool approve, string? comment, DateTimeOffset now, out bool expiredNow)
+    {
+        expiredNow = false;
+        if (CurrentBouquetPreview is not { } preview)
+        {
+            return BouquetApprovalErrors.NothingToApprove;
+        }
+
+        var state = preview.EffectiveState(now);
+        if (state == BouquetPreviewState.Expired)
+        {
+            expiredNow = ExpireBouquetPreview(now);
+            return BouquetApprovalErrors.Expired;
+        }
+
+        if (state != BouquetPreviewState.Awaiting)
+        {
+            return BouquetApprovalErrors.AlreadyAnswered;
+        }
+
+        var text = (comment ?? string.Empty).Trim();
+        text = text.Length > 1000 ? text[..1000] : text;
+        if (!approve && text.Length < 3)
+        {
+            return BouquetApprovalErrors.CommentRequired;
+        }
+
+        var target = approve ? BouquetPreviewState.Approved : BouquetPreviewState.ChangesRequested;
+        if (!preview.Answer(target, text, now))
+        {
+            return BouquetApprovalErrors.AlreadyAnswered;
+        }
+
+        UpdatedAt = now;
+        Raise(new BouquetPreviewChanged(Id, TenantId, preview.Id, BouquetPreviewContract.ToContract(target), now));
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// A loja libera o envio sem esperar (cliente aprovou por telefone, prazo venceu no modo "segurar"...). Sem nenhuma
+    /// foto, a liberação vira uma rodada sem imagem: fica registrado que saiu sem prévia e quem decidiu.
+    /// </summary>
+    public Result<BouquetPreview> ReleaseBouquet(string by, DateTimeOffset now)
+    {
+        var allowed = CheckPreviewable();
+        if (allowed.IsFailure)
+        {
+            return allowed.Error;
+        }
+
+        BouquetPreview preview;
+        if (CurrentBouquetPreview is not { State: not BouquetPreviewState.Replaced } current)
+        {
+            preview = new BouquetPreview(string.Empty, string.Empty, now, now, BouquetApprovalPolicy.Ship, by, BouquetPreviewState.Released, now, by);
+            _bouquetPreviews.Add(preview);
+        }
+        else if (current.Release(by, now))
+        {
+            preview = current;
+        }
+        else
+        {
+            return BouquetApprovalErrors.AlreadyReleased;
+        }
+
+        UpdatedAt = now;
+        Raise(new BouquetPreviewChanged(Id, TenantId, preview.Id, "released", now));
+        return preview;
+    }
+
+    /// <summary>Grava o vencimento da rodada aberta (varredura ou resposta tardia). Falso se nada venceu.</summary>
+    public bool ExpireBouquetPreview(DateTimeOffset now)
+    {
+        if (CurrentBouquetPreview is not { } preview || !preview.Expire(now))
+        {
+            return false;
+        }
+
+        UpdatedAt = now;
+        Raise(new BouquetPreviewChanged(Id, TenantId, preview.Id, "expired", now));
+        return true;
+    }
+
     public void LinkLoyaltyAccount(Guid accountId) => LoyaltyAccountId = accountId;
 
     /// <returns>false se já foi acumulado (replay da outbox).</returns>
@@ -540,7 +664,13 @@ public interface IOrderRepository
 
     Task<Order?> GetAsync(OrderId id, CancellationToken cancellationToken);
 
+    /// <summary>Pedido travado (<c>SELECT … FOR UPDATE</c>) e relido do banco: exige transação aberta. Respostas, liberações e varredura da aprovação do buquê entram em fila.</summary>
+    Task<Order?> GetForUpdateAsync(OrderId id, CancellationToken cancellationToken);
+
     Task<Order?> FindByIdempotencyKeyAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Pedidos com rodada de aprovação do buquê aberta e vencida, de TODAS as lojas (job): (loja, pedido).</summary>
+    Task<IReadOnlyList<(TenantId TenantId, OrderId OrderId)>> BouquetExpiredAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken);
 
     /// <summary>Pedidos pendentes com prazo vencido, de TODAS as lojas (job): (loja, pedido).</summary>
     Task<IReadOnlyList<(TenantId TenantId, OrderId OrderId)>> AbandonedAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken);

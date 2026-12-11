@@ -166,6 +166,7 @@ public static class DependencyInjection
         services.AddScoped<Domain.Substitutions.ISubstitutionRepository, Substitutions.SubstitutionRepository>();
         services.AddScoped<Application.Substitutions.ISubstitutionQueries, Substitutions.SubstitutionQueries>();
         services.AddSingleton<Substitutions.SubstitutionExpiryJob>();
+        services.AddSingleton<Ordering.BouquetExpiryJob>();
         services.AddScoped<IRefundQueries, RefundQueries>();
         services.AddSingleton<RefundRetryJob>();
 
@@ -202,6 +203,7 @@ public static class DependencyInjection
         services.AddHostedService(sp => sp.GetRequiredService<RefundRetryJob>());
         services.AddHostedService(sp => sp.GetRequiredService<CustomOrders.CustomQuoteExpiryJob>());
         services.AddHostedService(sp => sp.GetRequiredService<Substitutions.SubstitutionExpiryJob>());
+        services.AddHostedService(sp => sp.GetRequiredService<Ordering.BouquetExpiryJob>());
 
         services.AddHealthChecks().AddDbContextCheck<FlorunaDbContext>(DatabaseHealthCheckName, tags: ["ready"]);
     }

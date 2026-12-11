@@ -27,6 +27,8 @@ internal sealed class SubstitutionProposalConfiguration : IEntityTypeConfigurati
         builder.Property(p => p.OriginalName).HasMaxLength(200).IsRequired();
         builder.Property(p => p.SubstituteName).HasMaxLength(200).IsRequired();
         builder.Property(p => p.ValueDeltaPercent).HasPrecision(7, 2);
+        builder.Property(p => p.MaterialQuantity).HasPrecision(12, 3);
+        builder.Ignore(p => p.IsMaterial);
         builder.Property(p => p.ConsentTokenHash).HasMaxLength(64).IsRequired();
         builder.Property(p => p.DecidedBy).HasMaxLength(20).IsRequired();
         builder.Property(p => p.Reason).HasMaxLength(300).IsRequired();

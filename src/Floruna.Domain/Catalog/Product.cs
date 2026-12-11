@@ -45,9 +45,10 @@ public sealed class ProductVariant
         Label = string.Empty;
     }
 
-    internal ProductVariant(VariantId id, string? sku, string label, Money price, bool isActive)
+    internal ProductVariant(VariantId id, string? sku, string label, Money price, bool isActive, string productionPolicy = ProductionPolicies.FinishedGood)
     {
         Id = id;
+        ProductionPolicy = productionPolicy;
         Sku = sku;
         Label = label;
         PriceCents = price.Cents;
@@ -66,6 +67,18 @@ public sealed class ProductVariant
     public Money Price => Money.FromCents(PriceCents);
 
     public bool IsActive { get; private set; }
+
+    /// <summary>Como a unidade é obtida: estocada pronta (<c>finished_good</c>) ou montada por receita (<c>composition</c>).</summary>
+    public string ProductionPolicy { get; private set; } = ProductionPolicies.FinishedGood;
+
+    internal void SetProductionPolicy(string policy) => ProductionPolicy = policy;
+}
+
+/// <summary>Políticas de produção da variação (contrato do Nest).</summary>
+public static class ProductionPolicies
+{
+    public const string FinishedGood = "finished_good";
+    public const string Composition = "composition";
 }
 
 public sealed class ProductCategoryLink
@@ -192,6 +205,20 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
         UpdatedAt = now;
     }
 
+    /// <summary>Publicar uma composição liga a variação à receita; arquivar devolve ao produto pronto.</summary>
+    public Result SetVariantProductionPolicy(string variantId, string policy, DateTimeOffset now)
+    {
+        var variant = _variants.Find(v => v.Id.Value == variantId);
+        if (variant is null)
+        {
+            return CatalogErrors.VariantNotFound;
+        }
+
+        variant.SetProductionPolicy(policy);
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
     private Result Apply(ProductDraft draft, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -316,7 +343,8 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
                 string.IsNullOrEmpty(sku) ? null : sku,
                 input.Label.Trim(),
                 Money.FromCents(input.PriceCents),
-                input.IsActive ?? existing?.IsActive ?? true));
+                input.IsActive ?? existing?.IsActive ?? true,
+                existing?.ProductionPolicy ?? ProductionPolicies.FinishedGood));
         }
 
         if (result.Select(v => v.Label.ToLowerInvariant()).Distinct().Count() != result.Count)

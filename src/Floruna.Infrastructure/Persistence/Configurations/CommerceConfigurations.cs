@@ -110,6 +110,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Navigation(o => o.Payments).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.OwnsMany(o => o.Substitutions, s => s.ToJson("substitutions"));
         builder.Navigation(o => o.Substitutions).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.OwnsMany(o => o.BouquetPreviews, b => b.ToJson("bouquet_previews"));
+        builder.Navigation(o => o.BouquetPreviews).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Property(o => o.Origin).HasMaxLength(10).IsRequired();
         builder.Property(o => o.PaymentMethod).HasMaxLength(20).IsRequired();
         builder.Navigation(o => o.Items).UsePropertyAccessMode(PropertyAccessMode.Field);

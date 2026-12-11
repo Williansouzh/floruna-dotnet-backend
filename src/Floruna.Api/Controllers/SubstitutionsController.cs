@@ -10,6 +10,10 @@ namespace Floruna.Api.Controllers;
 
 public sealed record ConsentBody(string? Token, bool? Approve);
 
+public sealed record ProposeMaterialSubstitutionBody(
+    string? OrderId, int? OrderItemIndex, string? JobId, string? OriginalInventoryItemId, string? SubstituteInventoryItemId,
+    decimal? Quantity, long? CostDelta, string? Reason, string? IdempotencyKey);
+
 public sealed record OperatorDecisionBody(bool? Approve, string? Reason);
 
 public sealed record SubstitutionPolicyBody(string? DefaultMode, int? PreapprovedCostTolerancePercent, int? ConsentWindowHours);
@@ -23,6 +27,21 @@ public sealed class SubstitutionsController(ISender sender) : ApiController
     [ProducesResponseType<SubstitutionProposalList>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] string? orderId, CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new ListSubstitutionsQuery(orderId), cancellationToken), Ok);
+
+    /// <summary>
+    /// A bancada propõe trocar um material de um item do pedido. Pedido exato recusa (409); pré-aprovado dentro do teto de custo
+    /// já nasce aprovado; o resto vira pergunta com prazo, e o <c>consentToken</c> do link volta uma única vez.
+    /// </summary>
+    [HttpPost]
+    [Authorize(Roles = Roles.Admins)]
+    [ProducesResponseType<MaterialProposalResponse>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Propose(ProposeMaterialSubstitutionBody body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var command = new ProposeMaterialSubstitutionCommand(body.OrderId, body.OrderItemIndex, body.JobId, body.OriginalInventoryItemId,
+            body.SubstituteInventoryItemId, body.Quantity, body.CostDelta, body.Reason, body.IdempotencyKey, CurrentActor());
+        return FromResult(await sender.Send(command, cancellationToken), outcome => StatusCode(StatusCodes.Status201Created, outcome));
+    }
 
     /// <summary>O comprador aprova ou recusa pelo link (público; autorizado pelo token; com limite de tentativas).</summary>
     [HttpPost("{id:guid}/consent")]

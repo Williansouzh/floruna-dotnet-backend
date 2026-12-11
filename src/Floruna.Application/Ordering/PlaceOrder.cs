@@ -2,13 +2,17 @@ using System.Text.RegularExpressions;
 using Floruna.Application.Abstractions;
 using Floruna.Application.Catalog;
 using Floruna.Application.Delivery;
+using Floruna.Application.Fulfillments;
 using Floruna.Application.Messaging;
+using Floruna.Application.Production;
 using Floruna.Domain.Catalog;
 using Floruna.Domain.Delivery;
+using Floruna.Domain.Fulfillments;
 using Floruna.Domain.Inventory;
 using Floruna.Domain.Loyalty;
 using Floruna.Domain.Ordering;
 using Floruna.Domain.Promotions;
+using Floruna.Domain.Settings;
 using Floruna.SharedKernel;
 using FluentValidation;
 
@@ -68,6 +72,9 @@ internal sealed class PlaceOrderHandler(
     Loyalty.CheckoutLoyalty loyalty,
     ILoyaltyRepository loyaltyAccounts,
     Telemetry.FlorunaMetrics metrics,
+    ISender sender,
+    IStoreSettingsRepository storeSettings,
+    OrderCompositionResolver compositions,
     TimeProvider clock) : ICommandHandler<PlaceOrderCommand, OrderEnvelope>
 {
     public async Task<Result<OrderEnvelope>> Handle(PlaceOrderCommand request, CancellationToken cancellationToken)
@@ -155,10 +162,15 @@ internal sealed class PlaceOrderHandler(
 
         var (order, accessToken) = placed.Value;
 
+        // Fila de montagem (D-014): cada item composto vira um trabalho de bancada, com a receita congelada da compra.
+        var plans = await storeSettings.GetAsync(cancellationToken) is { AssemblyQueueEnabled: true }
+            ? await compositions.ResolveAsync(order.Items, cancellationToken)
+            : [];
+
         Result<bool> written;
         try
         {
-            written = await unitOfWork.ExecuteInTransactionAsync(ct => WriteAsync(order, coupon, quote, resolved.Value, now, ct), cancellationToken);
+            written = await unitOfWork.ExecuteInTransactionAsync(ct => WriteAsync(order, coupon, quote, resolved.Value, plans, now, ct), cancellationToken);
         }
         catch (UniqueConstraintViolationException) when (input.IdempotencyKey is { Length: > 0 } raced)
         {
@@ -181,7 +193,8 @@ internal sealed class PlaceOrderHandler(
         return new OrderEnvelope(OrderResponse.From(order, internalView: false, accessToken));
     }
 
-    private async Task<Result<bool>> WriteAsync(Order order, Coupon? coupon, Loyalty.LoyaltyQuote? quote, DeliveryResolution resolved, DateTimeOffset now, CancellationToken ct)
+    private async Task<Result<bool>> WriteAsync(
+        Order order, Coupon? coupon, Loyalty.LoyaltyQuote? quote, DeliveryResolution resolved, IReadOnlyList<OrderItemComposition> plans, DateTimeOffset now, CancellationToken ct)
     {
         // Trava o estoque SEMPRE em ordem crescente de produto: dois checkouts com os
         // mesmos itens em ordem diferente nunca esperam um pelo outro em círculo (deadlock).
@@ -230,6 +243,34 @@ internal sealed class PlaceOrderHandler(
 
         orders.Add(order); // o evento OrderPlaced vai para a outbox NESTE SaveChanges
         await unitOfWork.SaveChangesAsync(ct);
+
+        // A execução nasce com o pedido (D-006): entregar é um trabalho com vida própria e precisa existir antes de alguém agendar.
+        // Mesma transação: se ela não puder nascer, o pedido não nasce (como no Nest).
+        var fulfillment = await sender.Send(new EnsureFulfillmentForOrderCommand(
+            order.Id.Value,
+            order.DeliveryMethod == DeliveryMethod.Entrega ? FulfillmentMethods.Delivery : FulfillmentMethods.Pickup,
+            [.. order.Items.Select(i => new FulfillmentLine(i.ProductId.ToString(), i.Name, i.Quantity))],
+            new FulfillmentPromise(
+                order.DeliveryDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                order.DeliveryWindow?.ToString().ToLowerInvariant(),
+                string.IsNullOrEmpty(resolved.ZoneName) ? null : resolved.ZoneName,
+                order.DeliveryFeeCents)), ct);
+        if (fulfillment.IsFailure)
+        {
+            return fulfillment.Error;
+        }
+
+        foreach (var plan in plans)
+        {
+            var item = order.Items[plan.ItemIndex];
+            var planned = await sender.Send(new PlanAssemblyJobCommand(order.Id.Value, plan.ItemIndex, item.VariantId, item.Name, item.Quantity,
+                plan.VersionId, plan.Version, plan.Lines, order.DeliveryDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)), ct);
+            if (planned.IsFailure)
+            {
+                return planned.Error;
+            }
+        }
+
         return true;
     }
 
