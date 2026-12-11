@@ -28,19 +28,26 @@ internal sealed class AnthropicStoreCopyGenerator(HttpClient http, IOptions<AiOp
 
     private static readonly Dictionary<string, string> Personality = new()
     {
-        ["romantica"] = "romântica e afetuosa", ["sofisticada"] = "sofisticada e atemporal", ["natural"] = "natural e orgânica",
-        ["moderna"] = "moderna e clean", ["vibrante"] = "jovem e festiva",
+        ["romantica"] = "romântica e afetuosa",
+        ["sofisticada"] = "sofisticada e atemporal",
+        ["natural"] = "natural e orgânica",
+        ["moderna"] = "moderna e clean",
+        ["vibrante"] = "jovem e festiva",
     };
 
     private static readonly Dictionary<string, string> Occasion = new()
     {
-        ["diaADia"] = "buquês do dia a dia", ["casamentos"] = "casamentos e eventos", ["presentes"] = "presentes e datas comemorativas",
+        ["diaADia"] = "buquês do dia a dia",
+        ["casamentos"] = "casamentos e eventos",
+        ["presentes"] = "presentes e datas comemorativas",
         ["corporativo"] = "clientes corporativos e assinaturas",
     };
 
     private static readonly Dictionary<string, string> Goal = new()
     {
-        ["venderEntregar"] = "vender e entregar online", ["vitrineWhatsapp"] = "ser vitrine e fechar pelo WhatsApp", ["agendaEventos"] = "divulgar a agenda de eventos",
+        ["venderEntregar"] = "vender e entregar online",
+        ["vitrineWhatsapp"] = "ser vitrine e fechar pelo WhatsApp",
+        ["agendaEventos"] = "divulgar a agenda de eventos",
     };
 
     public bool Enabled => !string.IsNullOrWhiteSpace(options.Value.AnthropicApiKey);

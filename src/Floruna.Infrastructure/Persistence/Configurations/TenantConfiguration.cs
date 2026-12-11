@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Floruna.Domain.Platform;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Floruna.Infrastructure.Persistence.Configurations;

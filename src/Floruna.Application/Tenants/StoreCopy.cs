@@ -1,7 +1,7 @@
+using Floruna.Application.Abstractions;
 using Floruna.Application.Messaging;
 using Floruna.Domain.Platform;
 using Floruna.SharedKernel;
-using Floruna.Application.Abstractions;
 using FluentValidation;
 
 namespace Floruna.Application.Tenants;
