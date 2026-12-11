@@ -307,7 +307,32 @@ public sealed class WebhookSubscription : Entity<Guid>, ITenantOwned
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Falhas seguidas até o endpoint aparecer como <c>failing</c> na tela de integrações.</summary>
+    public const int FailingAfter = 3;
+
     public static WebhookSubscription Create(TenantId tenantId, string url, DateTimeOffset now) => new(tenantId, url, now);
+
+    public void RecordSuccess(DateTimeOffset now)
+    {
+        LastDeliveryAt = now;
+        LastDeliveryError = string.Empty;
+        ConsecutiveFailures = 0;
+        State = SubscriptionStates.Healthy;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Marca <c>failing</c> depois de <see cref="FailingAfter"/> falhas seguidas, sem desativar por conta própria.</summary>
+    public void RecordFailure(string error, DateTimeOffset now)
+    {
+        LastDeliveryError = error.Length > MaxError ? error[..MaxError] : error;
+        ConsecutiveFailures++;
+        if (Active && ConsecutiveFailures >= FailingAfter)
+        {
+            State = SubscriptionStates.Failing;
+        }
+
+        UpdatedAt = now;
+    }
 
     /// <summary>Espelha a configuração. Desativar marca <c>disabled</c>; reativar volta a <c>healthy</c> (o Nest só voltava na primeira entrega).</summary>
     public void Mirror(IReadOnlyList<string> events, bool active, string? secretEncrypted, DateTimeOffset now)

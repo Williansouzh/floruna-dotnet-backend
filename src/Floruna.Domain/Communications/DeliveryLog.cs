@@ -166,8 +166,41 @@ public sealed class WebhookDelivery : AggregateRoot<Guid>, ITenantOwned
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Tentativas até a entrega ir para <c>dead</c> (mesmo limite do Nest).</summary>
+    public const int MaxAttempts = 6;
+
+    private static readonly TimeSpan BaseBackoff = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromHours(1);
+
     public static WebhookDelivery Create(TenantId tenantId, Guid subscriptionId, string eventType, string eventId, string payloadJson, DateTimeOffset now) =>
         new(tenantId, subscriptionId, eventType, eventId, payloadJson, now);
+
+    /// <summary>Espera antes da próxima tentativa: 30 s · 2ⁿ⁻¹, teto de 1 h.</summary>
+    public static TimeSpan BackoffAfter(int attempts) =>
+        TimeSpan.FromTicks(Math.Min(BaseBackoff.Ticks * (1L << Math.Clamp(attempts - 1, 0, 20)), MaxBackoff.Ticks));
+
+    public void MarkDelivered(int statusCode, DateTimeOffset now)
+    {
+        State = DeliveryStates.Delivered;
+        StatusCode = statusCode;
+        DeliveredAt = now;
+        LeaseUntil = null;
+        LastError = string.Empty;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Falha de uma tentativa. Devolve <c>true</c> quando desistiu (foi para <c>dead</c>).</summary>
+    public bool MarkFailed(string error, int? statusCode, DateTimeOffset now, bool giveUp = false)
+    {
+        var dead = giveUp || Attempts >= MaxAttempts;
+        State = dead ? DeliveryStates.Dead : DeliveryStates.Failed;
+        StatusCode = statusCode;
+        LastError = error.Length > 300 ? error[..300] : error;
+        NextAttemptAt = now + BackoffAfter(Attempts);
+        LeaseUntil = null;
+        UpdatedAt = now;
+        return dead;
+    }
 }
 
 /// <summary>

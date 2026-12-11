@@ -51,7 +51,9 @@ public sealed class FlorunaApiFactory : WebApplicationFactory<Program>, IAsyncLi
             services.AddControllers().AddApplicationPart(typeof(ContractProbeController).Assembly));
 
         // Nenhuma chamada externa de verdade nos testes: o provedor fiscal é um falso, observável pelo teste.
-        builder.ConfigureTestServices(services => services.AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>()));
+        builder.ConfigureTestServices(services => services
+            .AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>())
+            .AddSingleton<FakeWebhookSender>().AddSingleton<global::Floruna.Application.Integrations.IWebhookSender>(sp => sp.GetRequiredService<FakeWebhookSender>()));
     }
 }
 
@@ -76,5 +78,23 @@ public sealed class FakeFiscalProvider : IFiscalProvider
     {
         Cancellations.Add((providerId, reason));
         return Task.FromResult(Fail ? Result.Failure(Error.Upstream("FISCAL_PROVIDER_ERROR", "Provedor recusou.")) : Result.Success());
+    }
+}
+
+/// <summary>Parceiro falso dos webhooks: guarda cada POST (por URL) e responde o status configurado.</summary>
+public sealed class FakeWebhookSender : global::Floruna.Application.Integrations.IWebhookSender
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _status = new();
+
+    public System.Collections.Concurrent.ConcurrentQueue<(string Url, string Body, IReadOnlyDictionary<string, string> Headers)> Received { get; } = new();
+
+    public void RespondWith(string url, int status) => _status[url] = status;
+
+    public Task<global::Floruna.Application.Integrations.WebhookSendResult> SendAsync(
+        string url, string body, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken)
+    {
+        Received.Enqueue((url, body, headers));
+        var status = _status.GetValueOrDefault(url, 200);
+        return Task.FromResult(new global::Floruna.Application.Integrations.WebhookSendResult(status, status == 200 ? "ok" : "erro do parceiro"));
     }
 }

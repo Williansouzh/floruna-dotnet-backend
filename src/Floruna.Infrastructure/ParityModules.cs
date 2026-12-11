@@ -36,6 +36,11 @@ internal static class ParityModules
         services.AddScoped<Application.Privacy.IPrivacyStore, Privacy.PrivacyStore>();
         services.AddScoped<Application.Whatsapp.IWhatsappRepository, Whatsapp.WhatsappRepository>();
         services.AddScoped<Application.Integrations.IIntegrationRepository, Integrations.IntegrationRepository>();
+        services.AddScoped<Application.Integrations.IWebhookDeliveryRepository, Integrations.WebhookDeliveryRepository>();
+        services.AddHttpClient<Application.Integrations.IWebhookSender, Integrations.HttpWebhookSender>(http => http.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddSingleton<Integrations.WebhookDispatchJob>();
+        services.AddHostedService(sp => sp.GetRequiredService<Integrations.WebhookDispatchJob>());
         services.AddScoped<Application.Fiscal.IFiscalRepository, Fiscal.FiscalRepository>();
         services.AddOptions<Fiscal.FiscalProviderOptions>().BindConfiguration(Fiscal.FiscalProviderOptions.SectionName);
         services.AddHttpClient<Application.Fiscal.IFiscalProvider, Fiscal.HttpFiscalProvider>(http => http.Timeout = TimeSpan.FromSeconds(20));
