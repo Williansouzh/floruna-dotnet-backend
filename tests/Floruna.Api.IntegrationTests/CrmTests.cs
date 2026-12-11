@@ -26,7 +26,11 @@ public sealed class CrmTests(FlorunaApiFactory factory)
 
         using var oneOff = await (await admin.PostAsJsonAsync("/api/v1/crm/reminders", new
         {
-            customerEmail = "bia@exemplo.com.br", customerName = "Bia", occasion = "casamento", nextDate = "2027-01-05", yearly = false,
+            customerEmail = "bia@exemplo.com.br",
+            customerName = "Bia",
+            occasion = "casamento",
+            nextDate = "2027-01-05",
+            yearly = false,
         })).ReadJsonAsync();
 
         var done = await admin.PostAsync($"/api/v1/crm/reminders/{yearly.Data().GetProperty("id").GetString()}/complete", null);
