@@ -201,9 +201,96 @@
         ],
         "type": "object"
       },
-      "CancelFinancialEntryRequest": {
+      "CampaignRequest": {
         "properties": {
-          "reason": {
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "announcementText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "collectionTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ctaHref": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ctaLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "heroImage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "heroSubtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "heroTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "published": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "showCountdown": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startsAt": {
             "type": [
               "null",
               "string"
@@ -211,7 +298,21 @@
           }
         },
         "required": [
-          "reason"
+          "name",
+          "slug",
+          "published",
+          "startsAt",
+          "endsAt",
+          "heroTitle",
+          "heroSubtitle",
+          "heroImage",
+          "ctaLabel",
+          "ctaHref",
+          "accentColor",
+          "announcementText",
+          "showCountdown",
+          "collectionTitle",
+          "productIds"
         ],
         "type": "object"
       },
@@ -864,257 +965,9 @@
         ],
         "type": "object"
       },
-      "CreateFinancialEntryRequest": {
+      "CreateReviewRequest": {
         "properties": {
-          "amount": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "categoryId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "competenceDate": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "counterpartId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "counterpartName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "counterpartType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "direction": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "dueDate": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "direction",
-          "description",
-          "counterpartType",
-          "counterpartId",
-          "counterpartName",
-          "categoryId",
-          "dueDate",
-          "competenceDate",
-          "amount",
-          "notes"
-        ],
-        "type": "object"
-      },
-      "CreateProposalRequest": {
-        "properties": {
-          "customerEmail": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "customerName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "customerPhone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "discount": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "eventDate": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ProposalItemRequest"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "venue": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "title",
-          "customerName",
-          "customerEmail",
-          "customerPhone",
-          "eventDate",
-          "venue",
-          "items",
-          "discount",
-          "notes"
-        ],
-        "type": "object"
-      },
-      "CreatePurchaseRequest": {
-        "properties": {
-          "discountAmount": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "expectedAt": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "freightAmount": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/PurchaseItemRequest"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "paymentPlan": {
-            "items": {
-              "$ref": "#/components/schemas/PurchaseInstallmentRequest"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          },
-          "supplierId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "supplierId",
-          "items",
-          "freightAmount",
-          "discountAmount",
-          "expectedAt",
-          "paymentPlan",
-          "notes"
-        ],
-        "type": "object"
-      },
-      "CreateReminderRequest": {
-        "properties": {
-          "customerEmail": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "customerName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "customerPhone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "nextDate": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "notes": {
+          "accessToken": {
             "type": [
               "null",
               "string"
@@ -1126,52 +979,26 @@
               "string"
             ]
           },
-          "yearly": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          }
-        },
-        "required": [
-          "customerEmail",
-          "customerName",
-          "customerPhone",
-          "occasion",
-          "nextDate",
-          "yearly",
-          "notes"
-        ],
-        "type": "object"
-      },
-      "CreateSubscriptionPlanRequest": {
-        "properties": {
-          "active": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "description": {
+          "orderId": {
             "type": [
               "null",
               "string"
             ]
           },
-          "frequency": {
+          "photoUrl": {
             "type": [
               "null",
               "string"
             ]
           },
-          "name": {
+          "productId": {
             "type": [
               "null",
               "string"
             ]
           },
-          "price": {
-            "format": "int64",
+          "rating": {
+            "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
@@ -1179,77 +1006,7 @@
               "string"
             ]
           },
-          "productIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "description",
-          "price",
-          "frequency",
-          "productIds",
-          "active"
-        ],
-        "type": "object"
-      },
-      "CreateSupplierRequest": {
-        "properties": {
-          "address": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "document": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "email": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "paymentTerms": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "phone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "tradeName": {
+          "text": {
             "type": [
               "null",
               "string"
@@ -1257,15 +1014,13 @@
           }
         },
         "required": [
-          "name",
-          "tradeName",
-          "document",
-          "email",
-          "phone",
-          "contactName",
-          "address",
-          "paymentTerms",
-          "notes"
+          "productId",
+          "orderId",
+          "accessToken",
+          "rating",
+          "text",
+          "photoUrl",
+          "occasion"
         ],
         "type": "object"
       },
@@ -2831,6 +2586,83 @@
         ],
         "type": "object"
       },
+      "PickupPointRequest": {
+        "properties": {
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "complement": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hours": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "neighborhood": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "zipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "street",
+          "number",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "zipCode",
+          "hours",
+          "isActive"
+        ],
+        "type": "object"
+      },
       "PlanLimitsResponse": {
         "description": "Limites no formato do \u0060PlanLimits\u0060 do Nest (o painel mostra \u002218 de 25 produtos\u0022).",
         "properties": {
@@ -3447,50 +3279,6 @@
         ],
         "type": "object"
       },
-      "ProposalItemRequest": {
-        "properties": {
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "frozenUnitCost": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "quantity": {
-            "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "unitPrice": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "description",
-          "quantity",
-          "unitPrice",
-          "frozenUnitCost"
-        ],
-        "type": "object"
-      },
       "PublishQuoteBody": {
         "properties": {
           "validityDays": {
@@ -3505,71 +3293,6 @@
         },
         "required": [
           "validityDays"
-        ],
-        "type": "object"
-      },
-      "PurchaseInstallmentRequest": {
-        "properties": {
-          "amount": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "dueDate": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "dueDate",
-          "amount"
-        ],
-        "type": "object"
-      },
-      "PurchaseItemRequest": {
-        "properties": {
-          "expiresAt": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "productId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "quantity": {
-            "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "unitCost": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "productId",
-          "quantity",
-          "unitCost",
-          "expiresAt"
         ],
         "type": "object"
       },
@@ -3665,95 +3388,6 @@
         ],
         "type": "object"
       },
-      "RebuildAnalyticsRequest": {
-        "properties": {
-          "days": {
-            "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "days"
-        ],
-        "type": "object"
-      },
-      "ReceivePurchaseItemRequest": {
-        "properties": {
-          "expiresAt": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "productId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "quantity": {
-            "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          },
-          "unitCost": {
-            "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "productId",
-          "quantity",
-          "expiresAt",
-          "unitCost"
-        ],
-        "type": "object"
-      },
-      "ReceivePurchaseRequest": {
-        "properties": {
-          "idempotencyKey": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ReceivePurchaseItemRequest"
-            },
-            "type": [
-              "null",
-              "array"
-            ]
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "idempotencyKey",
-          "notes"
-        ],
-        "type": "object"
-      },
       "ReferralResponse": {
         "properties": {
           "code": {
@@ -3846,6 +3480,20 @@
         ],
         "type": "object"
       },
+      "ReplyReviewRequest": {
+        "properties": {
+          "reply": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "type": "object"
+      },
       "RequestDomainRequest": {
         "properties": {
           "domain": {
@@ -3920,20 +3568,6 @@
           "expiresAt",
           "cost",
           "note"
-        ],
-        "type": "object"
-      },
-      "ReverseSettlementRequest": {
-        "properties": {
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "reason"
         ],
         "type": "object"
       },
@@ -4017,10 +3651,28 @@
         ],
         "type": "object"
       },
-      "SettleFinancialEntryRequest": {
+      "ShowcaseRequest": {
         "properties": {
-          "amount": {
-            "format": "int64",
+          "active": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mobileImageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "order": {
+            "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
@@ -4028,25 +3680,13 @@
               "string"
             ]
           },
-          "cashAccountId": {
+          "storeName": {
             "type": [
               "null",
               "string"
             ]
           },
-          "note": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "occurredAt": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "paymentMethod": {
+          "url": {
             "type": [
               "null",
               "string"
@@ -4054,11 +3694,12 @@
           }
         },
         "required": [
-          "amount",
-          "occurredAt",
-          "cashAccountId",
-          "paymentMethod",
-          "note"
+          "storeName",
+          "imageUrl",
+          "mobileImageUrl",
+          "url",
+          "order",
+          "active"
         ],
         "type": "object"
       },
@@ -4418,48 +4059,6 @@
           "lastError",
           "createdAt",
           "updatedAt"
-        ],
-        "type": "object"
-      },
-      "SubscribeRequest": {
-        "properties": {
-          "customerEmail": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "customerName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "customerPhone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "deliveryAddress": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "planId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "planId",
-          "customerName",
-          "customerEmail",
-          "customerPhone",
-          "deliveryAddress"
         ],
         "type": "object"
       },
@@ -4845,20 +4444,6 @@
         ],
         "type": "object"
       },
-      "TrackFunnelRequest": {
-        "properties": {
-          "event": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "required": [
-          "event"
-        ],
-        "type": "object"
-      },
       "UpdateLoyaltyProgramRequest": {
         "properties": {
           "allowCashbackWithCoupon": {
@@ -5234,154 +4819,6 @@
   },
   "openapi": "3.1.1",
   "paths": {
-    "/api/v1/analytics/catalog": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "M\u00E9tricas dispon\u00EDveis, contadores e dimens\u00E3o.",
-        "tags": [
-          "Analytics"
-        ]
-      }
-    },
-    "/api/v1/analytics/operational": {
-      "get": {
-        "parameters": [
-          {
-            "in": "query",
-            "name": "metric",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "days",
-            "schema": {
-              "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "S\u00E9rie di\u00E1ria de uma m\u00E9trica operacional (1\u201390 dias); as taxas s\u00E3o calculadas na leitura.",
-        "tags": [
-          "Analytics"
-        ]
-      }
-    },
-    "/api/v1/analytics/rebuild": {
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/RebuildAnalyticsRequest"
-                  }
-                ]
-              }
-            },
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/RebuildAnalyticsRequest"
-                  }
-                ]
-              }
-            },
-            "text/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/RebuildAnalyticsRequest"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Reconstr\u00F3i os \u00FAltimos N dias (padr\u00E3o 7). Aqui as s\u00E9ries s\u00E3o lidas dos fatos, ent\u00E3o \u00E9 idempotente e barato.",
-        "tags": [
-          "Analytics"
-        ]
-      }
-    },
-    "/api/v1/audit": {
-      "get": {
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "action",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Hist\u00F3rico de a\u00E7\u00F5es administrativas da loja. S\u00F3 o dono (e o suporte da plataforma): o hist\u00F3rico exp\u00F5e o que\ncada membro da equipe fez, e um gerente n\u00E3o deve auditar os colegas.",
-        "tags": [
-          "Audit"
-        ]
-      }
-    },
     "/api/v1/auth/admin/app-pairing": {
       "post": {
         "responses": {
@@ -5810,6 +5247,189 @@
         "summary": "Cadastro de cliente na vitrine. J\u00E1 devolve autenticado.",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/v1/campaigns": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Campaigns"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Campaigns"
+        ]
+      }
+    },
+    "/api/v1/campaigns/active": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Chamada a cada visita \u00E0 home: a campanha que veste a vitrine agora (ou \u0060{campaign:null, products:[]}\u0060).",
+        "tags": [
+          "Campaigns"
+        ]
+      }
+    },
+    "/api/v1/campaigns/slug/{slug}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Campaigns"
+        ]
+      }
+    },
+    "/api/v1/campaigns/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Campaigns"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Campaigns"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Campaigns"
         ]
       }
     },
@@ -6403,229 +6023,6 @@
         ]
       }
     },
-    "/api/v1/commercial/admin": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Commercial"
-        ]
-      }
-    },
-    "/api/v1/commercial/admin/club-metrics": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "MRR, churn (30 dias) e ciclos m\u00E9dios do Clube das Flores.",
-        "tags": [
-          "Commercial"
-        ]
-      }
-    },
-    "/api/v1/commercial/admin/plans": {
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSubscriptionPlanRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSubscriptionPlanRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSubscriptionPlanRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Commercial"
-        ]
-      }
-    },
-    "/api/v1/commercial/admin/proposals": {
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateProposalRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateProposalRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateProposalRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Commercial"
-        ]
-      }
-    },
-    "/api/v1/commercial/admin/proposals/{id}/{status}": {
-      "patch": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "status",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Muda o estado da proposta; aprovada vira conta a receber (vencimento na data do evento).",
-        "tags": [
-          "Commercial"
-        ]
-      }
-    },
-    "/api/v1/commercial/admin/subscriptions/{id}/{status}": {
-      "patch": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "status",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Ativa, pausa ou cancela. A primeira ativa\u00E7\u00E3o come\u00E7a a recorr\u00EAncia e lan\u00E7a o primeiro receb\u00EDvel.",
-        "tags": [
-          "Commercial"
-        ]
-      }
-    },
-    "/api/v1/commercial/subscription-plans": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Planos ativos da loja (vitrine), do mais barato ao mais caro.",
-        "tags": [
-          "Commercial"
-        ]
-      }
-    },
-    "/api/v1/commercial/subscriptions": {
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/SubscribeRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SubscribeRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SubscribeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Ades\u00E3o pela vitrine: nasce \u0060pending\u0060, com o pre\u00E7o do plano congelado.",
-        "tags": [
-          "Commercial"
-        ]
-      }
-    },
     "/api/v1/coupons": {
       "get": {
         "responses": {
@@ -6816,84 +6213,6 @@
         "summary": "Usos, receita e clientes \u00FAnicos de um cupom (admin).",
         "tags": [
           "Coupons"
-        ]
-      }
-    },
-    "/api/v1/crm": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Contatos por valor gasto (pedidos pagos, at\u00E9 200) e lembretes ativos (at\u00E9 100).",
-        "tags": [
-          "Crm"
-        ]
-      }
-    },
-    "/api/v1/crm/reminders": {
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateReminderRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateReminderRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateReminderRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Crm"
-        ]
-      }
-    },
-    "/api/v1/crm/reminders/{id}/complete": {
-      "post": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Contato feito: anual vai para o ano seguinte; avulso sai da lista.",
-        "tags": [
-          "Crm"
         ]
       }
     },
@@ -7357,6 +6676,36 @@
         ]
       }
     },
+    "/api/v1/customers/me": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "StorefrontReads"
+        ]
+      }
+    },
+    "/api/v1/daily-pick": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "StorefrontReads"
+        ]
+      }
+    },
     "/api/v1/delivery-capacity": {
       "get": {
         "responses": {
@@ -7512,6 +6861,37 @@
         "summary": "Cota\u00E7\u00E3o para a vitrine: a mesma conta que o checkout refaz na hora de gravar.",
         "tags": [
           "DeliveryPromises"
+        ]
+      }
+    },
+    "/api/v1/delivery-slots": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "Date",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ZipCode",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "StorefrontReads"
         ]
       }
     },
@@ -7953,550 +7333,6 @@
         ]
       }
     },
-    "/api/v1/finance/cash-flow": {
-      "get": {
-        "parameters": [
-          {
-            "in": "query",
-            "name": "from",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Fluxo de caixa por dia de vencimento (padr\u00E3o: m\u00EAs corrente \u002B 2).",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/configuration": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Plano de contas e contas (caixa, banco, gateway); cria os padr\u00F5es na primeira leitura.",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/dashboard": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Saldos em aberto por dire\u00E7\u00E3o/estado, realizado no m\u00EAs, previsto em 30 dias e contas.",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/entries": {
-      "get": {
-        "parameters": [
-          {
-            "in": "query",
-            "name": "direction",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      },
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateFinancialEntryRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateFinancialEntryRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateFinancialEntryRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/entries/{id}/cancel": {
-      "post": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/CancelFinancialEntryRequest"
-                  }
-                ]
-              }
-            },
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/CancelFinancialEntryRequest"
-                  }
-                ]
-              }
-            },
-            "text/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/CancelFinancialEntryRequest"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/entries/{id}/settlements": {
-      "post": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/SettleFinancialEntryRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SettleFinancialEntryRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SettleFinancialEntryRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/purchases": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      },
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePurchaseRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePurchaseRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePurchaseRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/purchases/suggestions": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "O que comprar agora: produtos no limite de alerta, com a quantidade para cobrir 7 dias.",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/purchases/{id}/order": {
-      "post": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Envia a compra ao fornecedor e gera as contas a pagar (uma por parcela).",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/purchases/{id}/receipts": {
-      "get": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Confer\u00EAncias de uma compra (id malformado devolve lista vazia, como no Nest).",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/purchases/{id}/receive": {
-      "post": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/ReceivePurchaseRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReceivePurchaseRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReceivePurchaseRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Recebe o que chegou (total ou parcial) e d\u00E1 entrada no estoque. \u0060idempotencyKey\u0060 \u00E9 obrigat\u00F3ria.",
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/settlements/{id}/reverse": {
-      "post": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ReverseSettlementRequest"
-                  }
-                ]
-              }
-            },
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ReverseSettlementRequest"
-                  }
-                ]
-              }
-            },
-            "text/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ReverseSettlementRequest"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/suppliers": {
-      "get": {
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      },
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSupplierRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSupplierRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSupplierRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
-    "/api/v1/finance/suppliers/{id}/archive": {
-      "post": {
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
     "/api/v1/health": {
       "get": {
         "responses": {
@@ -8870,132 +7706,6 @@
         "summary": "PUT parcial (como o Nest): campo ausente mant\u00E9m o valor atual.",
         "tags": [
           "Loyalty"
-        ]
-      }
-    },
-    "/api/v1/metrics": {
-      "get": {
-        "parameters": [
-          {
-            "in": "query",
-            "name": "days",
-            "schema": {
-              "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Vis\u00E3o consolidada de KPIs (per\u00EDodo em dias, 1\u2013365, padr\u00E3o 30).",
-        "tags": [
-          "Metrics"
-        ]
-      }
-    },
-    "/api/v1/metrics/funnel": {
-      "get": {
-        "parameters": [
-          {
-            "in": "query",
-            "name": "days",
-            "schema": {
-              "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Funil de convers\u00E3o da vitrine nos \u00FAltimos N dias (1\u201390, padr\u00E3o 30).",
-        "tags": [
-          "Metrics"
-        ]
-      }
-    },
-    "/api/v1/metrics/funnel/track": {
-      "post": {
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/TrackFunnelRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrackFunnelRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrackFunnelRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Sink P\u00DABLICO dos eventos de funil da vitrine (agregado, sem PII).",
-        "tags": [
-          "Metrics"
-        ]
-      }
-    },
-    "/api/v1/metrics/revenue-chart": {
-      "get": {
-        "parameters": [
-          {
-            "in": "query",
-            "name": "days",
-            "schema": {
-              "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {}
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Faturamento di\u00E1rio dos \u00FAltimos N dias (1\u201390, padr\u00E3o 30). Como no Nest, o corpo \u00E9 \u0060{ data: [...] }\u0060 dentro do envelope.",
-        "tags": [
-          "Metrics"
         ]
       }
     },
@@ -9639,6 +8349,139 @@
         ]
       }
     },
+    "/api/v1/pickup-points": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "PickupPoints"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupPointRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupPointRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupPointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "PickupPoints"
+        ]
+      }
+    },
+    "/api/v1/pickup-points/manage": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "PickupPoints"
+        ]
+      }
+    },
+    "/api/v1/pickup-points/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "PickupPoints"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupPointRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupPointRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupPointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "PickupPoints"
+        ]
+      }
+    },
     "/api/v1/platform/outbox": {
       "get": {
         "parameters": [
@@ -10050,6 +8893,490 @@
         ]
       }
     },
+    "/api/v1/reviews": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReviewRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReviewRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/approved": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "Page",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "Limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "SafePage",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "SafeLimit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/featured": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Depoimento da home: a melhor avalia\u00E7\u00E3o aprovada com texto.",
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/order/{orderId}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orderId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Itens avali\u00E1veis do pedido; autenticado pelo token do link de acompanhamento.",
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/pending": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "Page",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "Limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "SafePage",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "SafeLimit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/product/{productId}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "productId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Page",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "Limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "Occasion",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "SafePage",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "SafeLimit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/product/{productId}/stats": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "productId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{id}/approve": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{id}/pin": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/JsonElement"
+                  }
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/JsonElement"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/JsonElement"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Fixa/desafixa. Como no Nest, s\u00F3 \u0060\u0022pinned\u0022: false\u0060 desafixa (corpo vazio fixa).",
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{id}/reply": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyReviewRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyReviewRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
     "/api/v1/settings/payments": {
       "get": {
         "responses": {
@@ -10095,6 +9422,139 @@
         },
         "tags": [
           "PaymentSettings"
+        ]
+      }
+    },
+    "/api/v1/showcase": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Showcase"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowcaseRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowcaseRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowcaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Showcase"
+        ]
+      }
+    },
+    "/api/v1/showcase/all": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Showcase"
+        ]
+      }
+    },
+    "/api/v1/showcase/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Showcase"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowcaseRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowcaseRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowcaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Showcase"
         ]
       }
     },
@@ -10469,6 +9929,21 @@
         "summary": "Entrada: cria um lote (com validade, se perec\u00EDvel). O custo informado vira o custo do produto.",
         "tags": [
           "Stock"
+        ]
+      }
+    },
+    "/api/v1/storefront-stats": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "StorefrontReads"
         ]
       }
     },
@@ -11156,12 +10631,6 @@
   },
   "tags": [
     {
-      "name": "Analytics"
-    },
-    {
-      "name": "Audit"
-    },
-    {
       "name": "Auth"
     },
     {
@@ -11195,12 +10664,6 @@
       "name": "PlatformOutbox"
     },
     {
-      "name": "Commercial"
-    },
-    {
-      "name": "Crm"
-    },
-    {
       "name": "CustomOrders"
     },
     {
@@ -11210,16 +10673,10 @@
       "name": "Events"
     },
     {
-      "name": "Finance"
-    },
-    {
       "name": "Health"
     },
     {
       "name": "Loyalty"
-    },
-    {
-      "name": "Metrics"
     },
     {
       "name": "PaymentSettings"
@@ -11235,6 +10692,21 @@
     },
     {
       "name": "StockReconciliation"
+    },
+    {
+      "name": "Campaigns"
+    },
+    {
+      "name": "Reviews"
+    },
+    {
+      "name": "Showcase"
+    },
+    {
+      "name": "PickupPoints"
+    },
+    {
+      "name": "StorefrontReads"
     },
     {
       "name": "Substitutions"

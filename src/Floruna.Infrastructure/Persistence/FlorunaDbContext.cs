@@ -87,6 +87,16 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Loyalty.LoyaltyEntry> LoyaltyEntries => Set<Domain.Loyalty.LoyaltyEntry>();
 
+    public DbSet<Domain.Storefront.Campaign> Campaigns => Set<Domain.Storefront.Campaign>();
+
+    public DbSet<Domain.Storefront.Review> Reviews => Set<Domain.Storefront.Review>();
+
+    public DbSet<Domain.Storefront.ShowcaseItem> ShowcaseItems => Set<Domain.Storefront.ShowcaseItem>();
+
+    public DbSet<Domain.Storefront.PickupPoint> PickupPoints => Set<Domain.Storefront.PickupPoint>();
+
+    public DbSet<Domain.Storefront.StorefrontSettings> StorefrontSettings => Set<Domain.Storefront.StorefrontSettings>();
+
     public DbSet<Domain.Finance.Supplier> Suppliers => Set<Domain.Finance.Supplier>();
 
     public DbSet<Domain.Finance.FinancialCategory> FinancialCategories => Set<Domain.Finance.FinancialCategory>();
