@@ -41,6 +41,9 @@ public interface IPrivacyStore
 
     Task<IReadOnlyList<WorkshopRegistration>> RegistrationsAsync(string? email, string? phone, int limit, bool track, CancellationToken cancellationToken);
 
+    /// <summary>Anonimiza as carteiras de fidelidade (uma por e-mail) do titular. Devolve quantas existiam.</summary>
+    Task<int> AnonymizeLoyaltyAsync(IReadOnlyCollection<string> emails, CancellationToken cancellationToken);
+
     void Remove(Customer customer);
 
     void Remove(IEnumerable<WorkshopRegistration> registrations);
@@ -185,10 +188,15 @@ internal sealed class PrivacyHandlers(IPrivacyStore store, IAuditRepository audi
             }
 
             var now = clock.GetUtcNow();
+            // Os e-mails do titular são lidos ANTES de anonimizar os pedidos (que os apagam): é por eles que se acha a carteira de fidelidade.
+            var emails = new[] { email, account?.Email.Value }.Concat(orders.Select(o => o.Customer.Email))
+                .Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e!.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList();
             foreach (var order in orders)
             {
                 order.ErasePersonalData(now);
             }
+
+            await store.AnonymizeLoyaltyAsync(emails, ct);
 
             var registrations = await store.RegistrationsAsync(email, phone, int.MaxValue, track: true, ct);
             store.Remove(registrations);
