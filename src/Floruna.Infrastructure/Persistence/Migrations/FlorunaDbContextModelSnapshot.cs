@@ -3512,6 +3512,10 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("pix_code");
 
+                    b.Property<DateTimeOffset?>("PrivacyErasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("privacy_erased_at");
+
                     b.Property<string>("RefundStatus")
                         .IsRequired()
                         .HasColumnType("text")

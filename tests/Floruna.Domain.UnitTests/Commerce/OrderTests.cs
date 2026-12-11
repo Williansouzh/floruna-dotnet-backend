@@ -17,6 +17,29 @@ public sealed class OrderTests
     private static (Order Order, string Token) Placed() => Order.Place(OrderId.New(), Placement(), Now).Value;
 
     [Fact]
+    public void Erasing_personal_data_keeps_the_financial_record_and_only_settled_orders_are_erasable()
+    {
+        var (order, _) = Placed();
+        order.IsSettled.ShouldBeFalse();
+        var total = order.TotalCents;
+
+        order.ErasePersonalData(Now.AddDays(1));
+
+        order.Customer.Name.ShouldBe(Order.ErasedName);
+        order.Customer.Phone.ShouldBeEmpty();
+        order.Customer.Email.ShouldBeNull();
+        order.Address.ShouldBeNull();
+        order.GiftCard.ShouldBeNull();
+        order.CustomerId.ShouldBeNull();
+        order.PrivacyErasedAt.ShouldBe(Now.AddDays(1));
+        order.TotalCents.ShouldBe(total);
+        order.Items.ShouldHaveSingleItem().Name.ShouldBe("Buquê");
+
+        order.ChangeStatus(OrderStatus.Cancelado, null, "master", "teste", null, null, Now.AddDays(2)).IsSuccess.ShouldBeTrue();
+        order.IsSettled.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Placed_order_is_pending_with_payment_deadline_and_event()
     {
         var (order, _) = Placed();
