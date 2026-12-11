@@ -109,4 +109,72 @@ public sealed class ProductTests
     {
         Product.Create(Store, Draft(slug: "Com Espaço"), Now).Error.Code.ShouldBe("VALIDATION_ERROR");
     }
+
+    // ── Vídeos curtos (ADR-0005 do site) ──
+
+    private static readonly ProductVideo Clip = new(
+        "/uploads/6b1b5449c14141b41a69af98/0b9f2c1e-7a4d-4f3e-9c1a-2d5b8e6f7a10.mp4",
+        "/uploads/6b1b5449c14141b41a69af98/5d1c3a9e-2b7f-4c60-8e1d-9a4f6b2c3d11.webp",
+        18_400);
+
+    [Fact]
+    public void Product_starts_without_videos_and_keeps_them_when_the_draft_has_none()
+    {
+        var product = Product.Create(Store, Draft(), Now).Value;
+        product.Videos.ShouldBeEmpty();
+
+        product.Update(Draft() with { Videos = [Clip] }, Now).IsSuccess.ShouldBeTrue();
+        product.Videos.ShouldBe([Clip]);
+
+        // null = "não alterar" (PATCH); lista vazia = remover todos.
+        product.Update(Draft() with { Videos = null }, Now).IsSuccess.ShouldBeTrue();
+        product.Videos.ShouldBe([Clip]);
+        product.Update(Draft() with { Videos = [] }, Now).IsSuccess.ShouldBeTrue();
+        product.Videos.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void At_most_three_videos()
+    {
+        Product.Create(Store, Draft() with { Videos = [Clip, Clip, Clip] }, Now).IsSuccess.ShouldBeTrue();
+        Product.Create(Store, Draft() with { Videos = [Clip, Clip, Clip, Clip] }, Now).Error.ShouldBe(CatalogErrors.TooManyVideos);
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(30_500)]
+    [InlineData(-1)]
+    public void Video_duration_must_be_between_half_a_second_and_thirty(int milliseconds)
+    {
+        Product.Create(Store, Draft() with { Videos = [Clip with { DurationMs = milliseconds }] }, Now).Error.ShouldBe(CatalogErrors.InvalidVideo);
+    }
+
+    [Theory]
+    [InlineData(500)]
+    [InlineData(30_000)]
+    public void Video_duration_bounds_are_inclusive(int milliseconds)
+    {
+        Product.Create(Store, Draft() with { Videos = [Clip with { DurationMs = milliseconds }] }, Now).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Video_needs_address_and_poster()
+    {
+        Product.Create(Store, Draft() with { Videos = [Clip with { PosterUrl = " " }] }, Now).Error.ShouldBe(CatalogErrors.InvalidVideo);
+        Product.Create(Store, Draft() with { Videos = [Clip with { Url = "" }] }, Now).Error.ShouldBe(CatalogErrors.InvalidVideo);
+    }
+
+    // ── Rascunho sem preço ──
+
+    [Fact]
+    public void Draft_without_price_is_allowed_only_while_inactive()
+    {
+        var draft = Product.Create(Store, Draft(price: 0) with { IsActive = false }, Now);
+        draft.IsSuccess.ShouldBeTrue();
+        draft.Value.PriceCents.ShouldBe(0);
+
+        Product.Create(Store, Draft(price: 0), Now).Error.ShouldBe(CatalogErrors.PriceRequiredToActivate);
+        draft.Value.Update(Draft(price: 0) with { IsActive = true }, Now).Error.ShouldBe(CatalogErrors.PriceRequiredToActivate);
+        draft.Value.Update(Draft(price: 14_900) with { IsActive = true }, Now).IsSuccess.ShouldBeTrue();
+    }
 }

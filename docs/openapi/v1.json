@@ -3911,6 +3911,15 @@
               "null",
               "array"
             ]
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/ProductVideoRequest"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [
@@ -4076,6 +4085,12 @@
               "$ref": "#/components/schemas/VariantResponse"
             },
             "type": "array"
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/ProductVideoResponse"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -4092,6 +4107,7 @@
           "discountPrice",
           "cost",
           "images",
+          "videos",
           "stock",
           "lowStockThreshold",
           "isActive",
@@ -4100,6 +4116,62 @@
           "createdAt",
           "updatedAt",
           "availability"
+        ],
+        "type": "object"
+      },
+      "ProductVideoRequest": {
+        "properties": {
+          "durationSec": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "posterUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "posterUrl",
+          "durationSec"
+        ],
+        "type": "object"
+      },
+      "ProductVideoResponse": {
+        "description": "V\u00EDdeo curto do produto, como o site o recebe (\u0060videos\u0060 no contrato do Nest).",
+        "properties": {
+          "durationSec": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "posterUrl",
+          "durationSec"
         ],
         "type": "object"
       },

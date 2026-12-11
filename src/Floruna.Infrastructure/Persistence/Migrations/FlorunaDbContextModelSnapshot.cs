@@ -292,9 +292,9 @@ namespace Floruna.Infrastructure.Persistence.Migrations
 
                     b.ToTable("products", null, t =>
                         {
-                            t.HasCheckConstraint("ck_products_discount_below_price", "discount_price_cents IS NULL OR discount_price_cents < price_cents");
+                            t.HasCheckConstraint("ck_products_active_has_price", "price_cents > 0 OR is_active = false");
 
-                            t.HasCheckConstraint("ck_products_price_positive", "price_cents > 0");
+                            t.HasCheckConstraint("ck_products_discount_below_price", "discount_price_cents IS NULL OR discount_price_cents < price_cents");
                         });
                 });
 
@@ -4310,6 +4310,35 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_products_tenants_tenant_id");
 
+                    b.OwnsMany("Floruna.Domain.Catalog.ProductVideo", "Videos", b1 =>
+                        {
+                            b1.Property<Guid>("ProductId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<int>("DurationMs");
+
+                            b1.Property<string>("PosterUrl")
+                                .IsRequired();
+
+                            b1.Property<string>("Url")
+                                .IsRequired();
+
+                            b1.HasKey("ProductId", "__synthesizedOrdinal")
+                                .HasName("pk_products");
+
+                            b1.ToTable("products");
+
+                            b1
+                                .ToJson("videos")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProductId")
+                                .HasConstraintName("fk_products_products_product_id");
+                        });
+
                     b.OwnsMany("Floruna.Domain.Catalog.ProductCategoryLink", "Categories", b1 =>
                         {
                             b1.Property<Guid>("product_id")
@@ -4379,6 +4408,8 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.Navigation("Categories");
 
                     b.Navigation("Variants");
+
+                    b.Navigation("Videos");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Commercial.EventProposal", b =>

@@ -97,6 +97,9 @@ internal static class Bson
 
     public static int Int(this BsonDocument d, string field, int fallback = 0) => (int)d.Long(field, fallback);
 
+    public static double Double(this BsonDocument d, string field, double fallback = 0) =>
+        d.TryGetValue(field, out var v) && v.IsNumeric ? v.ToDouble() : fallback;
+
     public static bool Bool(this BsonDocument d, string field, bool fallback = false) =>
         d.TryGetValue(field, out var v) && v.IsBoolean ? v.AsBoolean : fallback;
 

@@ -39,6 +39,100 @@ public sealed class CatalogTests(FlorunaApiFactory factory)
         publicProduct.GetProperty("variants").GetArrayLength().ShouldBe(2);
     }
 
+    private const string VideoUrl = "/uploads/6b1b5449c14141b41a69af98/0b9f2c1e-7a4d-4f3e-9c1a-2d5b8e6f7a10.mp4";
+    private const string PosterUrl = "/uploads/6b1b5449c14141b41a69af98/5d1c3a9e-2b7f-4c60-8e1d-9a4f6b2c3d11.webp";
+
+    [Fact]
+    public async Task Product_videos_roundtrip_and_a_partial_update_keeps_them()
+    {
+        var (slug, admin) = await AdminAsync();
+        var created = await admin.PostAsJsonAsync("/api/v1/products", new
+        {
+            name = "Buquê com vídeo",
+            shortDescription = "Uma descrição curta",
+            description = "Uma descrição longa o suficiente.",
+            category = "buques",
+            price = 19_900,
+            images = new[] { PosterUrl },
+            stock = 3,
+            isActive = true,
+            isFeatured = false,
+            videos = new[] { new { url = VideoUrl, posterUrl = PosterUrl, durationSec = 18.4 } },
+        });
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        using var createdBody = await created.ReadJsonAsync();
+        var id = createdBody.Data().GetProperty("product").GetProperty("id").GetString()!;
+        var video = createdBody.Data().GetProperty("product").GetProperty("videos")[0];
+        video.GetProperty("url").GetString().ShouldBe(VideoUrl);
+        video.GetProperty("posterUrl").GetString().ShouldBe(PosterUrl);
+        video.GetProperty("durationSec").GetDouble().ShouldBe(18.4);
+
+        // PUT sem `videos` não mexe nos vídeos; a vitrine os devolve.
+        (await admin.PutAsJsonAsync($"/api/v1/products/{id}", new { name = "Buquê com vídeo 2" })).EnsureSuccessStatusCode();
+        using (var storefront = await (await factory.ForStore(slug).GetAsync("/api/v1/products/buque-com-video-2")).ReadJsonAsync())
+        {
+            storefront.Data().GetProperty("product").GetProperty("videos").GetArrayLength().ShouldBe(1);
+        }
+
+        // `videos: []` remove todos.
+        (await admin.PutAsJsonAsync($"/api/v1/products/{id}", new { videos = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        using var cleared = await (await admin.GetAsync($"/api/v1/products/buque-com-video-2")).ReadJsonAsync();
+        cleared.Data().GetProperty("product").GetProperty("videos").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Product_without_videos_returns_an_empty_list()
+    {
+        var (_, admin) = await AdminAsync();
+        using var body = await (await admin.PostAsJsonAsync("/api/v1/products", Product("Sem vídeo"))).ReadJsonAsync();
+        body.Data().GetProperty("product").GetProperty("videos").GetArrayLength().ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("https://evil.example/x.mp4", PosterUrl, 10.0)]
+    [InlineData(VideoUrl, "https://evil.example/p.png", 10.0)]
+    [InlineData(VideoUrl, PosterUrl, 31.0)]
+    [InlineData(VideoUrl, PosterUrl, 0.1)]
+    public async Task Invalid_videos_are_rejected(string url, string poster, double seconds)
+    {
+        var (_, admin) = await AdminAsync();
+        var response = await admin.PostAsJsonAsync("/api/v1/products", new
+        {
+            name = "Vídeo ruim",
+            shortDescription = "Uma descrição curta",
+            description = "Uma descrição longa o suficiente.",
+            category = "buques",
+            price = 19_900,
+            images = new[] { PosterUrl },
+            stock = 1,
+            isActive = true,
+            isFeatured = false,
+            videos = new[] { new { url, posterUrl = poster, durationSec = seconds } },
+        });
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task More_than_three_videos_are_rejected()
+    {
+        var (_, admin) = await AdminAsync();
+        var clip = new { url = VideoUrl, posterUrl = PosterUrl, durationSec = 10.0 };
+        var response = await admin.PostAsJsonAsync("/api/v1/products", new
+        {
+            name = "Muitos vídeos",
+            shortDescription = "Uma descrição curta",
+            description = "Uma descrição longa o suficiente.",
+            category = "buques",
+            price = 19_900,
+            images = new[] { PosterUrl },
+            stock = 1,
+            isActive = true,
+            isFeatured = false,
+            videos = new[] { clip, clip, clip, clip },
+        });
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task Discount_not_below_price_is_rejected()
     {

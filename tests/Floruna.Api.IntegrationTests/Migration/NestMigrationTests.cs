@@ -181,6 +181,57 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Product_videos_and_priceless_drafts_are_migrated_and_reconciled()
+    {
+        var seed = await SeedStoreAsync();
+        var tenantDoc = await Db().GetCollection<BsonDocument>("tenants").Find(new BsonDocument("slug", seed.Slug)).FirstAsync();
+        var category = (await Db().GetCollection<BsonDocument>("categories").Find(new BsonDocument("tenantId", tenantDoc["_id"])).FirstAsync())["_id"].AsObjectId;
+        const string video = "/uploads/6b1b5449c14141b41a69af98/0b9f2c1e-7a4d-4f3e-9c1a-2d5b8e6f7a10.mp4";
+        const string poster = "/uploads/6b1b5449c14141b41a69af98/5d1c3a9e-2b7f-4c60-8e1d-9a4f6b2c3d11.webp";
+        static BsonDocument Clip(double seconds) => new() { ["url"] = video, ["posterUrl"] = poster, ["durationSec"] = seconds };
+
+        // Produto de hoje com vídeo (duração inteira do BSON também vale) ...
+        await Db().GetCollection<BsonDocument>("products").UpdateOneAsync(
+            new BsonDocument("_id", seed.Roses), new BsonDocument("$set", new BsonDocument("videos", new BsonArray { Clip(18.4), Clip(12) })));
+        // ... e um rascunho como os do material da Ana: inativo, sem preço, sem estoque, com vídeo.
+        var draft = Product(ObjectId.GenerateNewId(), tenantDoc["_id"].AsObjectId, "Rascunho com vídeo", "rascunho-com-video", price: 0, stock: 0, category);
+        draft["isActive"] = false;
+        draft["images"] = new BsonArray { poster };
+        draft["videos"] = new BsonArray { Clip(25.9) };
+        await Db().GetCollection<BsonDocument>("products").InsertOneAsync(draft);
+
+        var report = await MigrateAsync(new MigrationRequest(seed.Slug));
+
+        report.Committed.ShouldBeTrue(ReportFormatter.Format(report));
+        report.Reconciled.ShouldBeTrue(ReportFormatter.Format(report));
+        report.Reconciliation.ShouldContain(r => r.Check == "vídeos de produtos" && r.Source == 3 && r.Target == 3);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FlorunaDbContext>();
+        var tenant = new Floruna.SharedKernel.TenantId(report.TenantId);
+        var roses = await db.Products.IgnoreQueryFilters().SingleAsync(p => p.Id == new Domain.Catalog.ProductId(LegacyIds.For("product", seed.Roses)));
+        roses.Videos.Select(v => v.DurationMs).ShouldBe([18_400, 12_000]);
+        roses.Videos[0].Url.ShouldBe(video);
+        roses.Videos[0].PosterUrl.ShouldBe(poster);
+        var migratedDraft = await db.Products.IgnoreQueryFilters().SingleAsync(p => p.Slug == Domain.Catalog.CatalogSlug.FromPersistence("rascunho-com-video") && p.TenantId == tenant);
+        migratedDraft.IsActive.ShouldBeFalse();
+        migratedDraft.PriceCents.ShouldBe(0);
+        migratedDraft.Videos.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Active_product_without_price_is_still_rejected_by_the_import()
+    {
+        var seed = await SeedStoreAsync();
+        await Db().GetCollection<BsonDocument>("products").UpdateOneAsync(
+            new BsonDocument("_id", seed.Roses), new BsonDocument("$set", new BsonDocument("price", 0)));
+
+        var blocked = await MigrateAsync(new MigrationRequest(seed.Slug));
+
+        blocked.Committed.ShouldBeFalse();
+        blocked.Rejected.ShouldContain(r => r.Contains("Buquê de Rosas", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Store_with_pending_orders_or_unported_data_is_not_eligible()
     {
         var pending = await SeedStoreAsync(pendingOrder: true);
