@@ -137,6 +137,8 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Production.WasteRecord> WasteRecords => Set<Domain.Production.WasteRecord>();
 
+    public DbSet<Domain.Availability.AvailabilityQuote> AvailabilityQuotes => Set<Domain.Availability.AvailabilityQuote>();
+
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
 
     internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();

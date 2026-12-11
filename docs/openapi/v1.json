@@ -4560,6 +4560,37 @@
         ],
         "type": "object"
       },
+      "QuoteAvailabilityRequest": {
+        "properties": {
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "targetDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variantId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "variantId",
+          "quantity",
+          "targetDate"
+        ],
+        "type": "object"
+      },
       "QuoteBody": {
         "properties": {
           "lines": {
@@ -7752,6 +7783,42 @@
         "summary": "Cadastro de cliente na vitrine. J\u00E1 devolve autenticado.",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/v1/availability/quote": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteAvailabilityRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteAvailabilityRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteAvailabilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Verifica se a varia\u00E7\u00E3o pode ser produzida para a data (receita publicada, perda esperada, saldo livre e validade dos lotes).",
+        "tags": [
+          "Availability"
         ]
       }
     },
@@ -15500,6 +15567,9 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "Availability"
     },
     {
       "name": "Billing"

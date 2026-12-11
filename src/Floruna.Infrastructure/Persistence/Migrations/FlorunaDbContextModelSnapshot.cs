@@ -90,6 +90,79 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_entries", (string)null);
                 });
 
+            modelBuilder.Entity("Floruna.Domain.Availability.AvailabilityQuote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Available")
+                        .HasColumnType("boolean")
+                        .HasColumnName("available");
+
+                    b.Property<Guid?>("CompositionVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("composition_version_id");
+
+                    b.Property<string>("ContractVersion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("contract_version");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("MaxQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_quantity");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.PrimitiveCollection<List<string>>("Reasons")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("reasons");
+
+                    b.Property<string>("TargetDate")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("target_date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("VariantId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_availability_quotes");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_availability_quotes_expires_at");
+
+                    b.HasIndex("TenantId", "VariantId", "CreatedAt")
+                        .HasDatabaseName("ix_availability_quotes_tenant_id_variant_id_created_at");
+
+                    b.ToTable("availability_quotes", (string)null);
+                });
+
             modelBuilder.Entity("Floruna.Domain.Catalog.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4815,6 +4888,48 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_audit_entries_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Availability.AvailabilityQuote", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_availability_quotes_tenants_tenant_id");
+
+                    b.OwnsMany("Floruna.Domain.Availability.MaterialShortage", "Shortages", b1 =>
+                        {
+                            b1.Property<Guid>("AvailabilityQuoteId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<decimal>("Have")
+                                .HasPrecision(18, 3);
+
+                            b1.Property<string>("InventoryItemId")
+                                .IsRequired();
+
+                            b1.Property<decimal>("Needed")
+                                .HasPrecision(18, 3);
+
+                            b1.HasKey("AvailabilityQuoteId", "__synthesizedOrdinal")
+                                .HasName("pk_availability_quotes");
+
+                            b1.ToTable("availability_quotes");
+
+                            b1
+                                .ToJson("shortages")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AvailabilityQuoteId")
+                                .HasConstraintName("fk_availability_quotes_availability_quotes_availability_quote_id");
+                        });
+
+                    b.Navigation("Shortages");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Catalog.Category", b =>
