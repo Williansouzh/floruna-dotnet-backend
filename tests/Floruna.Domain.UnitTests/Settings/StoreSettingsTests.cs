@@ -17,7 +17,6 @@ public sealed class StoreSettingsTests
         settings.TenantId.ShouldBe(Store);
         settings.GiftCardPriceCents.ShouldBe(StoreSettings.DefaultGiftCardPriceCents);
         settings.BouquetApprovalWindowMinutes.ShouldBe(StoreSettings.DefaultBouquetWindowMinutes);
-        settings.DeliveryTimeCutoffHour.ShouldBe(StoreSettings.DefaultCutoffHour);
         settings.BouquetApprovalOnTimeout.ShouldBe("ship");
         settings.InventorySourceOfTruth.ShouldBe("product");
         settings.ThemeJson.ShouldBe("{}");
@@ -30,11 +29,11 @@ public sealed class StoreSettingsTests
         var settings = StoreSettings.For(Store, Now);
         settings.UpdateScalars(new StoreSettingsPatch(WhatsappNumber: "5511999990000", DeliveryFeeCents: 1_500), Now);
 
-        settings.UpdateScalars(new StoreSettingsPatch(DeliveryTimeCutoffHour: 18), Now.AddMinutes(5));
+        settings.UpdateScalars(new StoreSettingsPatch(AssemblyQueueEnabled: true), Now.AddMinutes(5));
 
         settings.WhatsappNumber.ShouldBe("5511999990000");
         settings.DeliveryFeeCents.ShouldBe(1_500);
-        settings.DeliveryTimeCutoffHour.ShouldBe(18);
+        settings.AssemblyQueueEnabled.ShouldBeTrue();
         settings.GiftCardPriceCents.ShouldBe(StoreSettings.DefaultGiftCardPriceCents);
         settings.UpdatedAt.ShouldBe(Now.AddMinutes(5));
     }

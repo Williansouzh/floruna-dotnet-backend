@@ -171,7 +171,7 @@ public sealed class StoreSettingsTests(FlorunaApiFactory factory)
             bouquetApprovalEnabled = true,
             bouquetApprovalWindowMinutes = 30,
             bouquetApprovalOnTimeout = "hold",
-            dailyPickProductId = "  abc123  ",
+            dailyPickProductId = "  0193b2f4-0000-7000-8000-000000000001  ",
         });
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -187,7 +187,7 @@ public sealed class StoreSettingsTests(FlorunaApiFactory factory)
         settings.GetProperty("checkoutStrictWorkflow").GetBoolean().ShouldBeTrue();
         settings.GetProperty("bouquetApprovalWindowMinutes").GetInt32().ShouldBe(30);
         settings.GetProperty("bouquetApprovalOnTimeout").GetString().ShouldBe("hold");
-        settings.GetProperty("dailyPickProductId").GetString().ShouldBe("abc123");
+        settings.GetProperty("dailyPickProductId").GetString().ShouldBe("0193b2f4-0000-7000-8000-000000000001");
 
         // Lista vazia desliga (a substituição inteira é o único jeito de DESLIGAR um campo).
         using var cleared = await (await owner.PutAsJsonAsync("/api/v1/settings", new { orderFields = Array.Empty<object>() })).ReadJsonAsync();
@@ -257,6 +257,52 @@ public sealed class StoreSettingsTests(FlorunaApiFactory factory)
             .StatusCode.ShouldBe(HttpStatusCode.OK);
         (await manager.PutAsJsonAsync("/api/v1/settings", new { deliveryFee = 2 })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await manager.GetAsync("/api/v1/settings/admin")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Daily_pick_set_by_put_settings_is_what_the_storefront_daily_pick_shows()
+    {
+        var (slug, _, owner, _) = await factory.NewStoreAsync();
+        var product = await owner.CreateProductAsync("Arranjo do Dia");
+        var shopper = factory.ForStore(slug);
+
+        var put = await owner.PutAsJsonAsync("/api/v1/settings", new { dailyPickProductId = product, deliveryTimeCutoffHour = 23 });
+        put.StatusCode.ShouldBe(HttpStatusCode.OK, await put.Content.ReadAsStringAsync());
+        using (var body = await put.ReadJsonAsync())
+        {
+            body.Data().GetProperty("settings").GetProperty("dailyPickProductId").GetString().ShouldBe(product);
+            body.Data().GetProperty("settings").GetProperty("deliveryTimeCutoffHour").GetInt32().ShouldBe(23);
+        }
+
+        // Fonte única: a vitrine lê o mesmo registro (até as 23h da loja; depois o arranjo sai do ar, por regra).
+        var saoPaulo = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+        if (TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, saoPaulo).Hour < 23)
+        {
+            using var pick = await (await shopper.GetAsync("/api/v1/daily-pick")).ReadJsonAsync();
+            pick.Data().GetProperty("product").GetProperty("id").GetString().ShouldBe(product);
+        }
+
+        // PUT sem o campo não mexe no arranjo; "" limpa.
+        (await owner.PutAsJsonAsync("/api/v1/settings", new { whatsappNumber = "5511999990000" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using (var kept = await (await shopper.GetAsync("/api/v1/settings")).ReadJsonAsync())
+        {
+            kept.Data().GetProperty("settings").GetProperty("dailyPickProductId").GetString().ShouldBe(product);
+        }
+
+        (await owner.PutAsJsonAsync("/api/v1/settings", new { dailyPickProductId = "" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using (var cleared = await (await shopper.GetAsync("/api/v1/daily-pick")).ReadJsonAsync())
+        {
+            cleared.Data().GetProperty("product").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
+        }
+
+        using (var settings = await (await shopper.GetAsync("/api/v1/settings")).ReadJsonAsync())
+        {
+            settings.Data().GetProperty("settings").GetProperty("dailyPickProductId").GetString().ShouldBe(string.Empty);
+            settings.Data().GetProperty("settings").GetProperty("deliveryTimeCutoffHour").GetInt32().ShouldBe(23);
+        }
+
+        (await owner.PutAsJsonAsync("/api/v1/settings", new { dailyPickProductId = "nao-e-um-id" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await owner.PutAsJsonAsync("/api/v1/settings", new { deliveryTimeCutoffHour = 24 })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Fact]

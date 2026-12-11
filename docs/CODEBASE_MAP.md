@@ -340,7 +340,7 @@ graph LR
 
 **Contrato**
 - Qualquer mudança de rota/DTO/XML doc quebra `OpenApiContractTests`. Regenere com `UPDATE_OPENAPI_SNAPSHOT=1` e revise o diff.
-- A paridade com o Nest é ~49% (140/282 operações, `docs/paridade-api.md`). `tools/api_parity.py` compara só método+rota, não schema.
+- A paridade com o Nest é ~67% (189/282 operações, `docs/paridade-api.md`). `tools/api_parity.py` compara só método+rota, não schema.
 
 **Testes**
 - Toda classe de integração nova **precisa** de `[Collection(ApiCollection.Name)]`, senão cria outro container e corre risco de migrations concorrentes.

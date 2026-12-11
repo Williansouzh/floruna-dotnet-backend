@@ -11,16 +11,12 @@ internal sealed class StoreSettingsConfiguration : IEntityTypeConfiguration<Stor
     public void Configure(EntityTypeBuilder<StoreSettings> builder)
     {
         builder.ToTable("store_settings", t =>
-        {
-            t.HasCheckConstraint("ck_store_settings_money_non_negative", "gift_card_price_cents >= 0 AND delivery_fee_cents >= 0");
-            t.HasCheckConstraint("ck_store_settings_cutoff_hour", "delivery_time_cutoff_hour BETWEEN 0 AND 23");
-        });
+            t.HasCheckConstraint("ck_store_settings_money_non_negative", "gift_card_price_cents >= 0 AND delivery_fee_cents >= 0"));
         builder.HasKey(s => s.Id);
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.HasIndex(s => s.TenantId).IsUnique();
         builder.Property(s => s.AlertEmails).HasMaxLength(2000).IsRequired();
         builder.Property(s => s.WhatsappNumber).HasMaxLength(40).IsRequired();
-        builder.Property(s => s.DailyPickProductId).HasMaxLength(64).IsRequired();
         builder.Property(s => s.BouquetApprovalOnTimeout).HasMaxLength(8).IsRequired();
         builder.Property(s => s.InventorySourceOfTruth).HasMaxLength(16).IsRequired();
         builder.Property(s => s.ThemeJson).HasColumnType("jsonb").IsRequired();

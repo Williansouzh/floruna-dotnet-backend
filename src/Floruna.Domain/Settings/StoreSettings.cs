@@ -10,13 +10,13 @@ namespace Floruna.Domain.Settings;
 /// Os blocos de aparência (tema, seções, temas salvos, campos de pedido, mensagens) são DOCUMENTOS JSON:
 /// o contrato do Nest tem dezenas de campos de apresentação que mudam com o front, e nenhum é consultado
 /// por SQL. Dinheiro fica em colunas, em centavos. Os campos de pagamento ficam em <c>PaymentSettings</c>
-/// (o token é cifrado lá) e são compostos na resposta.
+/// (o token é cifrado lá) e o arranjo do dia (produto e hora de corte) em <c>StorefrontSettings</c> da vitrine:
+/// cada dado tem UMA fonte, e a resposta compõe as três.
 /// </remarks>
 public sealed class StoreSettings : Entity<Guid>, ITenantOwned
 {
     public const long DefaultGiftCardPriceCents = 590;
     public const int DefaultBouquetWindowMinutes = 10;
-    public const int DefaultCutoffHour = 16;
 
     private StoreSettings()
         : this(Guid.Empty)
@@ -28,7 +28,6 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
     {
         AlertEmails = string.Empty;
         WhatsappNumber = string.Empty;
-        DailyPickProductId = string.Empty;
         BouquetApprovalOnTimeout = "ship";
         InventorySourceOfTruth = "product";
         ThemeJson = "{}";
@@ -44,7 +43,6 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
         TenantId = tenantId;
         GiftCardPriceCents = DefaultGiftCardPriceCents;
         BouquetApprovalWindowMinutes = DefaultBouquetWindowMinutes;
-        DeliveryTimeCutoffHour = DefaultCutoffHour;
         CreatedAt = now;
         UpdatedAt = now;
     }
@@ -70,10 +68,6 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
     public string BouquetApprovalOnTimeout { get; private set; }
 
     public string WhatsappNumber { get; private set; }
-
-    public int DeliveryTimeCutoffHour { get; private set; }
-
-    public string DailyPickProductId { get; private set; }
 
     /// <summary><c>product</c> (saldo no produto) ou <c>balance</c> (projeção + reservas).</summary>
     public string InventorySourceOfTruth { get; private set; }
@@ -108,8 +102,6 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
         BouquetApprovalWindowMinutes = patch.BouquetApprovalWindowMinutes ?? BouquetApprovalWindowMinutes;
         BouquetApprovalOnTimeout = patch.BouquetApprovalOnTimeout ?? BouquetApprovalOnTimeout;
         WhatsappNumber = patch.WhatsappNumber ?? WhatsappNumber;
-        DeliveryTimeCutoffHour = patch.DeliveryTimeCutoffHour ?? DeliveryTimeCutoffHour;
-        DailyPickProductId = patch.DailyPickProductId ?? DailyPickProductId;
         InventorySourceOfTruth = patch.InventorySourceOfTruth ?? InventorySourceOfTruth;
         UpdatedAt = now;
     }
@@ -137,8 +129,6 @@ public sealed record StoreSettingsPatch(
     int? BouquetApprovalWindowMinutes = null,
     string? BouquetApprovalOnTimeout = null,
     string? WhatsappNumber = null,
-    int? DeliveryTimeCutoffHour = null,
-    string? DailyPickProductId = null,
     string? InventorySourceOfTruth = null);
 
 public interface IStoreSettingsRepository

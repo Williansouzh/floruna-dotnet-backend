@@ -12,6 +12,7 @@ using Floruna.Domain.Payments;
 using Floruna.Domain.Platform;
 using Floruna.Domain.Promotions;
 using Floruna.Domain.Settings;
+using Floruna.Domain.Storefront;
 using Floruna.Infrastructure.Persistence;
 using Floruna.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -507,10 +508,20 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
     {
         var now = clock.GetUtcNow();
         var store = StoreSettings.For(tenantId, d.Date("createdAt") ?? now);
-        // O produto do "arranjo do dia" muda de id (ObjectId → Guid determinístico do catálogo importado).
-        var dailyPick = d.NStr("dailyPickProductId") is { } pick && ObjectId.TryParse(pick, out var pickId)
-            ? LegacyIds.For("product", pickId).ToString()
+        // Arranjo do dia: vai para a vitrine (StorefrontSettings), a fonte única que GET /daily-pick e GET /settings leem.
+        // O produto muda de id (ObjectId → Guid determinístico do catálogo importado).
+        Guid? dailyPick = d.NStr("dailyPickProductId") is { } pick && ObjectId.TryParse(pick, out var pickId)
+            ? LegacyIds.For("product", pickId)
             : null;
+        var cutoff = d.NLong("deliveryTimeCutoffHour") is { } hour and >= 0 and <= 23 ? (int)hour : (int?)null;
+        if (dailyPick is not null || cutoff is not null)
+        {
+            var storefront = new StorefrontSettings(tenantId);
+            _ = storefront.Set(dailyPick, cutoff);
+            db.StorefrontSettings.Add(storefront);
+            report.Count("arranjo do dia");
+        }
+
         store.UpdateScalars(
             new StoreSettingsPatch(
                 d.NLong("giftCardPrice"),
@@ -522,8 +533,6 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
                 d.NLong("bouquetApprovalWindowMinutes") is { } window ? (int)window : null,
                 d.NStr("bouquetApprovalOnTimeout") is "ship" or "hold" ? d.Str("bouquetApprovalOnTimeout") : null,
                 d.NStr("whatsappNumber"),
-                d.NLong("deliveryTimeCutoffHour") is { } hour and >= 0 and <= 23 ? (int)hour : null,
-                dailyPick,
                 d.NStr("inventorySourceOfTruth") is "product" or "balance" ? d.Str("inventorySourceOfTruth") : null),
             d.Date("updatedAt") ?? now);
         store.UpdateDocuments(Json(d, "theme"), Json(d, "homeSections"), Json(d, "savedThemes"), Json(d, "orderFields"), Json(d, "messageTemplates"), d.Date("updatedAt") ?? now);

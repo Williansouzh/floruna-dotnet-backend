@@ -136,8 +136,6 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     bouquet_approval_window_minutes = table.Column<int>(type: "integer", nullable: false),
                     bouquet_approval_on_timeout = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: false),
                     whatsapp_number = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                    delivery_time_cutoff_hour = table.Column<int>(type: "integer", nullable: false),
-                    daily_pick_product_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     inventory_source_of_truth = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                     theme_json = table.Column<string>(type: "jsonb", nullable: false),
                     home_sections_json = table.Column<string>(type: "jsonb", nullable: false),
@@ -150,7 +148,6 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_store_settings", x => x.id);
-                    table.CheckConstraint("ck_store_settings_cutoff_hour", "delivery_time_cutoff_hour BETWEEN 0 AND 23");
                     table.CheckConstraint("ck_store_settings_money_non_negative", "gift_card_price_cents >= 0 AND delivery_fee_cents >= 0");
                     table.ForeignKey(
                         name: "fk_store_settings_tenants_tenant_id",

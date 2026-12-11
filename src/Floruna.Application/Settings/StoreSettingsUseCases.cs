@@ -4,10 +4,12 @@ using System.Text.Json.Nodes;
 using Floruna.Application.Abstractions;
 using Floruna.Application.Messaging;
 using Floruna.Application.Payments;
+using Floruna.Application.Storefront;
 using Floruna.Domain.Audit;
 using Floruna.Domain.Payments;
 using Floruna.Domain.Platform;
 using Floruna.Domain.Settings;
+using Floruna.Domain.Storefront;
 using Floruna.SharedKernel;
 
 namespace Floruna.Application.Settings;
@@ -59,7 +61,7 @@ internal static class SettingsDocument
     }
 
     /// <summary>Monta o documento no formato do Nest. <paramref name="gateway"/> vem de <c>PaymentSettings</c>.</summary>
-    public static JsonObject Build(StoreSettings s, PaymentSettings? gateway, TenantId tenantId, bool persisted)
+    public static JsonObject Build(StoreSettings s, PaymentSettings? gateway, StorefrontSettings? storefront, TenantId tenantId, bool persisted)
     {
         var homeSections = ParseOr(s.HomeSectionsJson, new JsonArray()) as JsonArray;
         var document = new JsonObject
@@ -78,8 +80,9 @@ internal static class SettingsDocument
             ["pixReceiverName"] = gateway?.PixReceiverName ?? string.Empty,
             ["pixCity"] = gateway?.PixCity ?? string.Empty,
             ["whatsappNumber"] = s.WhatsappNumber,
-            ["deliveryTimeCutoffHour"] = s.DeliveryTimeCutoffHour,
-            ["dailyPickProductId"] = s.DailyPickProductId,
+            // Arranjo do dia: fonte única na vitrine (StorefrontSettings), a mesma que GET /daily-pick lê.
+            ["deliveryTimeCutoffHour"] = storefront?.CutoffHour ?? StorefrontSettings.DefaultCutoffHour,
+            ["dailyPickProductId"] = storefront?.DailyPickProductId?.ToString() ?? string.Empty,
             ["theme"] = ThemeSchema.WithDefaults(ParseOr(s.ThemeJson, new JsonObject()) as JsonObject),
             ["homeSections"] = homeSections is { Count: > 0 } ? homeSections : JsonNode.Parse(DefaultHomeSectionsJson()),
             ["savedThemes"] = ParseOr(s.SavedThemesJson, new JsonArray()),
@@ -101,18 +104,19 @@ internal static class SettingsDocument
     }
 }
 
-internal sealed class StoreSettingsReader(ITenantContext tenantContext, IStoreSettingsRepository settings, IPaymentRepository payments, TimeProvider clock)
+internal sealed class StoreSettingsReader(
+    ITenantContext tenantContext, IStoreSettingsRepository settings, IPaymentRepository payments, IStorefrontStore storefront, TimeProvider clock)
 {
-    public async Task<(StoreSettings Store, PaymentSettings? Gateway, bool Persisted)> LoadAsync(CancellationToken cancellationToken)
+    public async Task<(StoreSettings Store, PaymentSettings? Gateway, StorefrontSettings? Storefront, bool Persisted)> LoadAsync(CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.RequiredTenantId;
         var stored = await settings.GetAsync(cancellationToken);
         var store = stored ?? StoreSettings.For(tenantId, clock.GetUtcNow());
-        return (store, await payments.GetSettingsAsync(cancellationToken), stored is not null);
+        return (store, await payments.GetSettingsAsync(cancellationToken), await storefront.GetSettingsAsync(cancellationToken), stored is not null);
     }
 
-    public JsonObject Document(StoreSettings store, PaymentSettings? gateway, bool persisted) =>
-        SettingsDocument.Build(store, gateway, tenantContext.RequiredTenantId, persisted);
+    public JsonObject Document(StoreSettings store, PaymentSettings? gateway, StorefrontSettings? storefront, bool persisted) =>
+        SettingsDocument.Build(store, gateway, storefront, tenantContext.RequiredTenantId, persisted);
 }
 
 internal sealed class StoreSettingsQueryHandlers(StoreSettingsReader reader)
@@ -121,8 +125,8 @@ internal sealed class StoreSettingsQueryHandlers(StoreSettingsReader reader)
 {
     public async Task<Result<SettingsEnvelope>> Handle(GetPublicSettingsQuery request, CancellationToken cancellationToken)
     {
-        var (store, gateway, persisted) = await reader.LoadAsync(cancellationToken);
-        var document = reader.Document(store, gateway, persisted);
+        var (store, gateway, storefront, persisted) = await reader.LoadAsync(cancellationToken);
+        var document = reader.Document(store, gateway, storefront, persisted);
         // O token já nem entra no documento; alertEmails (e-mails internos, alvo de spam) e o fallback offline ficam de fora.
         document.Remove("alertEmails");
         document.Remove("mercadoPagoOfflineFallbackEnabled");
@@ -131,8 +135,8 @@ internal sealed class StoreSettingsQueryHandlers(StoreSettingsReader reader)
 
     public async Task<Result<SettingsEnvelope>> Handle(GetAdminSettingsQuery request, CancellationToken cancellationToken)
     {
-        var (store, gateway, persisted) = await reader.LoadAsync(cancellationToken);
-        var document = reader.Document(store, gateway, persisted);
+        var (store, gateway, storefront, persisted) = await reader.LoadAsync(cancellationToken);
+        var document = reader.Document(store, gateway, storefront, persisted);
         document["mercadoPagoAccessTokenConfigured"] = gateway?.MercadoPagoTokenCiphertext is not null;
         return new SettingsEnvelope(document);
     }
@@ -144,6 +148,7 @@ internal sealed class UpdateStoreSettingsHandler(
     IStoreSettingsRepository settings,
     IPaymentRepository payments,
     ISecretProtector secrets,
+    IStorefrontStore storefrontStore,
     IAuditRepository audit,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<UpdateStoreSettingsCommand, SettingsEnvelope>
@@ -157,9 +162,10 @@ internal sealed class UpdateStoreSettingsHandler(
         var tenant = tenantContext.Tenant!;
         var now = clock.GetUtcNow();
         var issues = new List<string>();
-        var (store, gateway, persisted) = await reader.LoadAsync(cancellationToken);
+        var (store, gateway, storefront, persisted) = await reader.LoadAsync(cancellationToken);
 
         var patch = ReadScalars(body, issues);
+        var dailyPick = ReadDailyPick(body, issues);
         var theme = ReadTheme(body, store, issues);
         var homeSections = ReadList(body, "homeSections", SettingsDocument.HomeSectionKeys.Length, issues, ValidateHomeSection);
         var savedThemes = ReadList(body, "savedThemes", 24, issues, ValidateSavedTheme);
@@ -189,6 +195,7 @@ internal sealed class UpdateStoreSettingsHandler(
         }
 
         gateway = gatewayResult.Value;
+        storefront = ApplyDailyPick(dailyPick, storefront, tenant);
 
         store.UpdateScalars(patch, now);
         store.UpdateDocuments(
@@ -215,7 +222,7 @@ internal sealed class UpdateStoreSettingsHandler(
             now));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new SettingsEnvelope(reader.Document(store, gateway, persisted: true));
+        return new SettingsEnvelope(reader.Document(store, gateway, storefront, persisted: true));
     }
 
     private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
@@ -267,6 +274,62 @@ internal sealed class UpdateStoreSettingsHandler(
         return gateway;
     }
 
+    /// <summary>
+    /// Arranjo do dia no MESMO registro que <c>GET /daily-pick</c> lê (<c>StorefrontSettings</c> da vitrine, pela regra
+    /// do próprio agregado) e na mesma transação do resto do PUT. Campo ausente não muda; <c>""</c> limpa o produto.
+    /// </summary>
+    private StorefrontSettings? ApplyDailyPick(DailyPickPatch patch, StorefrontSettings? current, ResolvedTenant tenant)
+    {
+        if (!patch.Any)
+        {
+            return current;
+        }
+
+        var settings = current;
+        if (settings is null)
+        {
+            settings = new StorefrontSettings(tenant.Id);
+            storefrontStore.Add(settings);
+        }
+
+        var productId = patch.ProductTouched ? patch.ProductId : settings.DailyPickProductId;
+        _ = settings.Set(productId, patch.CutoffHour); // hora já validada (0–23) na leitura do corpo: não falha
+        return settings;
+    }
+
+    private sealed record DailyPickPatch(bool ProductTouched, Guid? ProductId, int? CutoffHour)
+    {
+        public bool Any => ProductTouched || CutoffHour is not null;
+    }
+
+    private static DailyPickPatch ReadDailyPick(JsonObject body, List<string> issues)
+    {
+        var cutoff = Int(body, "deliveryTimeCutoffHour", issues, 0, 23);
+        if (!body.TryGetPropertyValue("dailyPickProductId", out var node))
+        {
+            return new DailyPickPatch(false, null, cutoff);
+        }
+
+        var text = node is null ? string.Empty : Text(body, "dailyPickProductId", issues, 64)?.Trim();
+        if (text is null)
+        {
+            return new DailyPickPatch(false, null, cutoff);
+        }
+
+        if (text.Length == 0)
+        {
+            return new DailyPickPatch(true, null, cutoff);
+        }
+
+        if (!Guid.TryParse(text, out var id))
+        {
+            issues.Add("dailyPickProductId deve ser o id de um produto.");
+            return new DailyPickPatch(false, null, cutoff);
+        }
+
+        return new DailyPickPatch(true, id, cutoff);
+    }
+
     // ── Leitura do corpo (validações equivalentes ao class-validator do Nest) ──
 
     private sealed record GatewayPatch(string? Gateway, bool? OfflineFallback, string? PixKey, string? PixReceiverName, string? PixCity, string? Token)
@@ -315,8 +378,6 @@ internal sealed class UpdateStoreSettingsHandler(
             Int(body, "bouquetApprovalWindowMinutes", issues, 1, 240),
             onTimeout,
             Text(body, "whatsappNumber", issues, 40),
-            Int(body, "deliveryTimeCutoffHour", issues, 0, 23),
-            Text(body, "dailyPickProductId", issues, 64)?.Trim(),
             inventory);
     }
 
