@@ -63,6 +63,33 @@ internal sealed class CommerceQueries(FlorunaDbContext db) : ICouponQueries, IDe
             [.. orders.Select(o => OrderResponse.From(o, internalView: customerId is null))],
             total, filter.Page, filter.Limit, (int)Math.Ceiling(total / (double)filter.Limit));
     }
+
+    public async IAsyncEnumerable<OrderResponse> StreamAllAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        const int batch = 200;
+        DateTimeOffset? before = null;
+        while (true)
+        {
+            var query = db.Orders.AsNoTracking();
+            if (before is { } cursor)
+            {
+                query = query.Where(o => o.CreatedAt < cursor);
+            }
+
+            var page = await query.OrderByDescending(o => o.CreatedAt).Take(batch).ToListAsync(cancellationToken);
+            foreach (var order in page)
+            {
+                yield return OrderResponse.From(order, internalView: true);
+            }
+
+            if (page.Count < batch)
+            {
+                yield break;
+            }
+
+            before = page[^1].CreatedAt;
+        }
+    }
 }
 
 internal sealed class OutboxAdmin(FlorunaDbContext db) : IOutboxAdmin

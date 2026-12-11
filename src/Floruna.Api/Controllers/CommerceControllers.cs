@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Floruna.Api.Infrastructure;
 using Floruna.Api.Security;
 using Floruna.Application.Catalog;
 using Floruna.Application.Delivery;
@@ -67,6 +68,30 @@ public sealed class OrdersController(ISender sender) : ApiController
             Math.Max(1, query.Page ?? 1), Math.Clamp(query.Limit ?? 20, 1, 100));
         return FromResult(await sender.Send(new ListOrdersQuery(filter), cancellationToken), Ok);
     }
+
+    /// <summary>Exporta todos os pedidos em CSV por streaming (memória limitada). Separador <c>;</c>, BOM UTF-8.</summary>
+    [HttpGet("export/csv")]
+    [Authorize(Roles = Roles.Admins)]
+    [Produces("text/csv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportCsv(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new ExportOrdersCsvQuery(), cancellationToken);
+        if (result.IsFailure)
+        {
+            return Failure(result.Error);
+        }
+
+        return new CsvStreamResult(result.Value, $"pedidos-{HttpContext.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow():yyyy-MM-dd}.csv");
+    }
+
+    /// <summary>Ticket de 5 min do canal em tempo real do pedido; autenticado pelo token do acompanhamento.</summary>
+    [HttpGet("{id:guid}/realtime-ticket")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingSetup.RealtimeTicketPolicy)]
+    [ProducesResponseType<RealtimeTicketResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> RealtimeTicket(Guid id, [FromQuery] string? token, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new IssueOrderRealtimeTicketQuery(id, token), cancellationToken), Ok);
 
     [HttpGet("me")]
     [Authorize(Roles = Roles.Customer)]

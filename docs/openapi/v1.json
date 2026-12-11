@@ -2813,6 +2813,17 @@
         ],
         "type": "object"
       },
+      "RealtimeTicketResponse": {
+        "properties": {
+          "ticket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "type": "object"
+      },
       "ReferralResponse": {
         "properties": {
           "code": {
@@ -6439,6 +6450,23 @@
         ]
       }
     },
+    "/api/v1/orders/export/csv": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+              "text/csv": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Exporta todos os pedidos em CSV por streaming (mem\u00F3ria limitada). Separador \u0060;\u0060, BOM UTF-8.",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
     "/api/v1/orders/me": {
       "get": {
         "parameters": [
@@ -6549,6 +6577,44 @@
           }
         },
         "summary": "Por \u0060?token=\u0060 (p\u00E1gina de sucesso), pelo cliente dono ou pela equipe.",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/realtime-ticket": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealtimeTicketResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Ticket de 5 min do canal em tempo real do pedido; autenticado pelo token do acompanhamento.",
         "tags": [
           "Orders"
         ]
