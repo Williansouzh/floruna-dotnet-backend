@@ -45,6 +45,8 @@ public static class DependencyInjection
         services.AddSingleton<Telemetry.OutboxHealth>();
         services.AddSingleton<Telemetry.FlorunaMetrics>();
         services.AddScoped<Substitutions.SubstitutionApplier>();
+        services.AddScoped<Ordering.BouquetPolicyReader>();
+        services.AddScoped<Ordering.OrderCompositionResolver>();
         services.AddScoped<Payments.PaidOrderCancellation>();
         services.AddScoped<Payments.PaymentConfirmation>();
         services.AddScoped<Settings.StoreSettingsReader>();

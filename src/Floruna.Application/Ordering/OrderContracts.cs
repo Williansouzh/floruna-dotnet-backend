@@ -11,6 +11,19 @@ public sealed record OrderItemResponse(
     string ProductId, string Name, string? VariantLabel, string? VariantId, string? Sku, long UnitPrice,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? UnitCost, int Quantity);
 
+/// <summary>Rodada de aprovação do buquê (contrato do Nest: <c>bouquetPreviews</c> no pedido).</summary>
+public sealed record BouquetPreviewResponse(
+    string Id, string PhotoUrl, string StoreNote, string State, string SentAt, string ExpiresAt, string OnTimeout,
+    string CustomerComment, string? DecidedAt, string DecidedBy, string SentBy)
+{
+    public static BouquetPreviewResponse From(BouquetPreview p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        return new(p.Id.ToString(), p.PhotoUrl, p.StoreNote, BouquetPreviewContract.ToContract(p.State), CatalogMapping.Iso(p.SentAt),
+            CatalogMapping.Iso(p.ExpiresAt), p.OnTimeout, p.CustomerComment, p.DecidedAt is { } at ? CatalogMapping.Iso(at) : null, p.DecidedBy, p.SentBy);
+    }
+}
+
 public sealed record StatusHistoryResponse(string? From, string To, string At, string ActorRole, string Reason);
 
 public sealed record OrderResponse(
@@ -59,6 +72,9 @@ public sealed record OrderResponse(
     /// <summary>Trocas aplicadas (os itens continuam como foram vendidos).</summary>
     public IReadOnlyList<OrderSubstitution> Substitutions { get; init; } = [];
 
+    /// <summary>Rodadas de aprovação do buquê, da mais antiga para a mais nova.</summary>
+    public IReadOnlyList<BouquetPreviewResponse> BouquetPreviews { get; init; } = [];
+
     public IReadOnlyList<object> ExtraFields => [];
 
     /// <param name="internalView">Painel: inclui o custo unitário (margem).</param>
@@ -96,6 +112,7 @@ public sealed record OrderResponse(
             Payments = [.. o.Payments.Select(p => new PosPaymentResponse(p.Method, p.AmountCents))],
             CashSessionId = internalView ? o.CashSessionId?.ToString() : null,
             Substitutions = o.Substitutions,
+            BouquetPreviews = [.. o.BouquetPreviews.Select(BouquetPreviewResponse.From)],
         };
     }
 }

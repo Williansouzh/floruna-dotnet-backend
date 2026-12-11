@@ -345,6 +345,89 @@
         ],
         "type": "object"
       },
+      "BouquetPreviewDecisionRequest": {
+        "properties": {
+          "approve": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "approve",
+          "comment"
+        ],
+        "type": "object"
+      },
+      "BouquetPreviewResponse": {
+        "description": "Rodada de aprova\u00E7\u00E3o do buqu\u00EA (contrato do Nest: \u0060bouquetPreviews\u0060 no pedido).",
+        "properties": {
+          "customerComment": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedBy": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "onTimeout": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "sentBy": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "storeNote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "photoUrl",
+          "storeNote",
+          "state",
+          "sentAt",
+          "expiresAt",
+          "onTimeout",
+          "customerComment",
+          "decidedAt",
+          "decidedBy",
+          "sentBy"
+        ],
+        "type": "object"
+      },
       "CampaignRequest": {
         "properties": {
           "accentColor": {
@@ -2789,6 +2872,25 @@
         ],
         "type": "object"
       },
+      "MaterialProposalResponse": {
+        "description": "\u0060POST /substitutions\u0060: a proposta e o token do link (s\u00F3 quando pede resposta do cliente; aparece uma vez, sen\u00E3o \u0060null\u0060).",
+        "properties": {
+          "consentToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "substitutionProposal": {
+            "$ref": "#/components/schemas/SubstitutionProposalResponse"
+          }
+        },
+        "required": [
+          "substitutionProposal",
+          "consentToken"
+        ],
+        "type": "object"
+      },
       "MyPermissionsResponse": {
         "properties": {
           "capabilities": {
@@ -3081,6 +3183,13 @@
               }
             ]
           },
+          "bouquetPreviews": {
+            "description": "Rodadas de aprova\u00E7\u00E3o do buqu\u00EA, da mais antiga para a mais nova.",
+            "items": {
+              "$ref": "#/components/schemas/BouquetPreviewResponse"
+            },
+            "type": "array"
+          },
           "cashSessionId": {
             "type": [
               "null",
@@ -3308,7 +3417,7 @@
         "type": "object"
       },
       "OrderSubstitution": {
-        "description": "Troca aplicada num item. Os ITENS do pedido n\u00E3o mudam (s\u00E3o o registro da venda); a troca fica registrada \u00E0 parte.",
+        "description": "Troca aplicada num item. Os ITENS do pedido n\u00E3o mudam (s\u00E3o o registro da venda); a troca fica registrada \u00E0 parte.\nNa troca de MATERIAL (bancada), os ids e nomes s\u00E3o os dos itens de invent\u00E1rio e a quantidade pode ser fracion\u00E1ria.",
         "properties": {
           "appliedAt": {
             "format": "date-time",
@@ -3336,10 +3445,10 @@
             "type": "string"
           },
           "quantity": {
-            "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
-              "integer",
+              "number",
               "string"
             ]
           },
@@ -4417,6 +4526,85 @@
         ],
         "type": "object"
       },
+      "ProposeMaterialSubstitutionBody": {
+        "properties": {
+          "costDelta": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "idempotencyKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderItemIndex": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "originalInventoryItemId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "substituteInventoryItemId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "orderItemIndex",
+          "jobId",
+          "originalInventoryItemId",
+          "substituteInventoryItemId",
+          "quantity",
+          "costDelta",
+          "reason",
+          "idempotencyKey"
+        ],
+        "type": "object"
+      },
       "PublicStatsResponse": {
         "properties": {
           "liveStores": {
@@ -5161,6 +5349,27 @@
         ],
         "type": "object"
       },
+      "SendBouquetPreviewRequest": {
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "photoUrl",
+          "note"
+        ],
+        "type": "object"
+      },
       "SettingsEnvelope": {
         "description": "Corpo de \u0060GET /settings\u0060, \u0060GET /settings/admin\u0060 e \u0060PUT /settings\u0060: \u0060{ settings: {...} }\u0060.",
         "properties": {
@@ -5873,6 +6082,24 @@
               "string"
             ]
           },
+          "costDelta": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "costDeltaPercent": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
           "createdAt": {
             "type": "string"
           },
@@ -5894,6 +6121,13 @@
           "id": {
             "type": "string"
           },
+          "jobId": {
+            "description": "Troca de material (bancada): ids dos itens de invent\u00E1rio, job de origem e varia\u00E7\u00E3o de custo (nomes do Nest).",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "orderId": {
             "type": "string"
           },
@@ -5907,6 +6141,12 @@
           },
           "orderMode": {
             "type": "string"
+          },
+          "originalInventoryItemId": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "originalName": {
             "type": "string"
@@ -5923,10 +6163,10 @@
             ]
           },
           "quantity": {
-            "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
-              "integer",
+              "number",
               "string"
             ]
           },
@@ -5938,6 +6178,12 @@
           },
           "state": {
             "type": "string"
+          },
+          "substituteInventoryItemId": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "substituteName": {
             "type": "string"
@@ -12621,6 +12867,139 @@
         ]
       }
     },
+    "/api/v1/orders/{id}/bouquet-previews": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBouquetPreviewRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBouquetPreviewRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBouquetPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEnvelope"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "A loja envia a foto do buqu\u00EA pronto para o comprador aprovar e abre o prazo (rodada anterior sem resposta \u00E9 substitu\u00EDda).",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/bouquet-previews/decision": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/BouquetPreviewDecisionRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BouquetPreviewDecisionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BouquetPreviewDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEnvelope"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "O comprador aprova a foto do buqu\u00EA ou pede ajuste (p\u00FAblico; autorizado pelo token do acompanhamento; com limite de tentativas).",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/bouquet-previews/release": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEnvelope"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "A loja libera o envio sem aguardar a aprova\u00E7\u00E3o do comprador.",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
     "/api/v1/orders/{id}/realtime-ticket": {
       "get": {
         "parameters": [
@@ -14837,6 +15216,44 @@
           }
         },
         "summary": "Propostas pendentes da loja ou, com \u0060?orderId=\u0060, as de um pedido.",
+        "tags": [
+          "Substitutions"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeMaterialSubstitutionBody"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeMaterialSubstitutionBody"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeMaterialSubstitutionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialProposalResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "A bancada prop\u00F5e trocar um material de um item do pedido. Pedido exato recusa (409); pr\u00E9-aprovado dentro do teto de custo\nj\u00E1 nasce aprovado; o resto vira pergunta com prazo, e o \u0060consentToken\u0060 do link volta uma \u00FAnica vez.",
         "tags": [
           "Substitutions"
         ]

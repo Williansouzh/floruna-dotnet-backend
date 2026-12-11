@@ -3,7 +3,7 @@
 Gerado por `tools/api_parity.py` a partir dos dois `openapi.json` (método + caminho; parâmetros normalizados).
 Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a API .NET no BFF.
 
-**Cobertura geral: 256 de 282 operações do Nest (91%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
+**Cobertura geral: 260 de 282 operações do Nest (92%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
 
 | Módulo | Nest | Já no .NET | % | Situação |
 |---|---:|---:|---:|---|
@@ -38,6 +38,7 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `loyalty` | 9 | 9 | 100% | pronto para rotear |
 | `metrics` | 4 | 4 | 100% | pronto para rotear |
 | `operations` | 2 | 2 | 100% | pronto para rotear |
+| `orders` | 13 | 13 | 100% | pronto para rotear |
 | `payments` | 4 | 4 | 100% | pronto para rotear |
 | `permissions` | 1 | 1 | 100% | pronto para rotear |
 | `pickup-points` | 5 | 5 | 100% | pronto para rotear |
@@ -49,11 +50,10 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `storage` | 2 | 2 | 100% | pronto para rotear |
 | `storefront-stats` | 1 | 1 | 100% | pronto para rotear |
 | `substitution-policy` | 2 | 2 | 100% | pronto para rotear |
+| `substitutions` | 5 | 5 | 100% | pronto para rotear |
 | `tenants` | 20 | 20 | 100% | pronto para rotear |
 | `users` | 9 | 9 | 100% | pronto para rotear |
 | `campaigns` | 8 | 7 | 87% | parcial |
-| `substitutions` | 5 | 4 | 80% | parcial |
-| `orders` | 13 | 10 | 76% | parcial |
 | `fiscal` | 4 | 0 | 0% | não portado |
 | `i18n` | 5 | 0 | 0% | não portado |
 | `integrations` | 2 | 0 | 0% | não portado |
@@ -66,20 +66,6 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 <details><summary><code>campaigns</code>: 1 faltando</summary>
 
 - `POST /api/v1/campaigns/copy`
-
-</details>
-
-<details><summary><code>substitutions</code>: 1 faltando</summary>
-
-- `POST /api/v1/substitutions`
-
-</details>
-
-<details><summary><code>orders</code>: 3 faltando</summary>
-
-- `POST /api/v1/orders/{}/bouquet-previews`
-- `POST /api/v1/orders/{}/bouquet-previews/decision`
-- `POST /api/v1/orders/{}/bouquet-previews/release`
 
 </details>
 

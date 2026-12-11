@@ -125,15 +125,45 @@ internal sealed class DeliveryRepository(FlorunaDbContext db, ITenantContext ten
     }
 }
 
-internal sealed class OrderRepository(FlorunaDbContext db) : IOrderRepository
+internal sealed class OrderRepository(FlorunaDbContext db, ITenantContext tenantContext) : IOrderRepository
 {
     public void Add(Order order) => db.Orders.Add(order);
 
     public Task<Order?> GetAsync(OrderId id, CancellationToken cancellationToken) =>
         db.Orders.FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
 
+    public async Task<Order?> GetForUpdateAsync(OrderId id, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Trava de linha exige transação: use IUnitOfWork.ExecuteInTransactionAsync.");
+        }
+
+        var tenant = tenantContext.RequiredTenantId.Value;
+        var orderId = id.Value;
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM orders WHERE id = {orderId} AND tenant_id = {tenant} FOR UPDATE", cancellationToken);
+        foreach (var stale in db.Orders.Local.Where(o => o.Id == id).ToList())
+        {
+            db.Entry(stale).State = EntityState.Detached; // dado fresco depois da trava (ADR 0007)
+        }
+
+        return await db.Orders.FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+    }
+
     public Task<Order?> FindByIdempotencyKeyAsync(string key, CancellationToken cancellationToken) =>
         db.Orders.FirstOrDefaultAsync(o => o.IdempotencyKey == key, cancellationToken);
+
+    /// <summary>Consulta de PLATAFORMA (job): rodadas de aprovação do buquê vencidas de todas as lojas.</summary>
+    public async Task<IReadOnlyList<(TenantId TenantId, OrderId OrderId)>> BouquetExpiredAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken)
+    {
+        var rows = await db.Orders.IgnoreQueryFilters().AsNoTracking()
+            .Where(o => o.BouquetPreviews.Any(p => p.State == BouquetPreviewState.Awaiting && p.ExpiresAt <= now))
+            .OrderBy(o => o.CreatedAt)
+            .Take(batchSize)
+            .Select(o => new { o.TenantId, o.Id })
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(r => (r.TenantId, r.Id))];
+    }
 
     /// <summary>Consulta de PLATAFORMA (job): pendentes vencidos de todas as lojas.</summary>
     public async Task<IReadOnlyList<(TenantId TenantId, OrderId OrderId)>> AbandonedAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken)

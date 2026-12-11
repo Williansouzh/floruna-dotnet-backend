@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Floruna.Application.Abstractions;
 using Floruna.Application.Catalog;
 using Floruna.Application.Messaging;
@@ -6,6 +7,7 @@ using Floruna.Domain.Audit;
 using Floruna.Domain.Catalog;
 using Floruna.Domain.Inventory;
 using Floruna.Domain.Ordering;
+using Floruna.Domain.Production;
 using Floruna.Domain.Substitutions;
 using Floruna.SharedKernel;
 using FluentValidation;
@@ -32,20 +34,46 @@ public sealed record SubstitutionPolicyEnvelope(SubstitutionPolicyResponse Subst
 /// <remarks>O hash do token nunca sai da API.</remarks>
 public sealed record SubstitutionProposalResponse(
     string Id, string OrderId, int OrderItemIndex, string OriginalProductId, string OriginalName, string SubstituteProductId, string SubstituteName,
-    int Quantity, long ValueDelta, decimal ValueDeltaPercent, string OrderMode, int PolicyVersion, string State, string? ExpiresAt, string? DecidedAt,
+    decimal Quantity, long ValueDelta, decimal ValueDeltaPercent, string OrderMode, int PolicyVersion, string State, string? ExpiresAt, string? DecidedAt,
     string DecidedBy, string Reason, bool RestockOriginal, string CreatedAt, string? AppliedAt)
 {
+    /// <summary>Troca de material (bancada): ids dos itens de inventário, job de origem e variação de custo (nomes do Nest).</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? JobId { get; init; }
+
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? OriginalInventoryItemId { get; init; }
+
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubstituteInventoryItemId { get; init; }
+
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? CostDelta { get; init; }
+
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? CostDeltaPercent { get; init; }
+
     public static SubstitutionProposalResponse From(SubstitutionProposal p)
     {
         ArgumentNullException.ThrowIfNull(p);
         return new(p.Id.ToString(), p.OrderId.ToString(), p.ItemIndex, p.OriginalProductId.ToString(), p.OriginalName, p.SubstituteProductId.ToString(),
-            p.SubstituteName, p.Quantity, p.ValueDelta, p.ValueDeltaPercent, SubstitutionPolicyResponse.Mode(p.OrderMode), p.PolicyVersion,
+            p.SubstituteName, p.MaterialQuantity ?? p.Quantity, p.ValueDelta, p.ValueDeltaPercent, SubstitutionPolicyResponse.Mode(p.OrderMode), p.PolicyVersion,
             p.State.ToString().ToLowerInvariant(), Iso(p.ExpiresAt), Iso(p.DecidedAt), p.DecidedBy, p.Reason, p.RestockOriginal,
-            CatalogMapping.Iso(p.CreatedAt), Iso(p.AppliedAt));
+            CatalogMapping.Iso(p.CreatedAt), Iso(p.AppliedAt))
+        {
+            JobId = p.JobId?.ToString(),
+            OriginalInventoryItemId = p.OriginalInventoryItemId?.ToString(),
+            SubstituteInventoryItemId = p.SubstituteInventoryItemId?.ToString(),
+            CostDelta = p.IsMaterial ? p.ValueDelta : null,
+            CostDeltaPercent = p.IsMaterial ? p.ValueDeltaPercent : null,
+        };
     }
 
     private static string? Iso(DateTimeOffset? v) => v is { } value ? CatalogMapping.Iso(value) : null;
 }
+
+/// <summary><c>POST /substitutions</c>: a proposta e o token do link (só quando pede resposta do cliente; aparece uma vez, senão <c>null</c>).</summary>
+public sealed record MaterialProposalResponse(SubstitutionProposalResponse SubstitutionProposal, string? ConsentToken);
 
 public sealed record SubstitutionProposalEnvelope(SubstitutionProposalResponse SubstitutionProposal);
 
@@ -98,6 +126,16 @@ public sealed class SubstitutionApplier(ISubstitutionRepository substitutions, I
         if (applied.IsFailure)
         {
             return applied.Error;
+        }
+
+        if (proposal.IsMaterial)
+        {
+            // Troca de insumo proposta pela bancada: o estoque do material é movido pela bancada (separação/consumo);
+            // aplicar só registra a resolução no pedido, como no Nest.
+            order.RecordSubstitution(new OrderSubstitution(proposal.ItemIndex, proposal.OriginalInventoryItemId!.Value.ToString(), proposal.OriginalName,
+                proposal.SubstituteInventoryItemId!.Value.ToString(), proposal.SubstituteName, proposal.MaterialQuantity ?? proposal.Quantity, proposal.Id,
+                proposal.DecidedBy, false, now), now);
+            return order;
         }
 
         // Trava os estoques em ordem crescente de produto (a mesma de todo o sistema: sem deadlock).
@@ -208,6 +246,34 @@ internal sealed class ProposeSubstitutionValidator : AbstractValidator<ProposeSu
     }
 }
 
+/// <summary>
+/// <c>POST /substitutions</c> (bancada): troca de MATERIAL de um item do pedido. Diferente de <c>/orders/:id/resolutions/substitution</c>
+/// (troca de produto vendido), aqui o par é de itens de inventário e o valor é a variação de custo. Propor nunca aplica:
+/// a aplicação é <c>POST /substitutions/:id/apply</c>, depois de aprovada.
+/// </summary>
+public sealed record ProposeMaterialSubstitutionCommand(
+    string? OrderId, int? OrderItemIndex, string? JobId, string? OriginalInventoryItemId, string? SubstituteInventoryItemId,
+    decimal? Quantity, long? CostDelta, string? Reason, string? IdempotencyKey, AuditActor Actor) : ICommand<MaterialProposalResponse>;
+
+internal sealed partial class ProposeMaterialSubstitutionValidator : AbstractValidator<ProposeMaterialSubstitutionCommand>
+{
+    public ProposeMaterialSubstitutionValidator()
+    {
+        RuleFor(x => x.OrderId).NotEmpty().Must(v => Guid.TryParse(v, out _)).WithMessage("orderId deve ser um ID válido.");
+        RuleFor(x => x.OrderItemIndex).NotNull().GreaterThanOrEqualTo(0);
+        RuleFor(x => x.JobId).Must(v => Guid.TryParse(v, out _)).When(x => x.JobId is not null).WithMessage("jobId deve ser um ID válido.");
+        RuleFor(x => x.OriginalInventoryItemId).NotEmpty().Must(v => Guid.TryParse(v, out _)).WithMessage("originalInventoryItemId deve ser um ID válido.");
+        RuleFor(x => x.SubstituteInventoryItemId).NotEmpty().Must(v => Guid.TryParse(v, out _)).WithMessage("substituteInventoryItemId deve ser um ID válido.");
+        RuleFor(x => x.Quantity).NotNull().InclusiveBetween(0.001m, 100_000m);
+        RuleFor(x => x.CostDelta).NotNull().InclusiveBetween(-1_000_000L, 1_000_000L);
+        RuleFor(x => x.Reason).NotEmpty().Length(3, 300);
+        RuleFor(x => x.IdempotencyKey).NotEmpty().Length(8, 120).Matches(KeyPattern()).WithMessage("Chave de idempotência inválida.");
+    }
+
+    [GeneratedRegex("^[A-Za-z0-9._:-]+$")]
+    private static partial Regex KeyPattern();
+}
+
 public sealed record CustomerConsentCommand(Guid ProposalId, string? Token, bool Approve) : ICommand<SubstitutionProposalEnvelope>;
 
 internal sealed class CustomerConsentValidator : AbstractValidator<CustomerConsentCommand>
@@ -236,6 +302,8 @@ internal sealed partial class SubstitutionHandlers(
     ISubstitutionRepository substitutions,
     IOrderRepository orders,
     ICatalogRepository catalog,
+    IInventoryItemRepository inventoryItems,
+    IProductionRepository production,
     SubstitutionApplier applier,
     ITenantContext tenantContext,
     IAuditRepository audit,
@@ -243,6 +311,7 @@ internal sealed partial class SubstitutionHandlers(
     TimeProvider clock,
     ILogger<SubstitutionHandlers> logger)
     : ICommandHandler<ProposeSubstitutionCommand, SubstitutionOutcome>,
+      ICommandHandler<ProposeMaterialSubstitutionCommand, MaterialProposalResponse>,
       ICommandHandler<CustomerConsentCommand, SubstitutionProposalEnvelope>,
       ICommandHandler<OperatorDecisionCommand, SubstitutionProposalEnvelope>,
       ICommandHandler<ApplySubstitutionCommand, SubstitutionOutcome>,
@@ -329,6 +398,84 @@ internal sealed partial class SubstitutionHandlers(
         }
 
         return await OutcomeAsync(proposal.Id, token, cancellationToken);
+    }
+
+    public async Task<Result<MaterialProposalResponse>> Handle(ProposeMaterialSubstitutionCommand request, CancellationToken cancellationToken)
+    {
+        var orderId = Guid.Parse(request.OrderId!);
+        var key = $"sub:{orderId}:{request.IdempotencyKey}";
+        if (await substitutions.FindByKeyAsync(key, cancellationToken) is { } replay)
+        {
+            return new MaterialProposalResponse(SubstitutionProposalResponse.From(replay), null); // mesmo clique de novo: mesma proposta, sem novo token
+        }
+
+        var order = await orders.GetAsync(new OrderId(orderId), cancellationToken);
+        if (order is null)
+        {
+            return OrderErrors.NotFound;
+        }
+
+        var itemIndex = request.OrderItemIndex!.Value;
+        if (itemIndex >= order.Items.Count)
+        {
+            return Error.Validation("VALIDATION_ERROR", "Item do pedido não encontrado.");
+        }
+
+        if (order.SubstitutionMode == SubstitutionMode.Exact)
+        {
+            return SubstitutionErrors.ExactOrder;
+        }
+
+        var originalId = Guid.Parse(request.OriginalInventoryItemId!);
+        var substituteId = Guid.Parse(request.SubstituteInventoryItemId!);
+        var original = await inventoryItems.GetAsync(originalId, cancellationToken);
+        var substitute = await inventoryItems.GetAsync(substituteId, cancellationToken);
+        if (original is null || substitute is null)
+        {
+            return Error.NotFound("NOT_FOUND", "Item de inventário não encontrado.");
+        }
+
+        Guid? jobId = request.JobId is null ? null : Guid.Parse(request.JobId);
+        if (jobId is { } requestedJob)
+        {
+            var job = await production.GetJobAsync(requestedJob, cancellationToken);
+            if (job is null)
+            {
+                return Error.NotFound("NOT_FOUND", "Job de montagem não encontrado.");
+            }
+
+            if (job.OrderId != orderId)
+            {
+                return Error.Validation("VALIDATION_ERROR", "O job de montagem não pertence a este pedido.");
+            }
+        }
+
+        var item = order.Items[itemIndex];
+        var policy = await substitutions.GetPolicyAsync(cancellationToken) ?? SubstitutionPolicy.DefaultFor(tenantContext.RequiredTenantId);
+        var now = clock.GetUtcNow();
+        var proposed = SubstitutionProposal.ProposeMaterial(new MaterialProposalInput(order.TenantId, order.Id, itemIndex, item.UnitPriceCents * item.Quantity, jobId,
+            originalId, original.Name, substituteId, substitute.Name, request.Quantity!.Value, request.CostDelta!.Value, order.SubstitutionMode, request.Reason!, key), policy, now);
+        if (proposed.IsFailure)
+        {
+            return proposed.Error;
+        }
+
+        var (proposal, token) = proposed.Value;
+        try
+        {
+            substitutions.Add(proposal);
+            audit.Add(AuditEntry.Record(order.TenantId, "order.substitution", request.Actor, "order", order.Id.ToString(),
+                $"Substituição proposta para \"{item.Name}\": {proposal.Reason}", now));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (UniqueConstraintViolationException)
+        {
+            return await substitutions.FindByKeyAsync(key, cancellationToken) is { } raced
+                ? new MaterialProposalResponse(SubstitutionProposalResponse.From(raced), null)
+                : SubstitutionErrors.NotFound;
+        }
+
+        return new MaterialProposalResponse(SubstitutionProposalResponse.From(proposal), token);
     }
 
     public async Task<Result<SubstitutionProposalEnvelope>> Handle(CustomerConsentCommand request, CancellationToken cancellationToken)

@@ -86,4 +86,49 @@ public sealed class SubstitutionTests
         proposal.DecideByOperator(approve: false, "gerente", "cliente recusou por telefone", Now).IsSuccess.ShouldBeTrue();
         proposal.State.ShouldBe(ProposalState.Rejected);
     }
+
+    private static Result<(SubstitutionProposal Proposal, string? Token)> ProposeMaterial(
+        SubstitutionMode mode, long costDelta = 500, decimal quantity = 12.5m, long itemValue = 10_000, Guid? same = null) =>
+        SubstitutionProposal.ProposeMaterial(new MaterialProposalInput(TenantId.New(), new OrderId(Guid.NewGuid()), 0, itemValue, null,
+            same ?? Guid.NewGuid(), "Rosa vermelha", same ?? Guid.NewGuid(), "Rosa rosa", quantity, costDelta, mode, "Faltou rosa vermelha", "chave-1"), Policy, Now);
+
+    [Fact]
+    public void Material_swap_measures_the_cost_delta_over_the_item_value()
+    {
+        var (proposal, token) = ProposeMaterial(SubstitutionMode.AskMe, costDelta: 1_234).Value;
+
+        proposal.IsMaterial.ShouldBeTrue();
+        proposal.ValueDelta.ShouldBe(1_234);
+        proposal.ValueDeltaPercent.ShouldBe(12.34m);
+        proposal.MaterialQuantity.ShouldBe(12.5m);
+        proposal.Quantity.ShouldBe(13); // a coluna inteira arredonda para cima; a exata fica em MaterialQuantity
+        proposal.State.ShouldBe(ProposalState.Proposed);
+        token.ShouldNotBeNull();
+        proposal.CanBeReadWith(token).ShouldBeTrue();
+        proposal.ExpiresAt.ShouldBe(Now.AddHours(24));
+    }
+
+    [Theory]
+    [InlineData(500, ProposalState.Approved)]    // +5%
+    [InlineData(1_000, ProposalState.Approved)]  // no teto
+    [InlineData(1_001, ProposalState.Proposed)]  // passou do teto
+    [InlineData(-500, ProposalState.Approved)]   // mais barato dentro da tolerância
+    [InlineData(-1_500, ProposalState.Proposed)] // rebaixa o arranjo: o cliente decide
+    public void Material_preapproval_stops_at_the_tolerance_in_both_directions(long costDelta, ProposalState expected)
+    {
+        var (proposal, token) = ProposeMaterial(SubstitutionMode.Preapproved, costDelta).Value;
+
+        proposal.State.ShouldBe(expected);
+        (token is null).ShouldBe(expected == ProposalState.Approved);
+    }
+
+    [Fact]
+    public void Material_swap_refuses_exact_orders_and_nonsense_input()
+    {
+        ProposeMaterial(SubstitutionMode.Exact).Error.ShouldBe(SubstitutionErrors.ExactOrder);
+        ProposeMaterial(SubstitutionMode.AskMe, quantity: 0.0001m).IsFailure.ShouldBeTrue();
+        ProposeMaterial(SubstitutionMode.AskMe, quantity: 100_001m).IsFailure.ShouldBeTrue();
+        ProposeMaterial(SubstitutionMode.AskMe, same: Guid.NewGuid()).IsFailure.ShouldBeTrue();
+        ProposeMaterial(SubstitutionMode.Preapproved, costDelta: 500, itemValue: 0).Value.Proposal.ValueDeltaPercent.ShouldBe(0); // item sem valor: sem percentual
+    }
 }

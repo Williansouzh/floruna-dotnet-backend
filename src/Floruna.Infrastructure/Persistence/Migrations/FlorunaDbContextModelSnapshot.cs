@@ -5036,6 +5036,15 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("item_index");
 
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<decimal?>("MaterialQuantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("material_quantity");
+
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid")
                         .HasColumnName("order_id");
@@ -5045,6 +5054,10 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("order_mode");
+
+                    b.Property<Guid?>("OriginalInventoryItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("original_inventory_item_id");
 
                     b.Property<string>("OriginalName")
                         .IsRequired()
@@ -5079,6 +5092,10 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("state");
+
+                    b.Property<Guid?>("SubstituteInventoryItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("substitute_inventory_item_id");
 
                     b.Property<string>("SubstituteName")
                         .IsRequired()
@@ -6497,6 +6514,57 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_orders_tenants_tenant_id");
 
+                    b.OwnsMany("Floruna.Domain.Ordering.BouquetPreview", "BouquetPreviews", b1 =>
+                        {
+                            b1.Property<Guid>("OrderId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("CustomerComment")
+                                .IsRequired();
+
+                            b1.Property<DateTimeOffset?>("DecidedAt");
+
+                            b1.Property<string>("DecidedBy")
+                                .IsRequired();
+
+                            b1.Property<DateTimeOffset>("ExpiresAt");
+
+                            b1.Property<Guid>("Id");
+
+                            b1.Property<string>("OnTimeout")
+                                .IsRequired();
+
+                            b1.Property<string>("PhotoUrl")
+                                .IsRequired();
+
+                            b1.Property<DateTimeOffset>("SentAt");
+
+                            b1.Property<string>("SentBy")
+                                .IsRequired();
+
+                            b1.Property<string>("State")
+                                .IsRequired()
+                                .HasMaxLength(32);
+
+                            b1.Property<string>("StoreNote")
+                                .IsRequired();
+
+                            b1.HasKey("OrderId", "__synthesizedOrdinal")
+                                .HasName("pk_orders");
+
+                            b1.ToTable("orders");
+
+                            b1
+                                .ToJson("bouquet_previews")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderId")
+                                .HasConstraintName("fk_orders_orders_order_id");
+                        });
+
                     b.OwnsOne("Floruna.Domain.Ordering.CustomerContact", "Customer", b1 =>
                         {
                             b1.Property<Guid>("OrderId");
@@ -6652,7 +6720,7 @@ namespace Floruna.Infrastructure.Persistence.Migrations
 
                             b1.Property<Guid>("ProposalId");
 
-                            b1.Property<int>("Quantity");
+                            b1.Property<decimal>("Quantity");
 
                             b1.Property<bool>("Restocked");
 
@@ -6743,6 +6811,8 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Address");
+
+                    b.Navigation("BouquetPreviews");
 
                     b.Navigation("Customer")
                         .IsRequired();

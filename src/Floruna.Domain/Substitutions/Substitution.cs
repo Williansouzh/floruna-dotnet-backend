@@ -75,6 +75,15 @@ public sealed record ProposalInput(
     int Quantity, SubstitutionMode OrderMode, string Reason, string IdempotencyKey, bool RestockOriginal = false);
 
 /// <summary>
+/// Troca de MATERIAL (item de inventário) dentro de um item do pedido, proposta pela bancada (<c>POST /substitutions</c>).
+/// O valor é a diferença de CUSTO em centavos (negativo = substituto mais barato), medida sobre o valor da linha vendida.
+/// </summary>
+public sealed record MaterialProposalInput(
+    TenantId TenantId, OrderId OrderId, int ItemIndex, long ItemValueCents, Guid? JobId,
+    Guid OriginalInventoryItemId, string OriginalName, Guid SubstituteInventoryItemId, string SubstituteName,
+    decimal Quantity, long CostDeltaCents, SubstitutionMode OrderMode, string Reason, string IdempotencyKey);
+
+/// <summary>
 /// Proposta de troca de um item do pedido. A regra que este agregado existe para garantir:
 /// <b>nada é aplicado sem autorização válida</b>. Trocar rosa por lírio sem avisar é a reclamação
 /// que uma floricultura leva anos para desfazer.
@@ -111,11 +120,49 @@ public sealed class SubstitutionProposal : AggregateRoot<Guid>, ITenantOwned
         CreatedAt = now;
     }
 
+    private SubstitutionProposal(MaterialProposalInput input, SubstitutionPolicy policy, DateTimeOffset now)
+        : base(Guid.CreateVersion7())
+    {
+        TenantId = input.TenantId;
+        OrderId = input.OrderId.Value;
+        ItemIndex = input.ItemIndex;
+        JobId = input.JobId;
+        OriginalInventoryItemId = input.OriginalInventoryItemId;
+        SubstituteInventoryItemId = input.SubstituteInventoryItemId;
+        OriginalName = input.OriginalName;
+        SubstituteName = input.SubstituteName;
+        MaterialQuantity = input.Quantity;
+        Quantity = Math.Max(1, (int)Math.Ceiling(input.Quantity));
+        ValueDelta = input.CostDeltaCents;
+        ValueDeltaPercent = input.ItemValueCents > 0
+            ? Math.Round(input.CostDeltaCents * 100m / input.ItemValueCents, 2, MidpointRounding.AwayFromZero)
+            : 0;
+        OrderMode = input.OrderMode;
+        PolicyVersion = policy.Version;
+        Reason = input.Reason.Trim().Length > 300 ? input.Reason.Trim()[..300] : input.Reason.Trim();
+        IdempotencyKey = input.IdempotencyKey;
+        DecidedBy = ConsentTokenHash = string.Empty;
+        CreatedAt = now;
+    }
+
     public TenantId TenantId { get; private set; }
 
     public Guid OrderId { get; private set; }
 
     public int ItemIndex { get; private set; }
+
+    /// <summary>Job de montagem de origem (só na troca de material).</summary>
+    public Guid? JobId { get; private set; }
+
+    /// <summary>Preenchidos só na troca de material (<c>POST /substitutions</c>): a troca é de insumo, não de produto vendido.</summary>
+    public Guid? OriginalInventoryItemId { get; private set; }
+
+    public Guid? SubstituteInventoryItemId { get; private set; }
+
+    /// <summary>Quantidade exata do material (a coluna inteira guarda o arredondamento para cima).</summary>
+    public decimal? MaterialQuantity { get; private set; }
+
+    public bool IsMaterial => OriginalInventoryItemId is not null;
 
     public Guid OriginalProductId { get; private set; }
 
@@ -175,6 +222,42 @@ public sealed class SubstitutionProposal : AggregateRoot<Guid>, ITenantOwned
         if (input.Quantity < 1 || input.OriginalProductId == input.SubstituteProductId)
         {
             return Error.Validation("VALIDATION_ERROR", "Substituição inválida: quantidade positiva e um produto diferente do original.");
+        }
+
+        var proposal = new SubstitutionProposal(input, policy, now);
+        string? token = null;
+        if (input.OrderMode == SubstitutionMode.Preapproved && Math.Abs(proposal.ValueDeltaPercent) <= policy.PreapprovedTolerancePercent)
+        {
+            proposal.Decide(ProposalState.Approved, "system", now);
+        }
+        else
+        {
+            token = Base64Url(RandomNumberGenerator.GetBytes(24));
+            proposal.ConsentTokenHash = Hash(token);
+            proposal.State = ProposalState.Proposed;
+            proposal.ExpiresAt = now.AddHours(policy.ConsentWindowHours);
+            proposal.Raise(new SubstitutionChanged(proposal.Id, input.OrderId, input.TenantId, ProposalState.Proposed, now));
+        }
+
+        return (proposal, token);
+    }
+
+    /// <summary>
+    /// Mesma regra de <see cref="Propose"/> para troca de material: <c>exact</c> recusa; <c>preapproved</c> dentro da
+    /// tolerância (em módulo, nos dois sentidos) já nasce aprovada; o resto vira pergunta com prazo.
+    /// </summary>
+    public static Result<(SubstitutionProposal Proposal, string? ConsentToken)> ProposeMaterial(MaterialProposalInput input, SubstitutionPolicy policy, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(policy);
+        if (input.OrderMode == SubstitutionMode.Exact)
+        {
+            return SubstitutionErrors.ExactOrder;
+        }
+
+        if (input.Quantity is < 0.001m or > 100_000m || input.OriginalInventoryItemId == input.SubstituteInventoryItemId)
+        {
+            return Error.Validation("VALIDATION_ERROR", "Substituição inválida: quantidade de 0,001 a 100000 e um material diferente do original.");
         }
 
         var proposal = new SubstitutionProposal(input, policy, now);
