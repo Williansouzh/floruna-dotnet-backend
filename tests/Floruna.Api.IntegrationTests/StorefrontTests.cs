@@ -585,7 +585,14 @@ public sealed class StorefrontTests(FlorunaApiFactory factory)
     {
         var response = await admin.PostAsJsonAsync("/api/v1/pickup-points", new
         {
-            name, street = "Avenida Paulista", number = "1000", neighborhood = "Bela Vista", city = "São Paulo", state = "SP", zipCode = "01310-100", isActive,
+            name,
+            street = "Avenida Paulista",
+            number = "1000",
+            neighborhood = "Bela Vista",
+            city = "São Paulo",
+            state = "SP",
+            zipCode = "01310-100",
+            isActive,
         });
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         using var body = await response.ReadJsonAsync();
