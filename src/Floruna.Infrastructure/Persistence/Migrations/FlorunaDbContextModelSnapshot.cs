@@ -1893,9 +1893,19 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int?>("DefaultShelfLifeDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("default_shelf_life_days");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("LotTracked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("lot_tracked");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2353,6 +2363,58 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_stock_reservations_quantity_positive", "quantity > 0");
                         });
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Inventory.VariantInventoryLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("InventoryItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inventory_item_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("VariantId")
+                        .IsRequired()
+                        .HasMaxLength(28)
+                        .HasColumnType("character varying(28)")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_variant_inventory_links");
+
+                    b.HasIndex("InventoryItemId")
+                        .HasDatabaseName("ix_variant_inventory_links_inventory_item_id");
+
+                    b.HasIndex("TenantId", "VariantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_variant_inventory_links_tenant_id_variant_id");
+
+                    b.HasIndex("TenantId", "InventoryItemId", "IsActive")
+                        .HasDatabaseName("ix_variant_inventory_links_tenant_id_inventory_item_id_is_acti");
+
+                    b.ToTable("variant_inventory_links", (string)null);
                 });
 
             modelBuilder.Entity("Floruna.Domain.Loyalty.LoyaltyAccount", b =>
@@ -5521,6 +5583,23 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_stock_reservations_stock_items_product_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Inventory.VariantInventoryLink", b =>
+                {
+                    b.HasOne("Floruna.Domain.Inventory.InventoryItem", null)
+                        .WithMany()
+                        .HasForeignKey("InventoryItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_variant_inventory_links_inventory_items_inventory_item_id");
+
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_variant_inventory_links_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Loyalty.LoyaltyAccount", b =>

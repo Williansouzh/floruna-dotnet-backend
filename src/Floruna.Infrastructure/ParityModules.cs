@@ -20,6 +20,8 @@ internal static class ParityModules
         services.AddScoped<Application.Compositions.ICompositionQueries, Compositions.CompositionQueries>();
         services.AddScoped<Domain.Production.IProductionRepository, Production.ProductionRepository>();
         services.AddScoped<Application.Production.IProductionQueries, Production.ProductionQueries>();
+        services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
+        services.AddScoped<Application.Inventory.IInventorySourceQueries, InventorySourceQueries>();
         return services;
     }
 }

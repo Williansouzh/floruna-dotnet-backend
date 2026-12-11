@@ -18,8 +18,24 @@ internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<Inve
         builder.Property(i => i.Type).HasMaxLength(20).IsRequired();
         builder.Property(i => i.Unit).HasMaxLength(20).IsRequired();
         builder.HasIndex(i => new { i.TenantId, i.Code }).IsUnique();
+        builder.Property(i => i.LotTracked).HasDefaultValue(true);
         builder.HasIndex(i => new { i.TenantId, i.Type, i.IsActive });
         builder.HasOne<Tenant>().WithMany().HasForeignKey(i => i.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class VariantInventoryLinkConfiguration : IEntityTypeConfiguration<VariantInventoryLink>
+{
+    public void Configure(EntityTypeBuilder<VariantInventoryLink> builder)
+    {
+        builder.ToTable("variant_inventory_links");
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.VariantId).HasMaxLength(28).IsRequired();
+        builder.HasIndex(l => new { l.TenantId, l.VariantId }).IsUnique();
+        builder.HasIndex(l => new { l.TenantId, l.InventoryItemId, l.IsActive });
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(l => l.TenantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InventoryItem>().WithMany().HasForeignKey(l => l.InventoryItemId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

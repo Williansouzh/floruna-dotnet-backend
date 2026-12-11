@@ -121,6 +121,8 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Inventory.InventoryItem> InventoryItems => Set<Domain.Inventory.InventoryItem>();
 
+    public DbSet<Domain.Inventory.VariantInventoryLink> VariantInventoryLinks => Set<Domain.Inventory.VariantInventoryLink>();
+
     public DbSet<Domain.Inventory.InventoryLot> InventoryLots => Set<Domain.Inventory.InventoryLot>();
 
     public DbSet<Domain.Compositions.CompositionTemplate> CompositionTemplates => Set<Domain.Compositions.CompositionTemplate>();
