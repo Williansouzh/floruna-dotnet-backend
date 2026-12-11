@@ -29,7 +29,8 @@ public sealed record ProductDraft(
     bool IsFeatured,
     string? Sku,
     string? Barcode,
-    IReadOnlyList<VariantDraft> Variants);
+    IReadOnlyList<VariantDraft> Variants,
+    IReadOnlyList<ProductVideo>? Videos = null);
 
 /// <param name="Id">Ausente = variação nova (ou casamento pelo nome com uma existente).</param>
 /// <param name="PriceCents">Preço FINAL da variação.</param>
@@ -102,6 +103,7 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
         ShortDescription = string.Empty;
         Description = string.Empty;
         Images = [];
+        Videos = [];
         Sku = string.Empty;
         Barcode = string.Empty;
     }
@@ -114,6 +116,7 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
         ShortDescription = string.Empty;
         Description = string.Empty;
         Images = [];
+        Videos = [];
         Sku = string.Empty;
         Barcode = string.Empty;
         TenantId = tenantId;
@@ -152,6 +155,9 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
     public Money? Cost => CostCents is { } c ? Money.FromCents(c) : null;
 
     public List<string> Images { get; private set; }
+
+    /// <summary>Vídeos curtos (opcional, até <see cref="ProductVideo.MaxPerProduct"/>). Em jsonb.</summary>
+    public List<ProductVideo> Videos { get; private set; }
 
     public int LowStockThreshold { get; private set; }
 
@@ -206,6 +212,26 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
             return CatalogErrors.ImagesRequired;
         }
 
+        // Rascunho (inativo) pode ficar sem preço — a loja põe o preço e publica. Ativo exige preço.
+        if (draft.IsActive && draft.PriceCents < 1)
+        {
+            return CatalogErrors.PriceRequiredToActivate;
+        }
+
+        if (draft.Videos is { } incomingVideos)
+        {
+            if (incomingVideos.Count > ProductVideo.MaxPerProduct)
+            {
+                return CatalogErrors.TooManyVideos;
+            }
+
+            if (incomingVideos.Any(v => string.IsNullOrWhiteSpace(v.Url) || string.IsNullOrWhiteSpace(v.PosterUrl)
+                || v.DurationMs < ProductVideo.MinDurationMs || v.DurationMs > ProductVideo.MaxDurationMs))
+            {
+                return CatalogErrors.InvalidVideo;
+            }
+        }
+
         if (draft.CategoryIds.Distinct().Count() != draft.CategoryIds.Count)
         {
             return CatalogErrors.DuplicateCategories;
@@ -226,6 +252,11 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
         DiscountPriceCents = draft.DiscountPriceCents is { } d ? Money.FromCents(d).Cents : null;
         CostCents = draft.CostCents is { } c ? Money.FromCents(c).Cents : null;
         Images = [.. draft.Images];
+        if (draft.Videos is not null)
+        {
+            Videos = [.. draft.Videos];
+        }
+
         LowStockThreshold = draft.LowStockThreshold;
         IsActive = draft.IsActive;
         IsFeatured = draft.IsFeatured;

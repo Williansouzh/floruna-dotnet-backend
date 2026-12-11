@@ -26,7 +26,11 @@ public sealed record ProductInput(
     bool? IsFeatured,
     string? Sku,
     string? Barcode,
-    IReadOnlyList<VariantDraft>? Variants);
+    IReadOnlyList<VariantDraft>? Variants,
+    IReadOnlyList<ProductVideoInput>? Videos = null);
+
+/// <summary>Vídeo curto enviado pelo painel (já gravado no storage; aqui só o registro).</summary>
+public sealed record ProductVideoInput(string? Url, string? PosterUrl, double? DurationSec);
 
 /// <summary>
 /// Diferencia "campo ausente" de "campo enviado como null". Em <c>discountPrice</c>,
@@ -43,6 +47,11 @@ public readonly record struct Optional<T>(bool HasValue, T Value)
 
 internal sealed class ProductInputValidator : AbstractValidator<ProductInput>
 {
+    private const string VideoExtensions = "mp4|webm";
+
+    /// <summary>`/uploads/&lt;loja&gt;/&lt;uuid&gt;.&lt;ext&gt;`: o caminho que o upload do painel gera.</summary>
+    private static string UploadPath(string extensions) => $@"^/uploads/[A-Za-z0-9-]{{1,64}}/[a-fA-F0-9-]{{36}}\.({extensions})$";
+
     public ProductInputValidator(bool creating)
     {
         RuleFor(x => x.Name).NotEmpty().Length(2, 120).When(x => creating || x.Name is not null)
@@ -60,6 +69,16 @@ internal sealed class ProductInputValidator : AbstractValidator<ProductInput>
         RuleFor(x => x.Cost.Value).GreaterThanOrEqualTo(0).When(x => x.Cost is { HasValue: true, Value: not null })
             .WithMessage("O custo não pode ser negativo.");
         RuleFor(x => x.Images).NotEmpty().When(x => creating || x.Images is not null).WithMessage("Informe ao menos uma imagem.");
+        RuleFor(x => x.Videos).Must(v => v!.Count <= ProductVideo.MaxPerProduct).When(x => x.Videos is not null)
+            .WithMessage($"Cada produto aceita até {ProductVideo.MaxPerProduct} vídeos.");
+        RuleForEach(x => x.Videos).ChildRules(video =>
+        {
+            video.RuleFor(v => v.Url).NotEmpty().Matches(UploadPath(VideoExtensions)).WithMessage("Endereço de vídeo inválido.");
+            video.RuleFor(v => v.PosterUrl).NotEmpty().Matches(UploadPath("webp")).WithMessage("Endereço da capa do vídeo inválido.");
+            video.RuleFor(v => v.DurationSec).NotNull()
+                .InclusiveBetween(ProductVideo.MinDurationMs / 1000.0, ProductVideo.MaxDurationMs / 1000.0)
+                .WithMessage($"O vídeo pode ter de {ProductVideo.MinDurationMs / 1000.0:0.#} a {ProductVideo.MaxDurationMs / 1000} segundos.");
+        }).When(x => x.Videos is not null);
         RuleFor(x => x.Stock).NotNull().GreaterThanOrEqualTo(0).When(x => creating || x.Stock is not null)
             .WithMessage("O estoque não pode ser negativo.");
         RuleFor(x => x.LowStockThreshold).GreaterThanOrEqualTo(0).When(x => x.LowStockThreshold is not null);
@@ -297,7 +316,9 @@ internal sealed class ProductCommandHandlers(
             input.IsFeatured ?? current!.IsFeatured,
             input.Sku ?? current?.Sku,
             input.Barcode ?? current?.Barcode,
-            variants);
+            variants,
+            input.Videos?.Select(v => new ProductVideo(v.Url!, v.PosterUrl!, (int)Math.Round(v.DurationSec!.Value * 1000))).ToList()
+                ?? (current is null ? null : [.. current.Videos]));
     }
 
     private async Task<Result<ProductEnvelope>> SaveAndReadAsync(Product product, CancellationToken cancellationToken)

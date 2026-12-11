@@ -16,6 +16,9 @@ public sealed record VariantResponse(
 /// <summary>Disponibilidade. Na Fase 2 vem do campo do produto (<c>source: "product"</c>); na Fase 3, do estoque.</summary>
 public sealed record AvailabilityResponse(int OnHand, int Reserved, int Available, string Source);
 
+/// <summary>Vídeo curto do produto, como o site o recebe (<c>videos</c> no contrato do Nest).</summary>
+public sealed record ProductVideoResponse(string Url, string PosterUrl, double DurationSec);
+
 public sealed record ProductResponse(
     string Id,
     string Sku,
@@ -30,6 +33,7 @@ public sealed record ProductResponse(
     long? DiscountPrice,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Cost,
     IReadOnlyList<string> Images,
+    IReadOnlyList<ProductVideoResponse> Videos,
     int Stock,
     int LowStockThreshold,
     bool IsActive,

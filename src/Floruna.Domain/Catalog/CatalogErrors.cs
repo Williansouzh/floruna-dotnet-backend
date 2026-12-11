@@ -10,6 +10,10 @@ public static class CatalogErrors
 
     public static readonly Error DiscountNotBelowPrice = Validation("O preço promocional deve ser menor que o preço.");
     public static readonly Error ImagesRequired = Validation("Informe ao menos uma imagem.");
+    public static readonly Error TooManyVideos = Validation($"Um produto pode ter no máximo {ProductVideo.MaxPerProduct} vídeos.");
+    public static readonly Error InvalidVideo = Validation(
+        $"Cada vídeo precisa de endereço, capa e duração entre {ProductVideo.MinDurationMs / 1000.0:0.#} e {ProductVideo.MaxDurationMs / 1000} segundos.");
+    public static readonly Error PriceRequiredToActivate = Validation("Defina o preço antes de ativar o produto: só rascunhos (inativos) podem ficar sem preço.");
     public static readonly Error TooManyVariants = Validation("Um produto pode ter no máximo 12 variações.");
     public static readonly Error DuplicateVariantLabel = Validation("As variações não podem ter nomes repetidos.");
     public static readonly Error DuplicateVariantId = Validation("As variações não podem ter IDs repetidos.");

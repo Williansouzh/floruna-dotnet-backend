@@ -191,6 +191,7 @@ internal sealed class CatalogQueries(FlorunaDbContext db, TimeProvider clock) : 
         p.DiscountPriceCents,
         includeCost ? p.CostCents : null,
         [.. p.Images],
+        [.. p.Videos.Select(v => new ProductVideoResponse(v.Url, v.PosterUrl, v.DurationMs / 1000.0))],
         availability.Available,
         p.LowStockThreshold,
         p.IsActive,

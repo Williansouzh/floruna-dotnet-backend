@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Floruna.Api.Controllers;
 
+public sealed record ProductVideoRequest(string? Url, string? PosterUrl, double? DurationSec);
+
 public sealed record VariantRequest(string? Id, string? Sku, string? Label, long? Price, bool? IsActive);
 
 /// <summary>Corpo de criação/atualização. Em PUT, campos ausentes não mudam (igual ao PartialType do Nest).</summary>
@@ -27,12 +29,14 @@ public sealed record ProductRequest(
     bool? IsFeatured,
     string? Sku,
     string? Barcode,
-    IReadOnlyList<VariantRequest>? Variants)
+    IReadOnlyList<VariantRequest>? Variants,
+    IReadOnlyList<ProductVideoRequest>? Videos = null)
 {
     public ProductInput ToInput() => new(
         Name, Slug, ShortDescription, Description, Category, CategoryIds, Price, DiscountPrice, Cost, Images, Stock,
         LowStockThreshold, IsActive, IsFeatured, Sku, Barcode,
-        Variants?.Select(v => new VariantDraft(v.Id, v.Sku, v.Label ?? string.Empty, v.Price ?? 0, v.IsActive)).ToList());
+        Variants?.Select(v => new VariantDraft(v.Id, v.Sku, v.Label ?? string.Empty, v.Price ?? 0, v.IsActive)).ToList(),
+        Videos?.Select(v => new ProductVideoInput(v.Url, v.PosterUrl, v.DurationSec)).ToList());
 }
 
 /// <summary>Filtros da URL. <c>onlyActive</c>/<c>onlyFeatured</c> chegam como texto ("true"), como no Nest.</summary>

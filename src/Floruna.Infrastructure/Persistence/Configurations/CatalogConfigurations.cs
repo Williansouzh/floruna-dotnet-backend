@@ -12,7 +12,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.ToTable("products", t =>
         {
             // O banco também protege as invariantes de dinheiro (defesa em profundidade).
-            t.HasCheckConstraint("ck_products_price_positive", "price_cents > 0");
+            t.HasCheckConstraint("ck_products_active_has_price", "price_cents > 0 OR is_active = false");
             t.HasCheckConstraint("ck_products_discount_below_price", "discount_price_cents IS NULL OR discount_price_cents < price_cents");
         });
         builder.HasKey(p => p.Id);
@@ -25,6 +25,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Sku).HasMaxLength(40).IsRequired();
         builder.Property(p => p.Barcode).HasMaxLength(14).IsRequired();
         builder.Property(p => p.Images).IsRequired(); // text[] no PostgreSQL
+        builder.OwnsMany(p => p.Videos, video => video.ToJson("videos")); // jsonb; coluna nula = sem vídeos
 
         // As propriedades Money são calculadas a partir das colunas em centavos.
         builder.Ignore(p => p.Price);

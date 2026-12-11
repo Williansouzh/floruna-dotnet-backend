@@ -358,7 +358,8 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
                 [.. d.Strings("categoryIds").Concat(CategoryIds(d)).Distinct().Select(oid => new CategoryId(LegacyIds.For("category", oid)))],
                 d.Long("price"), d.NLong("discountPrice"), d.NLong("cost"), [.. d.Strings("images")], d.Int("lowStockThreshold", 5),
                 d.Bool("isActive", true), d.Bool("isFeatured"), d.NStr("sku"), d.NStr("barcode"),
-                [.. d.Docs("variants").Select(v => new VariantDraft(VariantIdFor(d, v, report), v.NStr("sku"), v.Str("label"), v.Long("price"), v.Bool("isActive", true)))]);
+                [.. d.Docs("variants").Select(v => new VariantDraft(VariantIdFor(d, v, report), v.NStr("sku"), v.Str("label"), v.Long("price"), v.Bool("isActive", true)))],
+                [.. d.Docs("videos").Select(v => new ProductVideo(v.Str("url"), v.Str("posterUrl"), (int)Math.Round(v.Double("durationSec") * 1000)))]);
             var created = Product.Create(tenantId, draft, d.Date("createdAt") ?? clock.GetUtcNow());
             if (Skip(created, $"produto {d.Str("name")}", report))
             {
@@ -711,6 +712,7 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
         var rejectedStaff = report.Rejected.Count(r => r.StartsWith("usuário", StringComparison.Ordinal));
 
         report.Reconciliation.Add(("produtos", products.Count, await db.Products.CountAsync(ct)));
+        report.Reconciliation.Add(("vídeos de produtos", products.Sum(p => p.Docs("videos").Count()), await db.Products.SelectMany(p => p.Videos).CountAsync(ct)));
         report.Reconciliation.Add(("pedidos", orders.Count, await db.Orders.CountAsync(ct)));
         report.Reconciliation.Add(("clientes", await Collection("customers").CountDocumentsAsync(filter, cancellationToken: ct) - rejectedPeople, await db.Customers.CountAsync(ct)));
         report.Reconciliation.Add(("equipe", await Collection("adminusers").CountDocumentsAsync(filter, cancellationToken: ct) - rejectedStaff, await db.StaffUsers.CountAsync(ct)));
