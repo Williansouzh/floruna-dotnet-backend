@@ -20,6 +20,10 @@ public sealed record ForgotPasswordRequest(string? Email);
 
 public sealed record ResetPasswordRequest(string? Token, string? Password);
 
+public sealed record AppPairingExchangeRequest(string? Code);
+
+public sealed record ChangeLocaleRequest(string? Locale);
+
 public sealed record ImpersonationExchangeRequest(string? Code);
 
 /// <summary>Rotas de <c>/auth</c>, mesmo contrato do <c>AuthController</c> do Nest.</summary>
@@ -100,6 +104,38 @@ public sealed class AuthController(ISender sender) : ApiController
         ArgumentNullException.ThrowIfNull(body);
         var result = await sender.Send(new ExchangeImpersonationCommand(body.Code ?? string.Empty), cancellationToken);
         return FromResult(result, Ok);
+    }
+
+    /// <summary>QR code do app móvel: código de uso único (2 min) que leva a sessão do painel para o app.</summary>
+    [HttpPost("admin/app-pairing")]
+    [Authorize(Roles = Roles.Admins)]
+    [ProducesResponseType<AppPairingResponse>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> CreateAppPairing(CancellationToken cancellationToken)
+    {
+        var tokenTenant = Guid.TryParse(User.FindFirst("tenantId")?.Value, out var id) ? id : Guid.Empty;
+        var result = await sender.Send(new CreateAppPairingCommand(tokenTenant, CurrentActor()), cancellationToken);
+        return FromResult(result, pairing => StatusCode(StatusCodes.Status201Created, pairing));
+    }
+
+    /// <summary>Troca o QR do app móvel pela sessão do painel.</summary>
+    [HttpPost("admin/app-pairing/exchange")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingSetup.AuthPolicy)]
+    [ProducesResponseType<AuthResult>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExchangeAppPairing(AppPairingExchangeRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return FromResult(await sender.Send(new ExchangeAppPairingCommand(body.Code), cancellationToken), Ok);
+    }
+
+    /// <summary>Define o idioma do painel e reemite a sessão com ele (o idioma viaja no JWT).</summary>
+    [HttpPatch("admin/locale")]
+    [Authorize(Roles = Roles.PointOfSale)]
+    [ProducesResponseType<AuthResult>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ChangeLocale(ChangeLocaleRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return FromResult(await sender.Send(new ChangeMyLocaleCommand(CurrentUserId, body.Locale), cancellationToken), Ok);
     }
 
     /// <summary>Cadastro de cliente na vitrine. Já devolve autenticado.</summary>

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Floruna.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class Finance : Migration
+    public partial class BackofficeMetricsFinanceCrm : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -38,6 +38,34 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "customer_reminders",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    customer_email = table.Column<string>(type: "character varying(254)", maxLength: 254, nullable: false),
+                    customer_name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    customer_phone = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    occasion = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    next_date = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    yearly = table.Column<bool>(type: "boolean", nullable: false),
+                    notes = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    active = table.Column<bool>(type: "boolean", nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_customer_reminders", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_customer_reminders_tenants_tenant_id",
+                        column: x => x.tenant_id,
+                        principalTable: "tenants",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "financial_categories",
                 columns: table => new
                 {
@@ -60,6 +88,21 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         principalTable: "tenants",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "funnel_daily",
+                columns: table => new
+                {
+                    tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    date = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    @event = table.Column<string>(name: "event", type: "character varying(32)", maxLength: 32, nullable: false),
+                    count = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_funnel_daily", x => new { x.tenant_id, x.date, x.@event });
+                    table.CheckConstraint("ck_funnel_daily_count", "count >= 0");
                 });
 
             migrationBuilder.CreateTable(
@@ -271,6 +314,11 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                 filter: "system_key <> ''");
 
             migrationBuilder.CreateIndex(
+                name: "ix_customer_reminders_tenant_id_next_date_active",
+                table: "customer_reminders",
+                columns: new[] { "tenant_id", "next_date", "active" });
+
+            migrationBuilder.CreateIndex(
                 name: "ux_financial_categories_system_key",
                 table: "financial_categories",
                 columns: new[] { "tenant_id", "system_key" },
@@ -363,7 +411,13 @@ namespace Floruna.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
+                name: "customer_reminders");
+
+            migrationBuilder.DropTable(
                 name: "financial_settlements");
+
+            migrationBuilder.DropTable(
+                name: "funnel_daily");
 
             migrationBuilder.DropTable(
                 name: "goods_receipts");

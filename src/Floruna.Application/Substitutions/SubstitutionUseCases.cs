@@ -223,6 +223,13 @@ public sealed record GetProposalByTokenQuery(Guid ProposalId, string? Token) : I
 
 public sealed record ListOrderSubstitutionsQuery(Guid OrderId) : IQuery<SubstitutionProposalList>;
 
+/// <summary><c>GET /substitutions</c>: as de um pedido (<c>?orderId=</c>) ou, sem filtro, as pendentes da loja.</summary>
+public sealed record ListSubstitutionsQuery(string? OrderId) : IQuery<SubstitutionProposalList>
+{
+    /// <summary>Teto da lista de pendentes (o mesmo <c>CONFIGURATION_LIST_LIMIT</c> do Nest).</summary>
+    public const int PendingLimit = 200;
+}
+
 public sealed record ExpireSubstitutionCommand(Guid ProposalId) : ICommand<bool>;
 
 internal sealed partial class SubstitutionHandlers(
@@ -241,6 +248,7 @@ internal sealed partial class SubstitutionHandlers(
       ICommandHandler<ApplySubstitutionCommand, SubstitutionOutcome>,
       IQueryHandler<GetProposalByTokenQuery, SubstitutionProposalEnvelope>,
       IQueryHandler<ListOrderSubstitutionsQuery, SubstitutionProposalList>,
+      IQueryHandler<ListSubstitutionsQuery, SubstitutionProposalList>,
       ICommandHandler<ExpireSubstitutionCommand, bool>
 {
     public async Task<Result<SubstitutionOutcome>> Handle(ProposeSubstitutionCommand request, CancellationToken cancellationToken)
@@ -413,6 +421,19 @@ internal sealed partial class SubstitutionHandlers(
 
     public async Task<Result<SubstitutionProposalList>> Handle(ListOrderSubstitutionsQuery request, CancellationToken cancellationToken) =>
         new SubstitutionProposalList([.. (await substitutions.ByOrderAsync(request.OrderId, cancellationToken)).Select(SubstitutionProposalResponse.From)]);
+
+    public async Task<Result<SubstitutionProposalList>> Handle(ListSubstitutionsQuery request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(request.OrderId))
+        {
+            return new SubstitutionProposalList([.. (await substitutions.PendingAsync(ListSubstitutionsQuery.PendingLimit, cancellationToken)).Select(SubstitutionProposalResponse.From)]);
+        }
+
+        // Como o Nest: id malformado é lista vazia, não erro.
+        return Guid.TryParse(request.OrderId, out var orderId)
+            ? await Handle(new ListOrderSubstitutionsQuery(orderId), cancellationToken)
+            : new SubstitutionProposalList([]);
+    }
 
     public async Task<Result<bool>> Handle(ExpireSubstitutionCommand request, CancellationToken cancellationToken) =>
         await unitOfWork.ExecuteInTransactionAsync(async ct =>

@@ -15,6 +15,17 @@ internal sealed class CommerceQueries(FlorunaDbContext db) : ICouponQueries, IDe
     public async Task<IReadOnlyList<CouponResponse>> ListAsync(CancellationToken cancellationToken) =>
         (await db.Coupons.AsNoTracking().OrderByDescending(c => c.CreatedAt).ToListAsync(cancellationToken)).Select(CouponResponse.From).ToList();
 
+    public async Task<CouponPerformanceTotals> PerformanceAsync(Guid couponId, CancellationToken cancellationToken)
+    {
+        var redemptions = db.CouponRedemptions.AsNoTracking().Where(r => r.CouponId == couponId);
+        var totals = await redemptions
+            .GroupBy(_ => 1)
+            .Select(g => new { Uses = g.Count(), Revenue = g.Sum(r => r.OrderTotalCents), Discount = g.Sum(r => r.DiscountCents) })
+            .FirstOrDefaultAsync(cancellationToken);
+        var customers = await redemptions.Where(r => r.Email != string.Empty).Select(r => r.Email).Distinct().CountAsync(cancellationToken);
+        return new CouponPerformanceTotals(totals?.Uses ?? 0, totals?.Revenue ?? 0, totals?.Discount ?? 0, customers);
+    }
+
     public async Task<IReadOnlyList<ZoneResponse>> ZonesAsync(CancellationToken cancellationToken) =>
         (await db.DeliveryZones.AsNoTracking().OrderBy(z => z.ZipStart).ToListAsync(cancellationToken)).Select(ZoneResponse.From).ToList();
 
@@ -62,6 +73,33 @@ internal sealed class CommerceQueries(FlorunaDbContext db) : ICouponQueries, IDe
         return new OrderPage(
             [.. orders.Select(o => OrderResponse.From(o, internalView: customerId is null))],
             total, filter.Page, filter.Limit, (int)Math.Ceiling(total / (double)filter.Limit));
+    }
+
+    public async IAsyncEnumerable<OrderResponse> StreamAllAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        const int batch = 200;
+        DateTimeOffset? before = null;
+        while (true)
+        {
+            var query = db.Orders.AsNoTracking();
+            if (before is { } cursor)
+            {
+                query = query.Where(o => o.CreatedAt < cursor);
+            }
+
+            var page = await query.OrderByDescending(o => o.CreatedAt).Take(batch).ToListAsync(cancellationToken);
+            foreach (var order in page)
+            {
+                yield return OrderResponse.From(order, internalView: true);
+            }
+
+            if (page.Count < batch)
+            {
+                yield break;
+            }
+
+            before = page[^1].CreatedAt;
+        }
     }
 }
 

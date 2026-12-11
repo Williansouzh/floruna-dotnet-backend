@@ -17,6 +17,13 @@ public sealed record SubstitutionPolicyBody(string? DefaultMode, int? Preapprove
 [Route(Contracts.ApiVersion.RoutePrefix + "/substitutions")]
 public sealed class SubstitutionsController(ISender sender) : ApiController
 {
+    /// <summary>Propostas pendentes da loja ou, com <c>?orderId=</c>, as de um pedido.</summary>
+    [HttpGet]
+    [Authorize(Roles = Roles.Admins)]
+    [ProducesResponseType<SubstitutionProposalList>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromQuery] string? orderId, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new ListSubstitutionsQuery(orderId), cancellationToken), Ok);
+
     /// <summary>O comprador aprova ou recusa pelo link (público; autorizado pelo token; com limite de tentativas).</summary>
     [HttpPost("{id:guid}/consent")]
     [AllowAnonymous]

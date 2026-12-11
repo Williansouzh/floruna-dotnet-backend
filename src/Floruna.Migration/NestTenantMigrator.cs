@@ -247,6 +247,14 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             Restore.Set(tenant, nameof(Tenant.CustomDomainToken), d.NStr("customDomainToken"));
         }
 
+        // Cortesia de outro plano (ex.: Completo para cliente parceira) continua valendo até o fim do teste.
+        var trialPlan = d.Str("trialPlan") switch { "essential" => TenantPlan.Essential, "complete" => TenantPlan.Complete, _ => TenantPlan.Pro };
+        Restore.Set(tenant, nameof(Tenant.TrialPlan), trialPlan);
+        if (trialPlan != TenantPlan.Pro && d.Date("trialEndsAt") > clock.GetUtcNow())
+        {
+            report.Warnings.Add($"Cortesia do plano {trialPlan} preservada até {d.Date("trialEndsAt"):yyyy-MM-dd} (UTC); depois a loja volta ao Grátis.");
+        }
+
         tenant.ClearDomainEvents();
         report.Count("lojas");
         return tenant;
