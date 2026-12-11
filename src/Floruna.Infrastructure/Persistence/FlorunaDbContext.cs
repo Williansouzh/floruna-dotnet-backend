@@ -87,6 +87,20 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Loyalty.LoyaltyEntry> LoyaltyEntries => Set<Domain.Loyalty.LoyaltyEntry>();
 
+    public DbSet<Domain.Finance.Supplier> Suppliers => Set<Domain.Finance.Supplier>();
+
+    public DbSet<Domain.Finance.FinancialCategory> FinancialCategories => Set<Domain.Finance.FinancialCategory>();
+
+    public DbSet<Domain.Finance.CashAccount> CashAccounts => Set<Domain.Finance.CashAccount>();
+
+    public DbSet<Domain.Finance.FinancialEntry> FinancialEntries => Set<Domain.Finance.FinancialEntry>();
+
+    public DbSet<Domain.Finance.FinancialSettlement> FinancialSettlements => Set<Domain.Finance.FinancialSettlement>();
+
+    public DbSet<Domain.Finance.PurchaseOrder> PurchaseOrders => Set<Domain.Finance.PurchaseOrder>();
+
+    public DbSet<Domain.Finance.GoodsReceipt> GoodsReceipts => Set<Domain.Finance.GoodsReceipt>();
+
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
 
     internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();

@@ -144,6 +144,8 @@ public static class DependencyInjection
 
         services.AddScoped<Application.Metrics.IMetricsQueries, Metrics.MetricsQueries>();
         services.AddScoped<Application.Analytics.IAnalyticsQueries, Metrics.AnalyticsQueries>();
+        services.AddScoped<Application.Finance.IFinanceRepository, Finance.FinanceRepository>();
+        services.AddScoped<Application.Finance.IFinanceQueries, Finance.FinanceQueries>();
         services.AddScoped<Application.Audit.IAuditQueries, Audit.AuditQueries>();
 
         // Pagamentos: repositório, cifra de segredos e o gateway com resiliência.
