@@ -161,7 +161,7 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Courtesy_trial_of_a_plan_other_than_pro_is_flagged_because_the_new_api_would_downgrade_it()
+    public async Task Courtesy_trial_of_a_plan_other_than_pro_is_preserved()
     {
         var seed = await SeedStoreAsync();
         await Db().GetCollection<BsonDocument>("tenants").UpdateOneAsync(
@@ -170,7 +170,14 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
 
         var report = await MigrateAsync(new MigrationRequest(seed.Slug, DryRun: true));
 
-        report.Warnings.ShouldContain(w => w.Contains("\"complete\"", StringComparison.Ordinal) && w.Contains("só concede teste do plano Pro", StringComparison.Ordinal));
+        report.Warnings.ShouldContain(w => w.Contains("Cortesia do plano Complete preservada", StringComparison.Ordinal));
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FlorunaDbContext>();
+        var committed = await MigrateAsync(new MigrationRequest(seed.Slug));
+        committed.Committed.ShouldBeTrue(ReportFormatter.Format(committed));
+        var tenant = await db.Tenants.SingleAsync(t => t.Id == new Floruna.SharedKernel.TenantId(committed.TenantId));
+        tenant.TrialPlan.ShouldBe(Floruna.Domain.Platform.TenantPlan.Complete);
+        tenant.EffectivePlan(DateTimeOffset.UtcNow).ShouldBe(Floruna.Domain.Platform.TenantPlan.Complete);
     }
 
     [Fact]

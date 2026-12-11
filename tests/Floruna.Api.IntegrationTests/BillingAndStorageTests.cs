@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using Floruna.Api.IntegrationTests.Support;
+using Floruna.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Floruna.Api.IntegrationTests;
 
@@ -46,6 +49,27 @@ public sealed class BillingAndStorageTests(FlorunaApiFactory factory)
         data.GetProperty("pastDueSince").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
         data.GetProperty("graceDaysLeft").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
         data.GetProperty("limits").GetProperty("maxUsers").GetInt32().ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task Courtesy_trial_of_another_plan_is_what_status_and_tenant_me_report()
+    {
+        var (_, _, owner, id) = await factory.NewStoreAsync();
+        using (var scope = factory.Services.CreateScope())
+        {
+            // Cortesia da plataforma (ex.: Completo para cliente parceira): o teste grátis vale como esse plano.
+            await scope.ServiceProvider.GetRequiredService<FlorunaDbContext>().Database
+                .ExecuteSqlAsync($"UPDATE tenants SET trial_plan = 'Complete' WHERE id = {id}");
+            scope.ServiceProvider.GetRequiredService<Floruna.Application.Abstractions.ITenantResolver>().Invalidate();
+        }
+
+        using var status = await (await owner.GetAsync("/api/v1/billing/status")).ReadJsonAsync();
+        status.Data().GetProperty("plan").GetString().ShouldBe("free");
+        status.Data().GetProperty("effectivePlan").GetString().ShouldBe("complete");
+        status.Data().GetProperty("planLabel").GetString().ShouldBe("Completo");
+        status.Data().GetProperty("limits").GetProperty("maxUsers").GetInt32().ShouldBe(15);
+        using var me = await (await owner.GetAsync("/api/v1/tenants/me")).ReadJsonAsync();
+        me.Data().GetProperty("effectivePlan").GetString().ShouldBe("complete");
     }
 
     [Fact]

@@ -276,11 +276,12 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             Restore.Set(tenant, nameof(Tenant.ReferredByTenantId), (TenantId?)new TenantId(LegacyIds.For("tenant", referrer)));
         }
 
-        // O .NET só conhece teste grátis do plano Pro. Cortesia de outro plano (ex.: Completo para cliente parceira)
-        // seria rebaixada em silêncio: o relatório avisa para a decisão ser consciente.
-        if (d.NStr("trialPlan") is { } trialPlan && trialPlan != "pro" && d.Date("trialEndsAt") > clock.GetUtcNow())
+        // Cortesia de outro plano (ex.: Completo para cliente parceira) continua valendo até o fim do teste.
+        var trialPlan = d.Str("trialPlan") switch { "essential" => TenantPlan.Essential, "complete" => TenantPlan.Complete, _ => TenantPlan.Pro };
+        Restore.Set(tenant, nameof(Tenant.TrialPlan), trialPlan);
+        if (trialPlan != TenantPlan.Pro && d.Date("trialEndsAt") > clock.GetUtcNow())
         {
-            report.Warnings.Add($"Teste/cortesia do plano \"{trialPlan}\" até {d.Date("trialEndsAt"):yyyy-MM-dd}: o .NET só concede teste do plano Pro; a loja perde os recursos extras a partir do corte.");
+            report.Warnings.Add($"Cortesia do plano {trialPlan} preservada até {d.Date("trialEndsAt"):yyyy-MM-dd} (UTC); depois a loja volta ao Grátis.");
         }
 
         tenant.ClearDomainEvents();

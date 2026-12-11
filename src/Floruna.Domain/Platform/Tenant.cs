@@ -67,6 +67,12 @@ public sealed class Tenant : AggregateRoot<TenantId>
 
     public DateTimeOffset? TrialEndsAt { get; private set; }
 
+    /// <summary>
+    /// Plano que o teste grátis libera. O cadastro comum ganha o Pro (padrão); a plataforma pode conceder outro
+    /// como cortesia (ex.: Completo para cliente parceira) sem marcar a loja como assinante. Nunca é Free.
+    /// </summary>
+    public TenantPlan TrialPlan { get; private set; } = TenantPlan.Pro;
+
     public DateTimeOffset? PastDueSince { get; private set; }
 
     /// <summary>Domínio próprio. Só roteia tráfego depois de verificado (prova de posse via DNS).</summary>
@@ -147,7 +153,7 @@ public sealed class Tenant : AggregateRoot<TenantId>
     /// <summary>
     /// Plano que vale AGORA (equivale ao virtual <c>effectivePlan</c> do Nest):
     /// pago continua valendo na carência de inadimplência; depois, cai para free.
-    /// Teste grátis vigente vale como Pro.
+    /// Teste grátis vigente vale como o <see cref="TrialPlan"/> (Pro, salvo cortesia).
     /// </summary>
     public TenantPlan EffectivePlan(DateTimeOffset now)
     {
@@ -158,7 +164,7 @@ public sealed class Tenant : AggregateRoot<TenantId>
                 : TenantPlan.Free;
         }
 
-        return InTrial(now) ? TenantPlan.Pro : TenantPlan.Free;
+        return InTrial(now) ? TrialPlan : TenantPlan.Free;
     }
 
     /// <summary>Vitrine pública visível: loja ativa E publicada (equivale ao virtual <c>isLive</c> do Nest).</summary>
