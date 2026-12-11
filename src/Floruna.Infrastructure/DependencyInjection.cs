@@ -27,6 +27,7 @@ using Floruna.Infrastructure.Outbox;
 using Floruna.Infrastructure.Payments;
 using Floruna.Infrastructure.Persistence;
 using Floruna.Infrastructure.Persistence.Repositories;
+using Floruna.Infrastructure.Platform;
 using Floruna.Infrastructure.Security;
 using Floruna.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -119,6 +120,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<ISingleUseTokenRepository, SingleUseTokenRepository>();
         services.AddScoped<IAuditRepository, AuditRepository>();
+        services.AddPlatformModule();
 
         // Catálogo: escrita (repositório), leitura (queries) e cache da vitrine.
         services.AddScoped<ICatalogRepository, CatalogRepository>();

@@ -1,5 +1,6 @@
 using Floruna.Application.Abstractions;
 using Floruna.Application.Messaging;
+using Floruna.Application.Platform;
 using Floruna.Domain.Platform;
 using Floruna.SharedKernel;
 
@@ -39,7 +40,7 @@ public sealed record PlanLimitsResponse(
 
 public sealed record UsageResponse(int Products, int OrdersThisMonth);
 
-public sealed record ReferralResponse(string Code);
+public sealed record ReferralResponse(string Code, int Referrals);
 
 /// <summary>
 /// <c>GET /tenants/me</c>: os campos de <see cref="TenantResponse"/> + plano, limites e consumo
@@ -48,12 +49,13 @@ public sealed record ReferralResponse(string Code);
 public sealed record CurrentTenantResponse(
     string Id, string Name, string Slug, string? CustomDomain, string CustomDomainStatus, string Status,
     string Plan, string EffectivePlan, bool InTrial, string? TrialEndsAt, string? PastDueSince,
-    bool OnboardingCompleted, string? GoLiveAt, bool Live, TenantProfileResponse Profile,
+    bool OnboardingCompleted, string? GoLiveAt, bool Live, TenantProfileResponse Profile, LocalesResponse Locales,
     string PlanLabel, PlanLimitsResponse Limits, UsageResponse Usage, bool AiCopyEnabled, ReferralResponse Referral);
 
 public sealed record GetCurrentTenantQuery : IQuery<CurrentTenantResponse>;
 
-internal sealed class GetCurrentTenantHandler(ITenantContext tenantContext, ITenantRepository tenants, TimeProvider clock)
+internal sealed class GetCurrentTenantHandler(
+    ITenantContext tenantContext, ITenantRepository tenants, IPlatformQueries platform, IStoreCopyGenerator copy, TimeProvider clock)
     : IQueryHandler<GetCurrentTenantQuery, CurrentTenantResponse>
 {
     private static readonly Dictionary<TenantPlan, string> Labels = new()
@@ -76,11 +78,14 @@ internal sealed class GetCurrentTenantHandler(ITenantContext tenantContext, ITen
         var effective = tenant.EffectivePlan(now);
         var t = TenantResponse.From(tenant, now);
 
-        // Consumo: produtos entram na Fase 2 (catálogo) e pedidos na Fase 4.
+        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var usage = new UsageResponse(
+            await platform.CountProductsAsync(cancellationToken),
+            await platform.CountOrdersSinceAsync(monthStart, cancellationToken));
         return new CurrentTenantResponse(
             t.Id, t.Name, t.Slug, t.CustomDomain, t.CustomDomainStatus, t.Status, t.Plan, t.EffectivePlan, t.InTrial,
-            t.TrialEndsAt, t.PastDueSince, t.OnboardingCompleted, t.GoLiveAt, t.Live, t.Profile,
-            Labels[effective], PlanLimitsResponse.From(PlanCatalog.For(effective)), new UsageResponse(0, 0),
-            AiCopyEnabled: false, new ReferralResponse(tenant.ReferralCode));
+            t.TrialEndsAt, t.PastDueSince, t.OnboardingCompleted, t.GoLiveAt, t.Live, t.Profile, t.Locales,
+            Labels[effective], PlanLimitsResponse.From(PlanCatalog.For(effective)), usage,
+            copy.Enabled, new ReferralResponse(tenant.ReferralCode, await platform.CountReferralsAsync(tenant.Id, cancellationToken)));
     }
 }

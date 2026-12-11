@@ -47,6 +47,9 @@ public static class DependencyInjection
         services.AddScoped<Substitutions.SubstitutionApplier>();
         services.AddScoped<Payments.PaidOrderCancellation>();
         services.AddScoped<Payments.PaymentConfirmation>();
+        services.AddScoped<Settings.StoreSettingsReader>();
+        services.AddScoped<Tenants.GoLiveEvaluator>();
+        services.AddScoped<Tenants.PlanReconciler>();
 
         return services;
     }
