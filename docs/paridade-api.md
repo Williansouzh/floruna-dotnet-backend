@@ -3,16 +3,20 @@
 Gerado por `tools/api_parity.py` a partir dos dois `openapi.json` (método + caminho; parâmetros normalizados).
 Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a API .NET no BFF.
 
-**Cobertura geral: 189 de 282 operações do Nest (67%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
+**Cobertura geral: 225 de 282 operações do Nest (79%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
 
 | Módulo | Nest | Já no .NET | % | Situação |
 |---|---:|---:|---:|---|
+| `analytics` | 3 | 3 | 100% | pronto para rotear |
+| `audit` | 1 | 1 | 100% | pronto para rotear |
 | `auth` | 13 | 13 | 100% | pronto para rotear |
 | `billing` | 6 | 6 | 100% | pronto para rotear |
 | `cash-sessions` | 5 | 5 | 100% | pronto para rotear |
 | `categories` | 6 | 6 | 100% | pronto para rotear |
 | `collections` | 8 | 8 | 100% | pronto para rotear |
+| `commercial` | 8 | 8 | 100% | pronto para rotear |
 | `coupons` | 6 | 6 | 100% | pronto para rotear |
+| `crm` | 3 | 3 | 100% | pronto para rotear |
 | `custom-orders` | 6 | 6 | 100% | pronto para rotear |
 | `custom-quotes` | 4 | 4 | 100% | pronto para rotear |
 | `customers` | 1 | 1 | 100% | pronto para rotear |
@@ -22,8 +26,10 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `delivery-slots` | 1 | 1 | 100% | pronto para rotear |
 | `delivery-zones` | 5 | 5 | 100% | pronto para rotear |
 | `events` | 7 | 7 | 100% | pronto para rotear |
+| `finance` | 17 | 17 | 100% | pronto para rotear |
 | `health` | 3 | 3 | 100% | pronto para rotear |
 | `loyalty` | 9 | 9 | 100% | pronto para rotear |
+| `metrics` | 4 | 4 | 100% | pronto para rotear |
 | `payments` | 4 | 4 | 100% | pronto para rotear |
 | `permissions` | 1 | 1 | 100% | pronto para rotear |
 | `pickup-points` | 5 | 5 | 100% | pronto para rotear |
@@ -40,22 +46,16 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `campaigns` | 8 | 7 | 87% | parcial |
 | `substitutions` | 5 | 4 | 80% | parcial |
 | `orders` | 13 | 10 | 76% | parcial |
-| `analytics` | 3 | 0 | 0% | não portado |
 | `assembly-jobs` | 6 | 0 | 0% | não portado |
-| `audit` | 1 | 0 | 0% | não portado |
 | `availability` | 1 | 0 | 0% | não portado |
-| `commercial` | 8 | 0 | 0% | não portado |
 | `compositions` | 6 | 0 | 0% | não portado |
-| `crm` | 3 | 0 | 0% | não portado |
 | `delivery-log` | 4 | 0 | 0% | não portado |
-| `finance` | 17 | 0 | 0% | não portado |
 | `fiscal` | 4 | 0 | 0% | não portado |
 | `fulfillments` | 3 | 0 | 0% | não portado |
 | `i18n` | 5 | 0 | 0% | não portado |
 | `integrations` | 2 | 0 | 0% | não portado |
 | `inventory-items` | 6 | 0 | 0% | não portado |
 | `inventory-source` | 3 | 0 | 0% | não portado |
-| `metrics` | 4 | 0 | 0% | não portado |
 | `notification-templates` | 3 | 0 | 0% | não portado |
 | `operations` | 2 | 0 | 0% | não portado |
 | `privacy` | 4 | 0 | 0% | não portado |
