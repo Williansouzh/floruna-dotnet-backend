@@ -41,8 +41,21 @@ internal sealed class NotificationTemplateRepository(FlorunaDbContext db, ITenan
         }
 
         var tenant = tenantContext.RequiredTenantId.Value;
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM notification_templates WHERE tenant_id = {tenant} AND key = {key} AND active FOR UPDATE", cancellationToken);
-        return await db.NotificationTemplates.FirstAsync(t => t.Key == key && t.Active, cancellationToken);
+
+        // Quem esperava a trava acorda com a linha já desativada (a versão ativa mudou): o filtro não casa mais.
+        // Nesse caso trava a NOVA versão ativa, até conseguir; senão duas publicações partiriam da mesma versão.
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var locked = await db.Database
+                .SqlQuery<int>($"SELECT 1 AS \"Value\" FROM notification_templates WHERE tenant_id = {tenant} AND key = {key} AND active FOR UPDATE")
+                .ToListAsync(cancellationToken);
+            if (locked.Count > 0)
+            {
+                return await db.NotificationTemplates.FirstAsync(t => t.Key == key && t.Active, cancellationToken);
+            }
+        }
+
+        throw new InvalidOperationException("Não foi possível travar a versão ativa do texto.");
     }
 
     public async Task<IReadOnlyList<NotificationTemplate>> VersionsAsync(string key, int limit, CancellationToken cancellationToken) =>
