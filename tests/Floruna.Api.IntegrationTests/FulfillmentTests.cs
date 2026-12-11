@@ -19,6 +19,13 @@ public sealed class FulfillmentTests(FlorunaApiFactory factory)
         var id = Guid.Empty;
         await store.SeedAsync(async (db, tenant) =>
         {
+            if (orderId is { } placed)
+            {
+                // O checkout já cria a execução do pedido; estes testes querem uma com promessa de entrega conhecida.
+                db.Fulfillments.RemoveRange(await db.Fulfillments.Where(x => x.OrderId == placed).ToListAsync());
+                await db.SaveChangesAsync();
+            }
+
             var f = Fulfillment.CreateForOrder(tenant, orderId ?? Guid.NewGuid(), method, [new FulfillmentLine("p-1", "Buquê de rosas", 1)], new FulfillmentPromise("2030-05-12", "manha", "Centro", 1_200), DateTimeOffset.UtcNow);
             db.Fulfillments.Add(f);
             await db.SaveChangesAsync();
@@ -53,9 +60,8 @@ public sealed class FulfillmentTests(FlorunaApiFactory factory)
         (await store.Admin.PatchAsJsonAsync($"/api/v1/orders/{orderId}/status", new { status = "confirmado" })).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await store.Admin.PatchAsJsonAsync($"/api/v1/orders/{orderId}/status", new { status = "em_preparo" })).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var scheduled = await MoveAsync(store.Admin, id, "scheduled", "sched-0001");
-        scheduled.StatusCode.ShouldBe(HttpStatusCode.OK, await scheduled.Content.ReadAsStringAsync());
-        using (var body = await scheduled.ReadJsonAsync())
+        // Mover o PEDIDO para "em_preparo" já agendou a execução (gancho de sincronização, sem projetar de volta).
+        using (var body = await store.GetJsonAsync(Url(id)))
         {
             var f = body.Data().GetProperty("fulfillment");
             f.GetProperty("state").GetString().ShouldBe("scheduled");
