@@ -22,22 +22,13 @@ internal sealed class HttpFiscalProvider(HttpClient http, IOptions<FiscalProvide
 {
     public async Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken)
     {
-        var settings = options.Value;
-        if (string.IsNullOrWhiteSpace(settings.ProviderUrl) || string.IsNullOrWhiteSpace(settings.ProviderToken))
+        var settings = Configured();
+        if (settings.IsFailure)
         {
-            return Error.Unavailable("FISCAL_PROVIDER_UNAVAILABLE", "Provedor fiscal não configurado na plataforma.");
+            return settings.Error;
         }
 
-        if (environment.IsProduction() && !settings.ProviderUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            return Error.Unavailable("FISCAL_PROVIDER_UNAVAILABLE", "O provedor fiscal deve usar HTTPS em produção.");
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{settings.ProviderUrl.TrimEnd('/')}/documents/{Uri.EscapeDataString(providerId)}/cancel")
-        {
-            Content = JsonContent.Create(new { reason }),
-        };
-        request.Headers.Authorization = new("Bearer", settings.ProviderToken);
+        using var request = Build($"{settings.Value.ProviderUrl!.TrimEnd('/')}/documents/{Uri.EscapeDataString(providerId)}/cancel", new { reason }, settings.Value);
         try
         {
             using var response = await http.SendAsync(request, cancellationToken);
@@ -53,6 +44,65 @@ internal sealed class HttpFiscalProvider(HttpClient http, IOptions<FiscalProvide
         {
             return Error.Upstream("FISCAL_PROVIDER_ERROR", "O provedor fiscal não respondeu.");
         }
+    }
+
+    public async Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest emit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(emit);
+        var settings = Configured();
+        if (settings.IsFailure)
+        {
+            return settings.Error;
+        }
+
+        using var request = Build($"{settings.Value.ProviderUrl!.TrimEnd('/')}/documents", emit, settings.Value);
+        try
+        {
+            using var response = await http.SendAsync(request, cancellationToken);
+            JsonElement? body = null;
+            try
+            {
+                body = (await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken)).RootElement.Clone();
+            }
+            catch (JsonException)
+            {
+                // sem corpo JSON: só o status HTTP vale
+            }
+
+            string Text(string name) => body is { ValueKind: JsonValueKind.Object } b && b.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
+            if (!response.IsSuccessStatusCode || body is not { ValueKind: JsonValueKind.Object })
+            {
+                var message = Text("message");
+                return Error.Upstream("FISCAL_PROVIDER_ERROR", message.Length > 0 ? message : $"Provedor fiscal respondeu HTTP {(int)response.StatusCode}.");
+            }
+
+            return new FiscalEmitResult(
+                Text("id"), Text("status"), Text("chave"), Text("numero"), Text("serie"), Text("protocolo"), Text("danfeUrl"), Text("xmlUrl"), Text("message"));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return Error.Upstream("FISCAL_PROVIDER_ERROR", "O provedor fiscal não respondeu.");
+        }
+    }
+
+    private Result<FiscalProviderOptions> Configured()
+    {
+        var settings = options.Value;
+        if (string.IsNullOrWhiteSpace(settings.ProviderUrl) || string.IsNullOrWhiteSpace(settings.ProviderToken))
+        {
+            return Error.Unavailable("FISCAL_PROVIDER_UNAVAILABLE", "Provedor fiscal não configurado na plataforma.");
+        }
+
+        return environment.IsProduction() && !settings.ProviderUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            ? Error.Unavailable("FISCAL_PROVIDER_UNAVAILABLE", "O provedor fiscal deve usar HTTPS em produção.")
+            : settings;
+    }
+
+    private static HttpRequestMessage Build(string url, object body, FiscalProviderOptions settings)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Authorization = new("Bearer", settings.ProviderToken);
+        return request;
     }
 
     private static async Task<string?> ReadMessageAsync(HttpResponseMessage response, CancellationToken cancellationToken)

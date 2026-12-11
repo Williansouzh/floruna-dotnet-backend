@@ -79,6 +79,18 @@ public sealed class FakeFiscalProvider : IFiscalProvider
 
     public bool Fail { get; set; }
 
+    public List<FiscalEmitRequest> Emissions { get; } = [];
+
+    /// <summary>O que o provedor responde à emissão (padrão: autorizada).</summary>
+    public Func<FiscalEmitRequest, Result<FiscalEmitResult>> OnEmit { get; set; } = _ =>
+        new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
+
+    public Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest request, CancellationToken cancellationToken)
+    {
+        Emissions.Add(request);
+        return Task.FromResult(OnEmit(request));
+    }
+
     public Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken)
     {
         Cancellations.Add((providerId, reason));
