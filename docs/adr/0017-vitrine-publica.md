@@ -29,3 +29,6 @@ Infrastructure), com o mesmo método, caminho e envelope do Nest.
    `SetDailyPickCommand` (o `PUT /settings`, ainda não portado, deve despachá-lo).
 6. **`showcase` é global** (landing da plataforma, gerida pelo superadmin), por isso não é `ITenantOwned`. Todo o
    resto do módulo é por loja e passa pelo filtro de tenant do `DbContext`.
+7. **Pontos por avaliação aprovada ainda não existem.** No Nest, aprovar credita pontos de fidelidade conforme o
+   esforço (texto, foto). A fidelidade do .NET só tem cashback, sem pontos, então `pointsAwarded` sai sempre `0`.
+   Fica para quando os pontos forem portados; o gancho natural é o `ApproveReviewCommand`.
