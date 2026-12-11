@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Floruna.Api.Security;
 using Floruna.Application.Messaging;
 using Floruna.Application.Settings;
 using Floruna.Domain.Identity;
@@ -32,6 +33,7 @@ public sealed class SettingsController(ISender sender) : ApiController
     /// <summary>Atualização parcial: campos ausentes não mudam; o tema é mesclado por campo.</summary>
     [HttpPut]
     [Authorize(Roles = Roles.Admins)]
+    [RequiresCapability(Capabilities.SettingsManage)]
     [ProducesResponseType<SettingsEnvelope>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update([FromBody] JsonObject body, CancellationToken cancellationToken)
     {

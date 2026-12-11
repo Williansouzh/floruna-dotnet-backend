@@ -41,6 +41,14 @@ internal sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options, TimePro
         return Issue(new Dictionary<string, object> { ["sub"] = user.Id.ToString(), ["purpose"] = TwoFactorPurpose }, TimeSpan.FromMinutes(10));
     }
 
+    public string IssueOrderRealtimeTicket(Guid orderId, Guid tenantId) =>
+        Issue(new Dictionary<string, object>
+        {
+            ["purpose"] = "order-realtime",
+            ["orderId"] = orderId.ToString(),
+            ["tenantId"] = tenantId.ToString(),
+        }, TimeSpan.FromMinutes(5));
+
     public StaffUserId? ReadTwoFactorPending(string pendingToken)
     {
         var result = _handler.ValidateTokenAsync(pendingToken, new TokenValidationParameters

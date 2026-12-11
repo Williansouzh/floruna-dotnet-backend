@@ -47,6 +47,16 @@ public sealed record CouponInput(
 
 public sealed record ListCouponsQuery : IQuery<CouponList>;
 
+public sealed record CouponPerformanceCoupon(string Id, string Code, string RuleType);
+
+/// <summary>Resposta de <c>GET /coupons/:id/performance</c>, no formato do Nest (valores em centavos).</summary>
+public sealed record CouponPerformanceResponse(CouponPerformanceCoupon Coupon, int Uses, long Revenue, long DiscountGiven, int UniqueCustomers);
+
+public sealed record CouponPerformanceTotals(int Uses, long Revenue, long DiscountGiven, int UniqueCustomers);
+
+/// <summary>Quanto o cupom trouxe de receita: o número que justifica o desconto.</summary>
+public sealed record GetCouponPerformanceQuery(Guid Id) : IQuery<CouponPerformanceResponse>;
+
 public sealed record CreateCouponCommand(CouponInput Input) : ICommand<CouponEnvelope>;
 
 public sealed record UpdateCouponCommand(Guid Id, CouponInput Input) : ICommand<CouponEnvelope>;
@@ -72,7 +82,8 @@ internal sealed class CouponHandlers(
       ICommandHandler<CreateCouponCommand, CouponEnvelope>,
       ICommandHandler<UpdateCouponCommand, CouponEnvelope>,
       ICommandHandler<DeleteCouponCommand>,
-      IQueryHandler<ValidateCouponQuery, CouponValidationResponse>
+      IQueryHandler<ValidateCouponQuery, CouponValidationResponse>,
+      IQueryHandler<GetCouponPerformanceQuery, CouponPerformanceResponse>
 {
     public async Task<Result<CouponList>> Handle(ListCouponsQuery request, CancellationToken cancellationToken) =>
         new CouponList(await queries.ListAsync(cancellationToken));
@@ -152,6 +163,22 @@ internal sealed class CouponHandlers(
             "order-price/v1", adjustments, benefit.Value.DiscountCents, benefit.Value.FreeShipping);
     }
 
+    public async Task<Result<CouponPerformanceResponse>> Handle(GetCouponPerformanceQuery request, CancellationToken cancellationToken)
+    {
+        var coupon = await coupons.GetAsync(request.Id, cancellationToken);
+        if (coupon is null)
+        {
+            return CouponErrors.NotFound;
+        }
+
+        var totals = await queries.PerformanceAsync(coupon.Id, cancellationToken);
+
+        // Só existem cupons manuais no .NET (as regras automáticas do Nest ainda não foram portadas).
+        return new CouponPerformanceResponse(
+            new CouponPerformanceCoupon(coupon.Id.ToString(), coupon.Code, "manual"),
+            totals.Uses, totals.Revenue, totals.DiscountGiven, totals.UniqueCustomers);
+    }
+
     private static CouponSpec Spec(CouponInput i, Coupon? current) => new(
         i.Code ?? current!.Code,
         CouponResponse.ParseType(i.Type) ?? current?.Type ?? CouponType.Percent,
@@ -181,4 +208,7 @@ internal sealed class CouponHandlers(
 public interface ICouponQueries
 {
     Task<IReadOnlyList<CouponResponse>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Usos, receita, desconto concedido e e-mails distintos dos resgates do cupom.</summary>
+    Task<CouponPerformanceTotals> PerformanceAsync(Guid couponId, CancellationToken cancellationToken);
 }

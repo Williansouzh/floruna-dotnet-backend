@@ -1,0 +1,21 @@
+using Floruna.Domain.Identity;
+using Floruna.Domain.Inventory;
+using Floruna.Infrastructure.Inventory;
+using Floruna.Infrastructure.Persistence.Repositories;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Floruna.Infrastructure;
+
+/// <summary>
+/// Registro dos módulos portados na rodada de paridade com o Nest (permissões, conferência de estoque,
+/// privacidade, operação). Fica à parte de <c>DependencyInjection.cs</c> para não colidir com outras frentes.
+/// </summary>
+internal static class ParityModules
+{
+    public static IServiceCollection AddParityModules(this IServiceCollection services)
+    {
+        services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
+        services.AddScoped<IStockReconciliationRepository, StockReconciliationRepository>();
+        return services;
+    }
+}

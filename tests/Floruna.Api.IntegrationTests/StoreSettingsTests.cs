@@ -240,6 +240,26 @@ public sealed class StoreSettingsTests(FlorunaApiFactory factory)
     }
 
     [Fact]
+    public async Task Manager_denied_settings_manage_cannot_update_but_still_reads_the_admin_view()
+    {
+        var (slug, _, owner, _) = await factory.NewStoreAsync();
+        var created = await owner.PostAsJsonAsync("/api/v1/users", new { name = "Gerente", email = $"g@{slug}.com.br", password = TestApi.StrongPassword, role = "gerente" });
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        using var body = await created.ReadJsonAsync();
+        var managerId = body.Data().GetProperty("id").GetString();
+        var manager = factory.ForStore(slug, await factory.LoginStaffAsync(slug, $"g@{slug}.com.br"));
+
+        // Por padrão o gerente altera as configurações (como no Nest)...
+        (await manager.PutAsJsonAsync("/api/v1/settings", new { deliveryFee = 1 })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // ...até o dono negar a capability settings.manage.
+        (await owner.PutAsJsonAsync($"/api/v1/users/{managerId}/permissions", new { capability = "settings.manage", effect = "deny" }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await manager.PutAsJsonAsync("/api/v1/settings", new { deliveryFee = 2 })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await manager.GetAsync("/api/v1/settings/admin")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Settings_of_one_store_are_invisible_to_another()
     {
         var (slugA, _, ownerA, _) = await factory.NewStoreAsync();

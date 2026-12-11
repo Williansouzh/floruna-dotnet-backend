@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Floruna.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(FlorunaDbContext))]
-    [Migration("20261211025503_TenantOnboardingGoLiveSubscription")]
-    partial class TenantOnboardingGoLiveSubscription
+    [Migration("20261211030547_PermissionGrants")]
+    partial class PermissionGrants
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -661,6 +661,63 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_delivery_zones_range", "zip_start <= zip_end");
                         });
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Identity.PermissionGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Capability")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("capability");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Effect")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("effect");
+
+                    b.Property<Guid?>("GrantedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("granted_by");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_permission_grants");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_permission_grants_user_id");
+
+                    b.HasIndex("TenantId", "UserId", "Capability")
+                        .IsUnique()
+                        .HasDatabaseName("ix_permission_grants_tenant_id_user_id_capability");
+
+                    b.ToTable("permission_grants", (string)null);
                 });
 
             modelBuilder.Entity("Floruna.Domain.Identity.SingleUseToken", b =>
@@ -1754,14 +1811,6 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("custom_domain_verified_at");
 
-                    b.Property<int>("DunningNoticesSent")
-                        .HasColumnType("integer")
-                        .HasColumnName("dunning_notices_sent");
-
-                    b.Property<DateTimeOffset?>("GoLiveAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("go_live_at");
-
                     b.Property<string>("Locale")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -1774,18 +1823,9 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("name");
 
-                    b.Property<bool>("OnboardingCompleted")
-                        .HasColumnType("boolean")
-                        .HasColumnName("onboarding_completed");
-
                     b.Property<DateTimeOffset?>("PastDueSince")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("past_due_since");
-
-                    b.Property<string>("PendingPlan")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("pending_plan");
 
                     b.Property<string>("Plan")
                         .IsRequired()
@@ -1793,24 +1833,11 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("plan");
 
-                    b.Property<DateTimeOffset?>("PlanActivatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("plan_activated_at");
-
-                    b.Property<string>("Profile")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("profile");
-
                     b.Property<string>("ReferralCode")
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)")
                         .HasColumnName("referral_code");
-
-                    b.Property<Guid?>("ReferredByTenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("referred_by_tenant_id");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -1823,17 +1850,6 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
-
-                    b.Property<string>("SubscriptionId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("subscription_id");
-
-                    b.Property<string>("SupportedLocales")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("supported_locales");
 
                     b.Property<string>("TimeZone")
                         .IsRequired()
@@ -1853,9 +1869,6 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_tenants_custom_domain")
                         .HasFilter("custom_domain IS NOT NULL AND custom_domain_verified");
 
-                    b.HasIndex("GoLiveAt")
-                        .HasDatabaseName("ix_tenants_go_live_at");
-
                     b.HasIndex("ReferralCode")
                         .IsUnique()
                         .HasDatabaseName("ix_tenants_referral_code");
@@ -1863,10 +1876,6 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("ix_tenants_slug");
-
-                    b.HasIndex("SubscriptionId")
-                        .HasDatabaseName("ix_tenants_subscription_id")
-                        .HasFilter("subscription_id IS NOT NULL");
 
                     b.ToTable("tenants", (string)null);
                 });
@@ -2759,6 +2768,23 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_delivery_zones_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Identity.PermissionGrant", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_permission_grants_tenants_tenant_id");
+
+                    b.HasOne("Floruna.Domain.Identity.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_permission_grants_staff_users_user_id");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Identity.SingleUseToken", b =>

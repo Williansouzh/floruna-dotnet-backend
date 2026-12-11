@@ -1,9 +1,15 @@
 <Project>
+  <!-- Central Package Management: a ÚNICA fonte das versões de pacote. -->
   <PropertyGroup>
-    <!-- Permite fixar versões de dependências transitivas (correção de CVE sem esperar o pacote pai). -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
-  <!-- Central Package Management: a ÚNICA fonte das versões de pacote. -->
+
+  <!-- Dependências transitivas fixadas por advisory (NuGetAudit + TreatWarningsAsErrors quebra o build). -->
+  <ItemGroup Label="Security pins">
+    <!-- GHSA-jhxf-6qff-p2jg (CVE-2026-128145): corrigido em 10.0.16. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
   <ItemGroup Label="Application">
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
@@ -14,8 +20,6 @@
   </ItemGroup>
 
   <ItemGroup Label="Infrastructure">
-    <!-- Transitiva (MailKit/MimeKit): <= 10.0.15 têm advisory GHSA-jhxf-6qff-p2jg. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />

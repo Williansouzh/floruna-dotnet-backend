@@ -164,6 +164,7 @@ public static class DependencyInjection
         services.AddScoped<ILoyaltyRepository, Loyalty.LoyaltyRepository>();
         services.AddScoped<ILoyaltyQueries, Loyalty.LoyaltyQueries>();
         services.AddSingleton<Loyalty.LoyaltyExpiryJob>();
+        services.AddParityModules(); // permissões, conferência de estoque, privacidade, operação (ver ParityModules.cs)
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddHttpClient<IPaymentGateway, MercadoPagoGateway>((sp, http) =>
                 http.BaseAddress = sp.GetRequiredService<IOptions<MercadoPagoOptions>>().Value.BaseUrl)

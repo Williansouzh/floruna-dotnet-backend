@@ -73,6 +73,7 @@ public static class AuditActions
     public const string DomainChanged = "domain.changed";
     public const string TeamChanged = "team.changed";
     public const string PasswordReset = "auth.password_reset";
+    public const string AppPairing = "auth.app_pairing";
 }
 
 public interface IAuditRepository

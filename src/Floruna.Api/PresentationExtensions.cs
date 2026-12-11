@@ -57,6 +57,7 @@ internal static class PresentationExtensions
         // capturaria a loja da 1ª requisição para sempre (captive dependency).
         // O ValidateScopes do ambiente Development detecta isso na subida.
         services.AddScoped<IAuthorizationHandler, PlanFeatureHandler>();
+        services.AddScoped<IAuthorizationHandler, CapabilityHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationResultHandler>();
         services.AddFlorunaRateLimiting(configuration);
         services.AddTrustedProxies(configuration);

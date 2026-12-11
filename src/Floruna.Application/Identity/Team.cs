@@ -165,6 +165,7 @@ public sealed record RemoveTeamMemberCommand(Guid UserId, AuditActor Actor) : IC
 internal sealed class RemoveTeamMemberHandler(
     ITenantContext tenantContext,
     IStaffUserRepository users,
+    IPermissionGrantRepository grants,
     IAuditRepository audit,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<RemoveTeamMemberCommand>
@@ -184,6 +185,7 @@ internal sealed class RemoveTeamMemberHandler(
             return allowed;
         }
 
+        await grants.RemoveAllForUserAsync(target.Id, cancellationToken); // decisão órfã não fica para trás
         users.Remove(target);
         audit.Add(AuditEntry.Record(tenantContext.RequiredTenantId, AuditActions.TeamChanged, request.Actor, "user", target.Id.ToString(),
             $"Membro removido da equipe: {target.Email.Value}", clock.GetUtcNow()));
