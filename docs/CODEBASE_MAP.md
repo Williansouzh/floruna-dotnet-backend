@@ -124,6 +124,9 @@ Convenções: construtor privado p/ EF, factory estática retornando `Result<T>`
 | **Pos** | `CashSession` | Esperado = fundo + vendas em dinheiro + suprimento − sangria (nunca digitado). Uma sessão aberta por operador |
 | **Workshops** | `Workshop`, `WorkshopRegistration` | Vaga via UPDATE condicional + CHECK. ("events" no contrato Nest) |
 | **Audit** | `AuditEntry` | Append-only, visível ao dono da loja (inclusive impersonation) |
+| **Finance** | `FinancialEntry` (+`FinancialSettlement`), `FinancialCategory`, `CashAccount`, `Supplier`, `PurchaseOrder`, `GoodsReceipt` | Lançamento a pagar/receber com origem única (`source_key`, ex.: `payable:purchase:{id}:installment:{n}`); baixa e estorno travam a linha (`FOR UPDATE`), estorno idempotente. Compra: parcelas somam itens + frete − desconto; recebimento idempotente por chave, entra no estoque e atualiza custo |
+| **Crm** | `CustomerReminder` | Lembrete de data (anual ou único); concluir um anual empurra para o ano seguinte |
+| **Commercial** | `FlowerSubscriptionPlan`, `FlowerSubscription`, `EventProposal` | Preço congelado na assinatura; a primeira ativação gera o recebível do mês e a proposta aprovada gera o recebível na data do evento (via Finance) |
 
 **Relações**: Catalog ← Inventory/Ordering/Substitutions/Workshops · Delivery ← Ordering · Ordering ← Payments/Substitutions/CustomOrders · Pos ↔ Ordering só via `CashSessionId`. Referências sempre por Id, sem navegação entre agregados.
 
@@ -152,6 +155,8 @@ Convenções: construtor privado p/ EF, factory estática retornando `Result<T>`
 | Loyalty | Programa, ajuste manual, expiração; `LoyaltyOrderHandlers` (acúmulo em Entregue, estorno em Cancelado) |
 | Promotions / Delivery | CRUD de cupons, `ValidateCouponQuery` (só prévia); zonas, regras de capacidade, `QuoteFeeQuery`, `QuotePromiseQuery` |
 | Pos / Workshops / Substitutions / CustomOrders | Venda PDV + caixa; eventos e inscrição; propostas com consentimento; pedido personalizado + orçamento |
+| Metrics / Analytics / Audit | Painel (`/metrics`, gráfico de receita, funil diário em `funnel_daily`), analytics de catálogo e operacional calculados na leitura, listagem do log de auditoria |
+| Finance / Crm / Commercial | Configuração com categorias e contas padrão (`EnsureDefaults` com `ON CONFLICT DO NOTHING`), dashboard e fluxo de caixa, lançamentos, fornecedores, compras e sugestão de compra; painel de clientes por e-mail e lembretes; clube de assinaturas e propostas de evento |
 
 ### Infrastructure (`src/Floruna.Infrastructure`)
 
@@ -172,9 +177,9 @@ Convenções: construtor privado p/ EF, factory estática retornando `Result<T>`
 - **Envelope**: `ApiEnvelopeResultFilter` embrulha `ObjectResult` de `/api/v1` em `{data, meta}`; controllers chamam `Failure(Error)` → `{error:{code,message,issues?}, meta}`. `meta.timestamp` no formato `toISOString` do JS.
 - **JWT**: HS256, sem issuer/audience (paridade Nest), `MapInboundClaims=false`, skew 30 s. `OnTokenValidated`: recusa token `purpose=2fa`; exige `tenantId` == loja do host (exceto superadmin); para staff, valida `SessionVersion` via `ValidateStaffSessionQuery`. Staff 8 h, cliente 7 d, impersonation 15 min.
 - **Autorização**: `[Authorize(Roles = Roles.Admins | PointOfSale | ...)]` + `[RequiresPlanFeature(PlanFeature.X)]` (lê `EffectivePlan`; superadmin ignora).
-- **Rate limit**: janela fixa em memória por réplica, partição `x-tenant-host|IP`. `auth` 5/min, `checkout` 30/min.
+- **Rate limit**: janela fixa em memória por réplica, partição `x-tenant-host|IP`. `auth` 5/min, `checkout` 30/min, `funnel` 120/min (`POST /metrics/funnel/track`).
 - **Health**: `/api/v1/health/live` (sempre 200), `/health` e `/health/ready` (checa DB) — mesmo formato do Nest.
-- **Controllers** (todos em `/api/v1`): `auth`, `tenants`, `users`, `products`, `categories`, `collections`, `stock`, `orders` (inclui `pos` e `resolutions/refund|substitution`), `coupons`, `delivery-zones`, `delivery-capacity`, `delivery-promises`, `settings/payments`, `payments` (webhook sempre 200), `loyalty`, `events`, `cash-sessions`, `custom-orders`, `custom-quotes`, `substitutions`, `substitution-policy`, `platform/outbox`, `health`.
+- **Controllers** (todos em `/api/v1`): `auth`, `tenants`, `users`, `products`, `categories`, `collections`, `stock`, `orders` (inclui `pos` e `resolutions/refund|substitution`), `coupons`, `delivery-zones`, `delivery-capacity`, `delivery-promises`, `settings/payments`, `payments` (webhook sempre 200), `loyalty`, `events`, `cash-sessions`, `custom-orders`, `custom-quotes`, `substitutions`, `substitution-policy`, `platform/outbox`, `metrics`, `analytics`, `audit`, `finance`, `crm`, `commercial`, `health`.
 
 ### Migration (`src/Floruna.Migration`)
 
