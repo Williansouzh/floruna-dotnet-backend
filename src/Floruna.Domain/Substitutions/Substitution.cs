@@ -312,4 +312,7 @@ public interface ISubstitutionRepository
     Task<SubstitutionProposal?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SubstitutionProposal>> ByOrderAsync(Guid orderId, CancellationToken cancellationToken);
+
+    /// <summary>Propostas sem resposta da loja atual, das mais antigas para as mais novas (com teto).</summary>
+    Task<IReadOnlyList<SubstitutionProposal>> PendingAsync(int limit, CancellationToken cancellationToken);
 }
