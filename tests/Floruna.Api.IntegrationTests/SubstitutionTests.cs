@@ -127,6 +127,51 @@ public sealed class SubstitutionTests(FlorunaApiFactory factory)
         (await store.StateAsync(forgottenOrder, forgotten)).ShouldBe("expired");
     }
 
+    [Fact]
+    public async Task The_store_lists_pending_proposals_or_those_of_one_order_and_never_another_stores()
+    {
+        var store = await StoreAsync();
+        var original = await store.ProductAsync(10_000, stock: 5);
+        var substitute = await store.ProductAsync(10_000, stock: 5);
+        var askOrder = await store.ConfirmedOrderAsync(original, "ask_me");
+        var (pending, _) = await ProposalAsync(await store.SubstituteAsync(askOrder, original, substitute));
+        var preOrder = await store.ConfirmedOrderAsync(original, "preapproved");
+        (await store.SubstituteAsync(preOrder, original, substitute)).StatusCode.ShouldBe(HttpStatusCode.OK); // já aplicada: não é pendente
+
+        static string[] Ids(JsonDocument body) =>
+            [.. body.Data().GetProperty("substitutionProposals").EnumerateArray().Select(p => p.GetProperty("id").GetString()!)];
+
+        using (var all = await (await store.Admin.GetAsync("/api/v1/substitutions")).ReadJsonAsync())
+        {
+            Ids(all).ShouldBe([pending.ToString()]);
+        }
+
+        using (var byOrder = await (await store.Admin.GetAsync($"/api/v1/substitutions?orderId={preOrder}")).ReadJsonAsync())
+        {
+            var proposal = byOrder.Data().GetProperty("substitutionProposals").EnumerateArray().ShouldHaveSingleItem();
+            proposal.GetProperty("state").GetString().ShouldBe("applied");
+            proposal.TryGetProperty("consentTokenHash", out _).ShouldBeFalse();
+        }
+
+        using (var malformed = await (await store.Admin.GetAsync("/api/v1/substitutions?orderId=nao-e-um-id")).ReadJsonAsync())
+        {
+            Ids(malformed).ShouldBeEmpty();
+        }
+
+        var other = await StoreAsync();
+        using (var foreign = await (await other.Admin.GetAsync("/api/v1/substitutions")).ReadJsonAsync())
+        {
+            Ids(foreign).ShouldBeEmpty();
+        }
+
+        using (var foreignOrder = await (await other.Admin.GetAsync($"/api/v1/substitutions?orderId={askOrder}")).ReadJsonAsync())
+        {
+            Ids(foreignOrder).ShouldBeEmpty();
+        }
+
+        (await store.Shopper.GetAsync("/api/v1/substitutions")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     // ── Apoio ────────────────────────────────────────────────────────────
 
     private static async Task<(Guid Proposal, string Token)> ProposalAsync(HttpResponseMessage response)

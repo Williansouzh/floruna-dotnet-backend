@@ -137,6 +137,9 @@ public enum LoyaltyEntryKind
     RedeemReversal,
     Expire,
     Adjust,
+
+    /// <summary>Saída do programa: o saldo restante é zerado (o razão fica, é registro de um passivo que existiu).</summary>
+    OptOut,
 }
 
 /// <summary>
@@ -233,6 +236,9 @@ public sealed class LoyaltyAccount : AggregateRoot<Guid>, ITenantOwned
 
     public string TierKey { get; private set; }
 
+    /// <summary>Aceite do titular (LGPD: o programa guarda histórico de ocasião). Null = não aderiu ou saiu.</summary>
+    public DateTimeOffset? OptInAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>Lotes de crédito com saldo (os esgotados ficam no banco, fora da memória).</summary>
@@ -326,6 +332,26 @@ public sealed class LoyaltyAccount : AggregateRoot<Guid>, ITenantOwned
         }
 
         return Redeem(-amount, dedupeKey, reason, now);
+    }
+
+    /// <summary>Adesão ao programa. Repetir não muda a data do primeiro aceite.</summary>
+    public void OptIn(DateTimeOffset now) => OptInAt ??= now;
+
+    /// <summary>
+    /// Saída do programa: ZERA o saldo (manter saldo de quem pediu para sair é continuar tratando o titular como
+    /// participante). Cada lote vira uma linha de baixa no razão, que é append-only.
+    /// </summary>
+    public void OptOut(DateTimeOffset now)
+    {
+        foreach (var credit in _activeCredits.Where(c => c.Remaining > 0).ToList())
+        {
+            _newEntries.Add(new LoyaltyEntry(TenantId, Id, LoyaltyEntryKind.OptOut, -credit.Remaining, 0, null, $"cashback:optout:{credit.Id}", "Saída do programa de fidelidade", now));
+            credit.Consume(credit.Remaining);
+        }
+
+        OptInAt = null;
+        FlowerKinds = [];
+        Recalculate();
     }
 
     /// <summary>Compra entregue: atualiza histórico e nível.</summary>

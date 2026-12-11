@@ -39,6 +39,9 @@ internal sealed class SubstitutionRepository(FlorunaDbContext db, ITenantContext
 
     public async Task<IReadOnlyList<SubstitutionProposal>> ByOrderAsync(Guid orderId, CancellationToken cancellationToken) =>
         await db.SubstitutionProposals.AsNoTracking().Where(p => p.OrderId == orderId).OrderBy(p => p.CreatedAt).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<SubstitutionProposal>> PendingAsync(int limit, CancellationToken cancellationToken) =>
+        await db.SubstitutionProposals.AsNoTracking().Where(p => p.State == ProposalState.Proposed).OrderBy(p => p.CreatedAt).Take(limit).ToListAsync(cancellationToken);
 }
 
 internal sealed class SubstitutionQueries(FlorunaDbContext db) : ISubstitutionQueries

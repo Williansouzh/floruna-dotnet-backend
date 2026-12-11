@@ -20,6 +20,9 @@ public static class IdentityErrors
     public static readonly Error UserNotFound =
         Error.Unauthorized("AUTHENTICATION_REQUIRED", "Usuário não encontrado.");
 
+    public static readonly Error UnsupportedLocale = Error.Validation(
+        "VALIDATION_ERROR", "Idioma não suportado.", ["locale deve ser pt-BR, en-US, es-419 ou null"]);
+
     public static readonly Error EmailTaken = Error.Conflict("CONFLICT", "Já existe uma conta com este e-mail.");
 
     public static readonly Error NameInvalid = Error.Validation(

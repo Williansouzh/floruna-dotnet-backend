@@ -96,6 +96,20 @@ public sealed class StaffUser : AggregateRoot<StaffUserId>, ITenantOwned
         return Result.Success();
     }
 
+    public static readonly IReadOnlyList<string> SupportedLocales = ["pt-BR", "en-US", "es-419"];
+
+    /// <summary>Idioma do painel (null volta ao padrão resolvido pela cadeia cookie / Accept-Language / plataforma). Não revoga sessões.</summary>
+    public Result ChangeLocale(string? locale)
+    {
+        if (locale is not null && !SupportedLocales.Contains(locale))
+        {
+            return IdentityErrors.UnsupportedLocale;
+        }
+
+        Locale = locale;
+        return Result.Success();
+    }
+
     /// <summary>Invalida todos os tokens já emitidos para este usuário.</summary>
     public void RevokeSessions() => SessionVersion++;
 

@@ -34,6 +34,7 @@ internal static class RateLimitingSetup
 {
     public const string AuthPolicy = "auth";
     public const string CheckoutPolicy = "checkout";
+    public const string RealtimeTicketPolicy = "realtime-ticket";
 
     public static IServiceCollection AddFlorunaRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
@@ -72,6 +73,11 @@ internal static class RateLimitingSetup
                     QueueLimit = 0,
                 });
             });
+
+            // Nest: 20 por minuto por loja + IP.
+            options.AddPolicy(RealtimeTicketPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+                $"rt|{http.Request.Headers["x-tenant-host"]}|{http.Connection.RemoteIpAddress}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
 
         return services;

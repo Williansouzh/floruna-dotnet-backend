@@ -129,6 +129,9 @@ public sealed record OrderListFilter(string? Status, string? Search, long? MinTo
 public interface IOrderQueries
 {
     Task<OrderPage> ListAsync(OrderListFilter filter, Guid? customerId, CancellationToken cancellationToken);
+
+    /// <summary>Todos os pedidos da loja, do mais recente ao mais antigo, lidos em lotes (exportação com memória limitada).</summary>
+    IAsyncEnumerable<OrderResponse> StreamAllAsync(CancellationToken cancellationToken);
 }
 
 public static class DeliveryMethodContract
