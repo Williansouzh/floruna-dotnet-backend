@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Floruna.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(FlorunaDbContext))]
-    [Migration("20261211092119_Storefront")]
+    [Migration("20261211131237_Storefront")]
     partial class Storefront
     {
         /// <inheritdoc />
@@ -1991,6 +1991,12 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("TrialEndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("trial_ends_at");
+
+                    b.Property<string>("TrialPlan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("trial_plan");
 
                     b.HasKey("Id")
                         .HasName("pk_tenants");
