@@ -537,6 +537,10 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
                 d.NStr("inventorySourceOfTruth") is "product" or "balance" ? d.Str("inventorySourceOfTruth") : null),
             d.Date("updatedAt") ?? now);
         store.UpdateDocuments(Json(d, "theme"), Json(d, "homeSections"), Json(d, "savedThemes"), Json(d, "orderFields"), Json(d, "messageTemplates"), d.Date("updatedAt") ?? now);
+        if (Json(d, "giftCardTemplates") is { } giftCardTemplates)
+        {
+            store.ReplaceGiftCardTemplates(giftCardTemplates, d.Date("updatedAt") ?? now);
+        }
         db.Set<StoreSettings>().Add(store);
         report.Count("configuração da loja");
     }
@@ -576,6 +580,18 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             report.Count("uso de armazenamento");
         }
     }
+
+    /// <summary>A cópia do modelo de cartão congelada no pedido do Nest (<c>giftCard.template</c>); ausente = só texto.</summary>
+    private static GiftCardTemplateSnapshot? GiftCardTemplate(BsonDocument? t) =>
+        t is null || t.NStr("id") is null || t.Doc("textBox") is not { } box
+            ? null
+            : new GiftCardTemplateSnapshot(
+                t.Str("id"), t.Str("name"), t.Str("frontImage"), t.Str("backImage"), t.Str("finish", "printed"),
+                new GiftCardTextBox(Dec(box, "x"), Dec(box, "y"), Dec(box, "w"), Dec(box, "h")),
+                t.Str("inkColor", "#3b2a24"), Dec(t, "widthMm", 100), Dec(t, "heightMm", 140));
+
+    private static decimal Dec(BsonDocument d, string field, decimal fallback = 0) =>
+        d.TryGetValue(field, out var v) && v.IsNumeric ? Math.Round((decimal)v.ToDouble(), 2) : fallback;
 
     /// <summary>Subdocumento/lista do Mongo como JSON puro (sem <c>_id</c> dos subdocumentos nem tipos estendidos).</summary>
     private static string? Json(BsonDocument d, string field)
@@ -629,7 +645,7 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             var customerId = d.Oid("customerId") is { } c && customers.TryGetValue(c, out var mapped) ? mapped : (Guid?)null;
             var orderId = new OrderId(LegacyIds.For("order", d.Id()));
             var created = d.Date("createdAt") ?? clock.GetUtcNow();
-            var gift = d.Doc("giftCard") is { } g ? new GiftCard(g.Str("message"), g.Str("from"), g.Str("to")) : null;
+            var gift = d.Doc("giftCard") is { } g ? new GiftCard(g.Str("message"), g.Str("from"), g.Str("to"), GiftCardTemplate(g.Doc("template"))) : null;
             var placed = Order.Place(orderId, new OrderPlacement(tenantId, d.NStr("idempotencyKey"),
                 new CustomerContact(d.Str("customerName"), d.Str("customerPhone"), d.NStr("customerEmail")?.ToLowerInvariant()), customerId, items, totals, method,
                 address, DateOnly.TryParse(d.NStr("deliveryDate"), System.Globalization.CultureInfo.InvariantCulture, out var day) ? day : null,

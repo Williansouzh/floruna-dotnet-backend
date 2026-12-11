@@ -48,7 +48,32 @@ public sealed record DeliveryAddress(
     string RecipientName, string Street, string Number, string Complement, string Neighborhood,
     string City, string State, string ZipCode, string DeliveryNotes);
 
-public sealed record GiftCard(string Message, string From, string To);
+/// <param name="Template">Cópia do modelo escolhido no checkout; <c>null</c> = cartão só com texto (pedidos antigos, lojas sem modelos).</param>
+public sealed record GiftCard(string Message, string From, string To, GiftCardTemplateSnapshot? Template = null)
+{
+    // O EF não liga navegação (o modelo) pelo construtor: materializa por aqui e preenche as propriedades.
+    private GiftCard()
+        : this(string.Empty, string.Empty, string.Empty)
+    {
+    }
+}
+
+/// <summary>Onde a mensagem cabe no verso do cartão, em % da largura e da altura.</summary>
+public sealed record GiftCardTextBox(decimal X, decimal Y, decimal W, decimal H);
+
+/// <summary>
+/// O modelo de cartão como estava NA COMPRA. Cópia, e não referência: a loja pode trocar a foto ou apagar o modelo
+/// amanhã, e a produção de hoje precisa imprimir o que o cliente viu na prévia.
+/// </summary>
+/// <param name="Finish"><c>printed</c> (a loja imprime) ou <c>handwritten</c> (a florista escreve à mão).</param>
+public sealed record GiftCardTemplateSnapshot(
+    string Id, string Name, string FrontImage, string BackImage, string Finish, GiftCardTextBox TextBox, string InkColor, decimal WidthMm, decimal HeightMm)
+{
+    private GiftCardTemplateSnapshot()
+        : this(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, new GiftCardTextBox(0, 0, 0, 0), string.Empty, 0, 0)
+    {
+    }
+}
 
 public sealed record CustomerContact(string Name, string Phone, string? Email);
 

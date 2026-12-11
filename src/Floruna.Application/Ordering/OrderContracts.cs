@@ -138,7 +138,8 @@ public sealed record CheckoutInput(
     GiftCard? GiftCard,
     string? CouponCode,
     string? SubstitutionMode,
-    long? UseCashback = null);
+    long? UseCashback = null,
+    string? GiftCardTemplateId = null);
 
 public sealed record OrderListFilter(string? Status, string? Search, long? MinTotal, long? MaxTotal, int Page, int Limit);
 

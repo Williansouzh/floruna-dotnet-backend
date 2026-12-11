@@ -88,6 +88,7 @@ internal static class SettingsDocument
             ["savedThemes"] = ParseOr(s.SavedThemesJson, new JsonArray()),
             ["orderFields"] = ParseOr(s.OrderFieldsJson, new JsonArray()),
             ["messageTemplates"] = ParseOr(s.MessageTemplatesJson, new JsonArray()),
+            ["giftCardTemplates"] = ParseOr(s.GiftCardTemplatesJson, new JsonArray()),
             ["inventorySourceOfTruth"] = s.InventorySourceOfTruth,
         };
 
@@ -171,6 +172,7 @@ internal sealed class UpdateStoreSettingsHandler(
         var savedThemes = ReadList(body, "savedThemes", 24, issues, ValidateSavedTheme);
         var orderFields = ReadList(body, "orderFields", SettingsDocument.OrderFieldKeys.Length, issues, ValidateOrderField);
         var templates = ReadList(body, "messageTemplates", SettingsDocument.MessageTemplateKeys.Length, issues, ValidateTemplate);
+        var giftCardTemplates = GiftCardTemplates.Read(body, issues);
         var gatewayPatch = ReadGatewayPatch(body, issues);
 
         if (issues.Count > 0)
@@ -205,6 +207,10 @@ internal sealed class UpdateStoreSettingsHandler(
             orderFields?.ToJsonString(),
             templates?.ToJsonString(),
             now);
+        if (giftCardTemplates is not null)
+        {
+            store.ReplaceGiftCardTemplates(giftCardTemplates.ToJsonString(), now);
+        }
 
         var changed = body.Select(p => p.Key).Where(IsKnown).ToList();
         var touchedPix = changed.Any(k => k.StartsWith("pix", StringComparison.Ordinal));
@@ -230,7 +236,7 @@ internal sealed class UpdateStoreSettingsHandler(
         "giftCardPrice", "deliveryFee", "alertEmails", "paymentGateway", "mercadoPagoOfflineFallbackEnabled", "checkoutStrictWorkflow",
         "assemblyQueueEnabled", "bouquetApprovalEnabled", "bouquetApprovalWindowMinutes", "bouquetApprovalOnTimeout", "mercadoPagoAccessToken",
         "pixKey", "pixReceiverName", "pixCity", "whatsappNumber", "deliveryTimeCutoffHour", "dailyPickProductId", "theme", "homeSections",
-        "savedThemes", "orderFields", "messageTemplates", "inventorySourceOfTruth",
+        "savedThemes", "orderFields", "messageTemplates", "giftCardTemplates", "inventorySourceOfTruth",
     };
 
     private static bool IsKnown(string key) => Known.Contains(key);

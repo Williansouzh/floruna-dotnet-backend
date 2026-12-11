@@ -18,9 +18,12 @@ namespace Floruna.Api.Controllers;
 
 public sealed record OrderItemRequest(string? ProductId, int Quantity, string? VariantLabel);
 
+/// <param name="TemplateId">Modelo de cartão da loja. A API copia o modelo para o pedido; um id inexistente ou desligado é recusado.</param>
+public sealed record GiftCardRequest(string? Message, string? From, string? To, string? TemplateId);
+
 public sealed record CheckoutRequest(
     string? IdempotencyKey, string? CustomerName, string? CustomerPhone, string? CustomerEmail, IReadOnlyList<OrderItemRequest>? Items,
-    string? DeliveryMethod, DeliveryAddress? Address, string? DeliveryDate, string? DeliveryTimeWindow, GiftCard? GiftCard,
+    string? DeliveryMethod, DeliveryAddress? Address, string? DeliveryDate, string? DeliveryTimeWindow, GiftCardRequest? GiftCard,
     string? CouponCode, string? SubstitutionMode, long? UseCashback = null)
 {
     public CheckoutInput ToInput() => new(IdempotencyKey, CustomerName, CustomerPhone, CustomerEmail,
@@ -31,8 +34,8 @@ public sealed record CheckoutRequest(
             DeliveryNotes = Address.DeliveryNotes ?? string.Empty,
         },
         DeliveryDate, DeliveryTimeWindow,
-        GiftCard is null ? null : new GiftCard(GiftCard.Message, GiftCard.From ?? string.Empty, GiftCard.To ?? string.Empty),
-        CouponCode, SubstitutionMode, UseCashback);
+        GiftCard is null ? null : new GiftCard(GiftCard.Message ?? string.Empty, GiftCard.From ?? string.Empty, GiftCard.To ?? string.Empty),
+        CouponCode, SubstitutionMode, UseCashback, GiftCard?.TemplateId);
 }
 
 public sealed record UpdateOrderStatusRequest(string? Status, string? ExpectedState, string? IdempotencyKey, string? Reason);

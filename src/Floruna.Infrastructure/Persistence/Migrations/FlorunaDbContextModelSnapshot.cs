@@ -5033,6 +5033,13 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("gift_card_price_cents");
 
+                    b.Property<string>("GiftCardTemplatesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("gift_card_templates_json")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("HomeSectionsJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -7381,6 +7388,68 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("OrderId")
                                 .HasConstraintName("fk_orders_orders_id");
+
+                            b1.OwnsOne("Floruna.Domain.Ordering.GiftCardTemplateSnapshot", "Template", b2 =>
+                                {
+                                    b2.Property<Guid>("GiftCardOrderId");
+
+                                    b2.Property<string>("BackImage")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Finish")
+                                        .IsRequired();
+
+                                    b2.Property<string>("FrontImage")
+                                        .IsRequired();
+
+                                    b2.Property<decimal>("HeightMm");
+
+                                    b2.Property<string>("Id");
+
+                                    b2.Property<string>("InkColor")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Name")
+                                        .IsRequired();
+
+                                    b2.Property<decimal>("WidthMm");
+
+                                    b2.HasKey("GiftCardOrderId")
+                                        .HasName("pk_orders");
+
+                                    b2.ToTable("orders");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("GiftCardOrderId")
+                                        .HasConstraintName("fk_orders_orders_gift_card_order_id");
+
+                                    b2.OwnsOne("Floruna.Domain.Ordering.GiftCardTextBox", "TextBox", b3 =>
+                                        {
+                                            b3.Property<Guid>("GiftCardTemplateSnapshotGiftCardOrderId");
+
+                                            b3.Property<decimal>("H");
+
+                                            b3.Property<decimal>("W");
+
+                                            b3.Property<decimal>("X");
+
+                                            b3.Property<decimal>("Y");
+
+                                            b3.HasKey("GiftCardTemplateSnapshotGiftCardOrderId")
+                                                .HasName("pk_orders");
+
+                                            b3.ToTable("orders");
+
+                                            b3.WithOwner()
+                                                .HasForeignKey("GiftCardTemplateSnapshotGiftCardOrderId")
+                                                .HasConstraintName("fk_orders_orders_gift_card_template_snapshot_gift_card_order_id");
+                                        });
+
+                                    b2.Navigation("TextBox")
+                                        .IsRequired();
+                                });
+
+                            b1.Navigation("Template");
                         });
 
                     b.OwnsMany("Floruna.Domain.Ordering.OrderItem", "Items", b1 =>
