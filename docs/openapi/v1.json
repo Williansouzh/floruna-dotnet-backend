@@ -7097,6 +7097,58 @@
         ],
         "type": "object"
       },
+      "UpdateWhatsappConfigRequest": {
+        "properties": {
+          "accessToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "displayNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phoneNumberId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/WhatsappTemplateRequest"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "wabaId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "wabaId",
+          "phoneNumberId",
+          "displayNumber",
+          "accessToken",
+          "templates",
+          "active"
+        ],
+        "type": "object"
+      },
       "UpgradeResponse": {
         "properties": {
           "changed": {
@@ -7330,6 +7382,27 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "WhatsappTemplateRequest": {
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name"
         ],
         "type": "object"
       },
@@ -16780,6 +16853,93 @@
           "Permissions"
         ]
       }
+    },
+    "/api/v1/whatsapp/config": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Configura\u00E7\u00E3o do canal (sem o token).",
+        "tags": [
+          "Whatsapp"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappConfigRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappConfigRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Atualiza a configura\u00E7\u00E3o do canal. O token \u00E9 guardado cifrado e nunca devolvido; ativar exige WABA, n\u00FAmero e token.",
+        "tags": [
+          "Whatsapp"
+        ]
+      }
+    },
+    "/api/v1/whatsapp/conversations": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "State",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Conversas do canal e em que m\u00E3os elas est\u00E3o.",
+        "tags": [
+          "Whatsapp"
+        ]
+      }
     }
   },
   "tags": [
@@ -16932,6 +17092,9 @@
     },
     {
       "name": "Users"
+    },
+    {
+      "name": "Whatsapp"
     }
   ]
 }

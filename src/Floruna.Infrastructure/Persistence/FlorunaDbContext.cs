@@ -153,6 +153,10 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.I18n.TranslationOverride> TranslationOverrides => Set<Domain.I18n.TranslationOverride>();
 
+    public DbSet<Domain.Whatsapp.WhatsappConfig> WhatsappConfigs => Set<Domain.Whatsapp.WhatsappConfig>();
+
+    public DbSet<Domain.Whatsapp.ConversationRef> ConversationRefs => Set<Domain.Whatsapp.ConversationRef>();
+
     public DbSet<Domain.Operations.AppLog> AppLogs => Set<Domain.Operations.AppLog>();
 
     public DbSet<Domain.Availability.AvailabilityQuote> AvailabilityQuotes => Set<Domain.Availability.AvailabilityQuote>();

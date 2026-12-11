@@ -34,6 +34,7 @@ internal static class ParityModules
         services.AddScoped<Application.I18n.ITranslationStore, I18n.TranslationStore>();
         services.AddSingleton<Application.I18n.IApiMessageCatalog, I18n.ApiMessageCatalog>();
         services.AddScoped<Application.Privacy.IPrivacyStore, Privacy.PrivacyStore>();
+        services.AddScoped<Application.Whatsapp.IWhatsappRepository, Whatsapp.WhatsappRepository>();
         return services;
     }
 }
