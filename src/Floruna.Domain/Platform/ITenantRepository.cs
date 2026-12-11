@@ -13,6 +13,9 @@ public interface ITenantRepository
 
     Task<Tenant?> GetByIdAsync(TenantId id, CancellationToken cancellationToken);
 
+    /// <summary>Pela assinatura do gateway da plataforma (webhook de cobrança: não há loja no contexto).</summary>
+    Task<Tenant?> GetBySubscriptionIdAsync(string subscriptionId, CancellationToken cancellationToken);
+
     /// <summary>Outra loja já tem este domínio VERIFICADO?</summary>
     Task<bool> IsDomainVerifiedByAnotherAsync(string domain, TenantId except, CancellationToken cancellationToken);
 }

@@ -179,12 +179,12 @@ Convenções: construtor privado p/ EF, factory estática retornando `Result<T>`
 - **Autorização**: `[Authorize(Roles = Roles.Admins | PointOfSale | ...)]` + `[RequiresPlanFeature(PlanFeature.X)]` (lê `EffectivePlan`; superadmin ignora).
 - **Rate limit**: janela fixa em memória por réplica, partição `x-tenant-host|IP`. `auth` 5/min, `checkout` 30/min, `funnel` 120/min (`POST /metrics/funnel/track`).
 - **Health**: `/api/v1/health/live` (sempre 200), `/health` e `/health/ready` (checa DB) — mesmo formato do Nest.
-- **Controllers** (todos em `/api/v1`): `auth`, `tenants`, `users`, `products`, `categories`, `collections`, `stock`, `orders` (inclui `pos` e `resolutions/refund|substitution`), `coupons`, `delivery-zones`, `delivery-capacity`, `delivery-promises`, `settings/payments`, `payments` (webhook sempre 200), `loyalty`, `events`, `cash-sessions`, `custom-orders`, `custom-quotes`, `substitutions`, `substitution-policy`, `platform/outbox`, `metrics`, `analytics`, `audit`, `finance`, `crm`, `commercial`, `health`.
+- **Controllers** (todos em `/api/v1`): `auth`, `tenants`, `users`, `products`, `categories`, `collections`, `stock`, `orders` (inclui `pos` e `resolutions/refund|substitution`), `coupons`, `delivery-zones`, `delivery-capacity`, `delivery-promises`, `settings` (tema, seções, checkout; compõe os campos de `settings/payments`), `settings/payments`, `billing` (assinatura do SaaS, webhook sempre 200), `storage` (cota de imagens), `payments` (webhook sempre 200), `loyalty`, `events`, `cash-sessions`, `custom-orders`, `custom-quotes`, `substitutions`, `substitution-policy`, `platform/outbox`, `metrics`, `analytics`, `audit`, `finance`, `crm`, `commercial`, `health`.
 
 ### Migration (`src/Floruna.Migration`)
 
 CLI de cutover **por loja** (ADR 0016): `dotnet run --project src/Floruna.Migration -- --mongo <uri> --mongo-db <db> --tenant <slug> [--dry-run] [--replace] [--force]`.
-- Uma transação Postgres: elegibilidade (bloqueia loja com pedido `pendente` ou dados de módulos não portados, salvo `--force`) → `--replace` apaga a loja existente → importa (tenant, staff, clientes, catálogo, estoque FEFO, cupons, zonas, settings, pedidos + intents) → **conciliação** (contagens, unidades, totais em centavos) → commit ou rollback.
+- Uma transação Postgres: elegibilidade (bloqueia loja com pedido `pendente` ou dados de módulos não portados, salvo `--force`) → `--replace` apaga a loja existente → importa (tenant com publicação, onboarding e assinatura, staff, clientes, catálogo, estoque FEFO, cupons, zonas, settings de pagamento e da loja, histórico de cobrança, uso de storage, pedidos + intents) → **conciliação** (contagens, unidades, totais em centavos) → commit ou rollback.
 - IDs determinísticos UUID v5 (`LegacyIds.For`); `Restore.Set` (reflection) restaura campos históricos; hashes bcrypt, links de rastreio e token MP (re-criptografado) migram; eventos de domínio descartados.
 - Env: `ConnectionStrings__Floruna`/`Database__*`, `Secrets__EncryptionKey`, `NEST_SETTINGS_ENCRYPTION_KEY`.
 
@@ -345,7 +345,7 @@ graph LR
 
 **Contrato**
 - Qualquer mudança de rota/DTO/XML doc quebra `OpenApiContractTests`. Regenere com `UPDATE_OPENAPI_SNAPSHOT=1` e revise o diff.
-- A paridade com o Nest é ~40% (115/282 operações, `docs/paridade-api.md`). `tools/api_parity.py` compara só método+rota, não schema.
+- A paridade com o Nest é ~67% (189/282 operações, `docs/paridade-api.md`). `tools/api_parity.py` compara só método+rota, não schema.
 
 **Testes**
 - Toda classe de integração nova **precisa** de `[Collection(ApiCollection.Name)]`, senão cria outro container e corre risco de migrations concorrentes.

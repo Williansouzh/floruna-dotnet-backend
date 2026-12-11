@@ -4,9 +4,7 @@ using Floruna.Domain.Platform;
 namespace Floruna.Application.Tenants;
 
 /// <summary>
-/// Loja como o front a conhece (<c>toSafeTenant</c> do Nest). Os campos que
-/// ainda não existem no .NET (onboarding, go-live, perfil) saem com o valor
-/// padrão do Nest para o front não quebrar.
+/// Loja como o front a conhece (<c>toSafeTenant</c> do Nest).
 /// </summary>
 public sealed record TenantResponse(
     string Id,
@@ -23,7 +21,8 @@ public sealed record TenantResponse(
     bool OnboardingCompleted,
     string? GoLiveAt,
     bool Live,
-    TenantProfileResponse Profile)
+    TenantProfileResponse Profile,
+    LocalesResponse Locales)
 {
     public static TenantResponse From(Tenant tenant, DateTimeOffset now)
     {
@@ -40,19 +39,23 @@ public sealed record TenantResponse(
             tenant.InTrial(now),
             Iso(tenant.TrialEndsAt),
             Iso(tenant.PastDueSince),
-            OnboardingCompleted: false,
-            GoLiveAt: null,
-            Live: false,
-            new TenantProfileResponse(null, [], null, string.Empty));
+            tenant.OnboardingCompleted,
+            Iso(tenant.GoLiveAt),
+            tenant.IsLive(now),
+            new TenantProfileResponse(tenant.Profile.Personality, tenant.Profile.Occasions, tenant.Profile.Goal, tenant.Profile.Region),
+            new LocalesResponse(tenant.Locale, tenant.SupportedLocales.Contains(tenant.Locale) ? tenant.SupportedLocales : [tenant.Locale, .. tenant.SupportedLocales]));
     }
 
     /// <summary>Enums viram as strings do contrato (<c>free</c>, <c>active</c>...).</summary>
     public static string ToContract(Enum value) =>
         value.ToString().ToLowerInvariant();
 
-    private static string? Iso(DateTimeOffset? value) =>
+    internal static string? Iso(DateTimeOffset? value) =>
         value?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 }
+
+/// <summary>Idiomas da vitrine: o padrão e os oferecidos (o padrão sempre está na lista).</summary>
+public sealed record LocalesResponse(string Default, IReadOnlyList<string> Supported);
 
 public sealed record TenantProfileResponse(string? Personality, IReadOnlyList<string> Occasions, string? Goal, string Region);
 

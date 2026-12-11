@@ -67,6 +67,10 @@ services:
       Secrets__EncryptionKey: ${ENCRYPTION_KEY:?defina ENCRYPTION_KEY no .env}
       Platform__Domain: ${PLATFORM_DOMAIN:-floruna.com.br}
       Platform__ApiPublicUrl: ${API_PUBLIC_URL:-}
+      # Assinatura do SaaS (conta MP da PLATAFORMA) e textos por IA no onboarding: vazios = recursos desligados.
+      Billing__PlatformAccessToken: ${PLATFORM_MP_ACCESS_TOKEN:-}
+      Billing__FrontendUrl: ${FRONTEND_URL:-}
+      Ai__AnthropicApiKey: ${ANTHROPIC_API_KEY:-}
       # Um processo só faz HTTP e jobs (outbox, expirações): a VPS é pequena para separar papéis.
       BackgroundJobs__Enabled: "true"
       # O IP real vem do BFF (x-forwarded-for); só é aceito de dentro das redes do docker.
