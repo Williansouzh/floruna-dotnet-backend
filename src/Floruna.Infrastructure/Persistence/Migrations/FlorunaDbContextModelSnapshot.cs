@@ -832,6 +832,58 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.ToTable("staff_users", (string)null);
                 });
 
+            modelBuilder.Entity("Floruna.Domain.Inventory.StockDiscrepancy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Actual")
+                        .HasColumnType("integer")
+                        .HasColumnName("actual");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Delta")
+                        .HasColumnType("integer")
+                        .HasColumnName("delta");
+
+                    b.Property<int>("Expected")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_discrepancies");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_stock_discrepancies_run_id");
+
+                    b.HasIndex("TenantId", "RunId", "CreatedAt")
+                        .HasDatabaseName("ix_stock_discrepancies_tenant_id_run_id_created_at");
+
+                    b.ToTable("stock_discrepancies", (string)null);
+                });
+
             modelBuilder.Entity("Floruna.Domain.Inventory.StockItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -998,6 +1050,77 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_stock_movements_tenant_id_product_id_created_at");
 
                     b.ToTable("stock_movements", (string)null);
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Inventory.StockReconciliationRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DiscrepanciesFound")
+                        .HasColumnType("integer")
+                        .HasColumnName("discrepancies_found");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<int>("ItemsChecked")
+                        .HasColumnType("integer")
+                        .HasColumnName("items_checked");
+
+                    b.Property<string>("LastError")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("requested_by");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("trigger");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_reconciliation_runs");
+
+                    b.HasIndex("TenantId", "CreatedAt")
+                        .HasDatabaseName("ix_stock_reconciliation_runs_tenant_id_created_at");
+
+                    b.ToTable("stock_reconciliation_runs", (string)null);
                 });
 
             modelBuilder.Entity("Floruna.Domain.Inventory.StockReservation", b =>
@@ -2819,6 +2942,23 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_staff_users_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("Floruna.Domain.Inventory.StockDiscrepancy", b =>
+                {
+                    b.HasOne("Floruna.Domain.Inventory.StockReconciliationRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_discrepancies_stock_reconciliation_runs_run_id");
+
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_discrepancies_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Floruna.Domain.Inventory.StockItem", b =>
                 {
                     b.HasOne("Floruna.Domain.Catalog.Product", null)
@@ -2871,6 +3011,16 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Lots");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Inventory.StockReconciliationRun", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_reconciliation_runs_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Inventory.StockReservation", b =>

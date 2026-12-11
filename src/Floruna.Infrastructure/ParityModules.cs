@@ -1,4 +1,6 @@
 using Floruna.Domain.Identity;
+using Floruna.Domain.Inventory;
+using Floruna.Infrastructure.Inventory;
 using Floruna.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,6 +15,7 @@ internal static class ParityModules
     public static IServiceCollection AddParityModules(this IServiceCollection services)
     {
         services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
+        services.AddScoped<IStockReconciliationRepository, StockReconciliationRepository>();
         return services;
     }
 }
