@@ -3,7 +3,7 @@
 Gerado por `tools/api_parity.py` a partir dos dois `openapi.json` (método + caminho; parâmetros normalizados).
 Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a API .NET no BFF.
 
-**Cobertura geral: 115 de 282 operações do Nest (40%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
+**Cobertura geral: 147 de 282 operações do Nest (52%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
 
 | Módulo | Nest | Já no .NET | % | Situação |
 |---|---:|---:|---:|---|
@@ -12,14 +12,22 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `collections` | 8 | 8 | 100% | pronto para rotear |
 | `custom-orders` | 6 | 6 | 100% | pronto para rotear |
 | `custom-quotes` | 4 | 4 | 100% | pronto para rotear |
+| `customers` | 1 | 1 | 100% | pronto para rotear |
+| `daily-pick` | 1 | 1 | 100% | pronto para rotear |
 | `delivery-capacity` | 4 | 4 | 100% | pronto para rotear |
 | `delivery-promises` | 1 | 1 | 100% | pronto para rotear |
+| `delivery-slots` | 1 | 1 | 100% | pronto para rotear |
 | `delivery-zones` | 5 | 5 | 100% | pronto para rotear |
 | `events` | 7 | 7 | 100% | pronto para rotear |
 | `health` | 3 | 3 | 100% | pronto para rotear |
 | `payments` | 4 | 4 | 100% | pronto para rotear |
+| `pickup-points` | 5 | 5 | 100% | pronto para rotear |
 | `products` | 6 | 6 | 100% | pronto para rotear |
+| `reviews` | 11 | 11 | 100% | pronto para rotear |
+| `showcase` | 5 | 5 | 100% | pronto para rotear |
+| `storefront-stats` | 1 | 1 | 100% | pronto para rotear |
 | `substitution-policy` | 2 | 2 | 100% | pronto para rotear |
+| `campaigns` | 8 | 7 | 87% | parcial |
 | `coupons` | 6 | 5 | 83% | parcial |
 | `loyalty` | 9 | 7 | 77% | parcial |
 | `auth` | 13 | 10 | 76% | parcial |
@@ -33,14 +41,10 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `audit` | 1 | 0 | 0% | não portado |
 | `availability` | 1 | 0 | 0% | não portado |
 | `billing` | 6 | 0 | 0% | não portado |
-| `campaigns` | 8 | 0 | 0% | não portado |
 | `commercial` | 8 | 0 | 0% | não portado |
 | `compositions` | 6 | 0 | 0% | não portado |
 | `crm` | 3 | 0 | 0% | não portado |
-| `customers` | 1 | 0 | 0% | não portado |
-| `daily-pick` | 1 | 0 | 0% | não portado |
 | `delivery-log` | 4 | 0 | 0% | não portado |
-| `delivery-slots` | 1 | 0 | 0% | não portado |
 | `finance` | 17 | 0 | 0% | não portado |
 | `fiscal` | 4 | 0 | 0% | não portado |
 | `fulfillments` | 3 | 0 | 0% | não portado |
@@ -52,16 +56,18 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `notification-templates` | 3 | 0 | 0% | não portado |
 | `operations` | 2 | 0 | 0% | não portado |
 | `permissions` | 1 | 0 | 0% | não portado |
-| `pickup-points` | 5 | 0 | 0% | não portado |
 | `privacy` | 4 | 0 | 0% | não portado |
-| `reviews` | 11 | 0 | 0% | não portado |
 | `settings` | 3 | 0 | 0% | não portado |
-| `showcase` | 5 | 0 | 0% | não portado |
 | `storage` | 2 | 0 | 0% | não portado |
-| `storefront-stats` | 1 | 0 | 0% | não portado |
 | `whatsapp` | 3 | 0 | 0% | não portado |
 
 ## Operações do Nest ainda ausentes nos módulos parciais
+
+<details><summary><code>campaigns</code>: 1 faltando</summary>
+
+- `POST /api/v1/campaigns/copy`
+
+</details>
 
 <details><summary><code>coupons</code>: 1 faltando</summary>
 
