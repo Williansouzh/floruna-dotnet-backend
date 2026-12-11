@@ -3350,6 +3350,297 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Floruna.Domain.Production.AssemblyJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AllocatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("allocated_at");
+
+                    b.Property<string>("BlockedReason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("blocked_reason");
+
+                    b.Property<int>("CompositionVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("composition_version");
+
+                    b.Property<Guid>("CompositionVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("composition_version_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DueDate")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("due_date");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<int>("OrderItemIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_item_index");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("product_name");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ready_at");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("VariantId")
+                        .HasMaxLength(28)
+                        .HasColumnType("character varying(28)")
+                        .HasColumnName("variant_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assembly_jobs");
+
+                    b.HasIndex("TenantId", "OrderId", "OrderItemIndex")
+                        .IsUnique()
+                        .HasDatabaseName("ix_assembly_jobs_tenant_id_order_id_order_item_index");
+
+                    b.HasIndex("TenantId", "State", "DueDate")
+                        .HasDatabaseName("ix_assembly_jobs_tenant_id_state_due_date");
+
+                    b.ToTable("assembly_jobs", (string)null);
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Production.MaterialAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid>("InventoryItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inventory_item_id");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<int>("ReservedQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("reserved_quantity");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_allocations");
+
+                    b.HasIndex("JobId")
+                        .HasDatabaseName("ix_material_allocations_job_id");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_material_allocations_tenant_id_idempotency_key");
+
+                    b.HasIndex("TenantId", "InventoryItemId", "State")
+                        .HasDatabaseName("ix_material_allocations_tenant_id_inventory_item_id_state");
+
+                    b.HasIndex("TenantId", "JobId", "State")
+                        .HasDatabaseName("ix_material_allocations_tenant_id_job_id_state");
+
+                    b.ToTable("material_allocations", (string)null);
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Production.MaterialConsumption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("ExpectedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("expected_quantity");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid>("InventoryItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inventory_item_id");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("TotalCostCents")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_cost_cents");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_consumptions");
+
+                    b.HasIndex("JobId")
+                        .HasDatabaseName("ix_material_consumptions_job_id");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_material_consumptions_tenant_id_idempotency_key");
+
+                    b.HasIndex("TenantId", "InventoryItemId", "CreatedAt")
+                        .HasDatabaseName("ix_material_consumptions_tenant_id_inventory_item_id_created_at");
+
+                    b.HasIndex("TenantId", "JobId", "CreatedAt")
+                        .HasDatabaseName("ix_material_consumptions_tenant_id_job_id_created_at");
+
+                    b.ToTable("material_consumptions", (string)null);
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Production.WasteRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid>("InventoryItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inventory_item_id");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("TotalCostCents")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_cost_cents");
+
+                    b.HasKey("Id")
+                        .HasName("pk_waste_records");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_waste_records_tenant_id_idempotency_key");
+
+                    b.HasIndex("TenantId", "JobId", "CreatedAt")
+                        .HasDatabaseName("ix_waste_records_tenant_id_job_id_created_at");
+
+                    b.HasIndex("TenantId", "Reason", "CreatedAt")
+                        .HasDatabaseName("ix_waste_records_tenant_id_reason_created_at");
+
+                    b.ToTable("waste_records", (string)null);
+                });
+
             modelBuilder.Entity("Floruna.Domain.Promotions.Coupon", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5757,6 +6048,97 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Movements");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Production.AssemblyJob", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_assembly_jobs_tenants_tenant_id");
+
+                    b.OwnsMany("Floruna.Domain.Production.AssemblyJobLine", "Lines", b1 =>
+                        {
+                            b1.Property<Guid>("AssemblyJobId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<decimal>("ExpectedWastePercent");
+
+                            b1.Property<string>("FlexibleGroup");
+
+                            b1.Property<string>("InventoryItemId")
+                                .IsRequired();
+
+                            b1.Property<decimal>("QuantityPerUnit");
+
+                            b1.Property<bool>("Required");
+
+                            b1.Property<string>("Unit")
+                                .IsRequired();
+
+                            b1.HasKey("AssemblyJobId", "__synthesizedOrdinal")
+                                .HasName("pk_assembly_jobs");
+
+                            b1.ToTable("assembly_jobs");
+
+                            b1
+                                .ToJson("lines")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AssemblyJobId")
+                                .HasConstraintName("fk_assembly_jobs_assembly_jobs_assembly_job_id");
+                        });
+
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Production.MaterialAllocation", b =>
+                {
+                    b.HasOne("Floruna.Domain.Production.AssemblyJob", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_allocations_assembly_jobs_job_id");
+
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_allocations_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Production.MaterialConsumption", b =>
+                {
+                    b.HasOne("Floruna.Domain.Production.AssemblyJob", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_consumptions_assembly_jobs_job_id");
+
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_consumptions_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Production.WasteRecord", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waste_records_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Promotions.Coupon", b =>

@@ -127,6 +127,14 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Compositions.CompositionVersion> CompositionVersions => Set<Domain.Compositions.CompositionVersion>();
 
+    public DbSet<Domain.Production.AssemblyJob> AssemblyJobs => Set<Domain.Production.AssemblyJob>();
+
+    public DbSet<Domain.Production.MaterialAllocation> MaterialAllocations => Set<Domain.Production.MaterialAllocation>();
+
+    public DbSet<Domain.Production.MaterialConsumption> MaterialConsumptions => Set<Domain.Production.MaterialConsumption>();
+
+    public DbSet<Domain.Production.WasteRecord> WasteRecords => Set<Domain.Production.WasteRecord>();
+
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
 
     internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();

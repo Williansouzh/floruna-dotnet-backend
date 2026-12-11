@@ -4668,6 +4668,51 @@
         ],
         "type": "object"
       },
+      "RecordWasteRequest": {
+        "properties": {
+          "idempotencyKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inventoryItemId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "quantity",
+          "reason",
+          "note",
+          "idempotencyKey"
+        ],
+        "type": "object"
+      },
       "ReferralResponse": {
         "properties": {
           "code": {
@@ -6256,6 +6301,27 @@
         ],
         "type": "object"
       },
+      "TransitionAssemblyJobRequest": {
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetState": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "targetState",
+          "reason"
+        ],
+        "type": "object"
+      },
       "UpdateCompositionRequest": {
         "properties": {
           "archive": {
@@ -6871,6 +6937,213 @@
         "summary": "Reconstr\u00F3i os \u00FAltimos N dias (padr\u00E3o 7). Aqui as s\u00E9ries s\u00E3o lidas dos fatos, ent\u00E3o \u00E9 idempotente e barato.",
         "tags": [
           "Analytics"
+        ]
+      }
+    },
+    "/api/v1/assembly-jobs": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "State",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "DueDate",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Fila de montagem, por estado e data prometida (at\u00E9 200).",
+        "tags": [
+          "AssemblyJobs"
+        ]
+      }
+    },
+    "/api/v1/assembly-jobs/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Job de montagem e o material separado, consumido e perdido.",
+        "tags": [
+          "AssemblyJobs"
+        ]
+      }
+    },
+    "/api/v1/assembly-jobs/{id}/allocate": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Separa o material da receita. Obrigat\u00F3rio sem saldo bloqueia o job.",
+        "tags": [
+          "AssemblyJobs"
+        ]
+      }
+    },
+    "/api/v1/assembly-jobs/{id}/consume": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Baixa os lotes por FEFO e congela o custo real; reenviar n\u00E3o gasta duas vezes.",
+        "tags": [
+          "AssemblyJobs"
+        ]
+      }
+    },
+    "/api/v1/assembly-jobs/{id}/state": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionAssemblyJobRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionAssemblyJobRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionAssemblyJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Inicia, conclui, bloqueia ou cancela a montagem.",
+        "tags": [
+          "AssemblyJobs"
+        ]
+      }
+    },
+    "/api/v1/assembly-jobs/{id}/waste": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordWasteRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordWasteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordWasteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Registra perda de material na bancada, com causa.",
+        "tags": [
+          "AssemblyJobs"
         ]
       }
     },
@@ -14743,6 +15016,9 @@
   "tags": [
     {
       "name": "Analytics"
+    },
+    {
+      "name": "AssemblyJobs"
     },
     {
       "name": "Audit"

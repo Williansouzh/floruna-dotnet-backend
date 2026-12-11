@@ -74,3 +74,23 @@ public static class ProductionSeed
         return (product.GetProperty("id").GetString()!, product.GetProperty("variants")[0].GetProperty("id").GetString()!);
     }
 }
+
+public static class ProductionJobSeed
+{
+    /// <summary>Planeja um job com uma linha por material informado (quantidade por unidade, perda e obrigatoriedade).</summary>
+    public static async Task<Guid> JobAsync(
+        this StoreKit store, int quantity = 1, string? dueDate = "2030-05-12", params (Guid Item, decimal PerUnit, decimal Waste, bool Required)[] lines)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        var id = Guid.Empty;
+        await store.SeedAsync(async (db, tenant) =>
+        {
+            var job = Floruna.Domain.Production.AssemblyJob.Plan(tenant, Guid.NewGuid(), 0, null, "Buquê de rosas", quantity, Guid.NewGuid(), 1,
+                lines.Select(l => new Floruna.Domain.Production.AssemblyJobLine(l.Item.ToString(), l.PerUnit, "stem", l.Waste, l.Required, null)), dueDate, DateTimeOffset.UtcNow).Value;
+            db.AssemblyJobs.Add(job);
+            await db.SaveChangesAsync();
+            id = job.Id;
+        });
+        return id;
+    }
+}
