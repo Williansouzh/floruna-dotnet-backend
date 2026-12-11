@@ -16,6 +16,8 @@ internal static class ParityModules
     {
         services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
         services.AddScoped<IStockReconciliationRepository, StockReconciliationRepository>();
+        services.AddScoped<Domain.Compositions.ICompositionRepository, Compositions.CompositionRepository>();
+        services.AddScoped<Application.Compositions.ICompositionQueries, Compositions.CompositionQueries>();
         return services;
     }
 }

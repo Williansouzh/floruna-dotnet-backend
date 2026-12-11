@@ -50,6 +50,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             variant.Property(v => v.Label).HasMaxLength(40).IsRequired();
             variant.Property(v => v.Sku).HasMaxLength(40);
             variant.Ignore(v => v.Price);
+            variant.Property(v => v.ProductionPolicy).HasMaxLength(20).IsRequired().HasDefaultValue(ProductionPolicies.FinishedGood);
         });
         builder.Navigation(p => p.Variants).UsePropertyAccessMode(PropertyAccessMode.Field);
 

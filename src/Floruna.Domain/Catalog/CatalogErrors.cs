@@ -5,6 +5,7 @@ namespace Floruna.Domain.Catalog;
 public static class CatalogErrors
 {
     public static readonly Error ProductNotFound = Error.NotFound("NOT_FOUND", "Produto não encontrado.");
+    public static readonly Error VariantNotFound = Error.NotFound("NOT_FOUND", "Variação não encontrada.");
     public static readonly Error CategoryNotFound = Error.NotFound("NOT_FOUND", "Categoria não encontrada.");
     public static readonly Error CollectionNotFound = Error.NotFound("NOT_FOUND", "Coleção não encontrada.");
 

@@ -4,7 +4,7 @@ using Floruna.SharedKernel;
 namespace Floruna.Domain.Inventory;
 
 /// <summary>Lote recebido: quantidade, custo e validade comercial. A unidade da perecibilidade.</summary>
-public sealed class StockLot : Entity<Guid>, ITenantOwned
+public sealed class StockLot : Entity<Guid>, ITenantOwned, IFefoLot
 {
     private StockLot()
         : base(Guid.Empty)

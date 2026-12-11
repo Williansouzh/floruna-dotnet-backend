@@ -3,7 +3,7 @@
 Gerado por `tools/api_parity.py` a partir dos dois `openapi.json` (método + caminho; parâmetros normalizados).
 Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a API .NET no BFF.
 
-**Cobertura geral: 225 de 282 operações do Nest (79%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
+**Cobertura geral: 231 de 282 operações do Nest (81%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
 
 | Módulo | Nest | Já no .NET | % | Situação |
 |---|---:|---:|---:|---|
@@ -15,6 +15,7 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `categories` | 6 | 6 | 100% | pronto para rotear |
 | `collections` | 8 | 8 | 100% | pronto para rotear |
 | `commercial` | 8 | 8 | 100% | pronto para rotear |
+| `compositions` | 6 | 6 | 100% | pronto para rotear |
 | `coupons` | 6 | 6 | 100% | pronto para rotear |
 | `crm` | 3 | 3 | 100% | pronto para rotear |
 | `custom-orders` | 6 | 6 | 100% | pronto para rotear |
@@ -48,7 +49,6 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `orders` | 13 | 10 | 76% | parcial |
 | `assembly-jobs` | 6 | 0 | 0% | não portado |
 | `availability` | 1 | 0 | 0% | não portado |
-| `compositions` | 6 | 0 | 0% | não portado |
 | `delivery-log` | 4 | 0 | 0% | não portado |
 | `fiscal` | 4 | 0 | 0% | não portado |
 | `fulfillments` | 3 | 0 | 0% | não portado |

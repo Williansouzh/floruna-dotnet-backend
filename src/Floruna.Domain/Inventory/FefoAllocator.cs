@@ -18,6 +18,22 @@ public sealed record FefoPlan(IReadOnlyList<LotAllocation> Allocations, int Shor
     public bool IsSatisfied => Shortfall == 0;
 }
 
+/// <summary>O que o FEFO precisa saber de um lote (lote de produto ou de material).</summary>
+public interface IFefoLot
+{
+    Guid Id { get; }
+
+    int Remaining { get; }
+
+    DateTimeOffset? ExpiresAt { get; }
+
+    DateTimeOffset ReceivedAt { get; }
+
+    long? UnitCostCents { get; }
+
+    bool IsExpiredAt(DateTimeOffset now);
+}
+
 /// <summary>
 /// FEFO (First Expired, First Out): o lote que vence antes sai antes.
 /// Domain service PURO, sem banco: o coração da regra de estoque perecível,
@@ -30,7 +46,7 @@ public sealed record FefoPlan(IReadOnlyList<LotAllocation> Allocations, int Shor
 /// </remarks>
 public static class FefoAllocator
 {
-    public static FefoPlan Plan(IEnumerable<StockLot> lots, int quantity, WithdrawalPurpose purpose, DateTimeOffset now)
+    public static FefoPlan Plan(IEnumerable<IFefoLot> lots, int quantity, WithdrawalPurpose purpose, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(lots);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);

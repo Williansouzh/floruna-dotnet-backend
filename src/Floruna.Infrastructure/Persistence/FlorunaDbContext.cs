@@ -119,6 +119,14 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Commercial.EventProposal> EventProposals => Set<Domain.Commercial.EventProposal>();
 
+    public DbSet<Domain.Inventory.InventoryItem> InventoryItems => Set<Domain.Inventory.InventoryItem>();
+
+    public DbSet<Domain.Inventory.InventoryLot> InventoryLots => Set<Domain.Inventory.InventoryLot>();
+
+    public DbSet<Domain.Compositions.CompositionTemplate> CompositionTemplates => Set<Domain.Compositions.CompositionTemplate>();
+
+    public DbSet<Domain.Compositions.CompositionVersion> CompositionVersions => Set<Domain.Compositions.CompositionVersion>();
+
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
 
     internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();
