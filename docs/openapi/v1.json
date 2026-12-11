@@ -172,6 +172,150 @@
         ],
         "type": "object"
       },
+      "BillingEventResponse": {
+        "properties": {
+          "amountCents": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "amountCents",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "BillingHistoryResponse": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/BillingEventResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
+      "BillingStatusResponse": {
+        "properties": {
+          "billingEnabled": {
+            "type": "boolean"
+          },
+          "effectivePlan": {
+            "type": "string"
+          },
+          "graceDaysLeft": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "hasActiveSubscription": {
+            "type": "boolean"
+          },
+          "inTrial": {
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlanLimitsResponse"
+          },
+          "pastDueSince": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plan": {
+            "type": "string"
+          },
+          "planActivatedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "planLabel": {
+            "type": "string"
+          },
+          "prices": {
+            "additionalProperties": {
+              "format": "int64",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": "object"
+          },
+          "proPlanPrice": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "trialDaysLeft": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "trialEndsAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "plan",
+          "effectivePlan",
+          "planLabel",
+          "planActivatedAt",
+          "limits",
+          "proPlanPrice",
+          "prices",
+          "billingEnabled",
+          "hasActiveSubscription",
+          "inTrial",
+          "trialEndsAt",
+          "trialDaysLeft",
+          "pastDueSince",
+          "graceDaysLeft"
+        ],
+        "type": "object"
+      },
       "CashMovementRequest": {
         "properties": {
           "amount": {
@@ -297,6 +441,20 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ],
+        "type": "object"
+      },
+      "ChangePlanRequest": {
+        "properties": {
+          "plan": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "plan"
         ],
         "type": "object"
       },
@@ -782,6 +940,9 @@
           "live": {
             "type": "boolean"
           },
+          "locales": {
+            "$ref": "#/components/schemas/LocalesResponse"
+          },
           "name": {
             "type": "string"
           },
@@ -838,11 +999,84 @@
           "goLiveAt",
           "live",
           "profile",
+          "locales",
           "planLabel",
           "limits",
           "usage",
           "aiCopyEnabled",
           "referral"
+        ],
+        "type": "object"
+      },
+      "CustomDomainItem": {
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "domain",
+          "slug",
+          "verifiedAt"
+        ],
+        "type": "object"
+      },
+      "CustomDomainListResponse": {
+        "properties": {
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/CustomDomainItem"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "page": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "pages": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "domains",
+          "total",
+          "page",
+          "limit",
+          "pages"
         ],
         "type": "object"
       },
@@ -1248,6 +1482,69 @@
         ],
         "type": "object"
       },
+      "GoLiveItem": {
+        "description": "Uma exig\u00EAncia do pr\u00E9-voo; cada uma aponta para onde o lojista a resolve.",
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "hint",
+          "href",
+          "done",
+          "required"
+        ],
+        "type": "object"
+      },
+      "GoLiveStatus": {
+        "properties": {
+          "goLiveAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GoLiveItem"
+            },
+            "type": "array"
+          },
+          "live": {
+            "description": "Vitrine p\u00FAblica j\u00E1 no ar (loja ativa \u002B publicada).",
+            "type": "boolean"
+          },
+          "ready": {
+            "description": "Todos os itens obrigat\u00F3rios cumpridos (pode publicar).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "live",
+          "goLiveAt",
+          "ready",
+          "items"
+        ],
+        "type": "object"
+      },
       "HealthChecksSnapshot": {
         "properties": {
           "database": {
@@ -1330,6 +1627,28 @@
         "type": "object"
       },
       "JsonElement": {},
+      "JsonObject": {
+        "type": "object"
+      },
+      "LocalesResponse": {
+        "description": "Idiomas da vitrine: o padr\u00E3o e os oferecidos (o padr\u00E3o sempre est\u00E1 na lista).",
+        "properties": {
+          "default": {
+            "type": "string"
+          },
+          "supported": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "default",
+          "supported"
+        ],
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -1427,6 +1746,17 @@
           "minSpent",
           "discountPercent",
           "freeShipping"
+        ],
+        "type": "object"
+      },
+      "OkResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
         ],
         "type": "object"
       },
@@ -2198,6 +2528,127 @@
         ],
         "type": "object"
       },
+      "PlansResponse": {
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "plans": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PlanLimitsResponse"
+            },
+            "type": "object"
+          },
+          "prices": {
+            "additionalProperties": {
+              "format": "int64",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": "object"
+          },
+          "proPlanPrice": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "proPlanPrice",
+          "prices",
+          "plans",
+          "labels"
+        ],
+        "type": "object"
+      },
+      "PlatformSummaryResponse": {
+        "properties": {
+          "mrrCents": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "newLast30d": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "orders": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "ordersThisMonth": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "pastDue": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "proTenants": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "tenants": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "trials": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "tenants",
+          "proTenants",
+          "orders",
+          "ordersThisMonth",
+          "trials",
+          "pastDue",
+          "newLast30d",
+          "mrrCents"
+        ],
+        "type": "object"
+      },
       "PosPaymentRequest": {
         "properties": {
           "amount": {
@@ -2715,6 +3166,50 @@
         ],
         "type": "object"
       },
+      "PublicStatsResponse": {
+        "properties": {
+          "liveStores": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "liveStores"
+        ],
+        "type": "object"
+      },
+      "PublicTenantResponse": {
+        "properties": {
+          "live": {
+            "type": "boolean"
+          },
+          "locales": {
+            "$ref": "#/components/schemas/LocalesResponse"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "verified": {
+            "description": "Publicada, com dom\u00EDnio pr\u00F3prio verificado e forma de recebimento configurada.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "live",
+          "verified",
+          "locales"
+        ],
+        "type": "object"
+      },
       "PublishQuoteBody": {
         "properties": {
           "validityDays": {
@@ -2817,10 +3312,19 @@
         "properties": {
           "code": {
             "type": "string"
+          },
+          "referrals": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
           }
         },
         "required": [
-          "code"
+          "code",
+          "referrals"
         ],
         "type": "object"
       },
@@ -2887,6 +3391,23 @@
         ],
         "type": "object"
       },
+      "ReleaseRequest": {
+        "properties": {
+          "bytes": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "bytes"
+        ],
+        "type": "object"
+      },
       "ReplaceCollectionProductsRequest": {
         "properties": {
           "productIds": {
@@ -2919,6 +3440,33 @@
         ],
         "type": "object"
       },
+      "ReserveRequest": {
+        "properties": {
+          "bytes": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "seedUsedBytes": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "bytes",
+          "seedUsedBytes"
+        ],
+        "type": "object"
+      },
       "ResetPasswordRequest": {
         "properties": {
           "password": {
@@ -2936,6 +3484,20 @@
         },
         "required": [
           "token",
+          "password"
+        ],
+        "type": "object"
+      },
+      "ResetTenantUserPasswordRequest": {
+        "properties": {
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
           "password"
         ],
         "type": "object"
@@ -3059,6 +3621,18 @@
           "cutoffMinutes",
           "isActive",
           "note"
+        ],
+        "type": "object"
+      },
+      "SettingsEnvelope": {
+        "description": "Corpo de \u0060GET /settings\u0060, \u0060GET /settings/admin\u0060 e \u0060PUT /settings\u0060: \u0060{ settings: {...} }\u0060.",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/JsonObject"
+          }
+        },
+        "required": [
+          "settings"
         ],
         "type": "object"
       },
@@ -3221,6 +3795,152 @@
         ],
         "type": "object"
       },
+      "StorageReleaseResponse": {
+        "properties": {
+          "usedBytes": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "usedBytes"
+        ],
+        "type": "object"
+      },
+      "StorageReserveResponse": {
+        "properties": {
+          "quotaBytes": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "usedBytes": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "usedBytes",
+          "quotaBytes"
+        ],
+        "type": "object"
+      },
+      "StoreCopy": {
+        "properties": {
+          "heroSubtitle": {
+            "type": "string"
+          },
+          "heroTitle": {
+            "type": "string"
+          },
+          "tagline": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "heroTitle",
+          "heroSubtitle",
+          "tagline"
+        ],
+        "type": "object"
+      },
+      "StoreProfileRequest": {
+        "properties": {
+          "goal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "occasions": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "personality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "region": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "personality",
+          "occasions",
+          "goal",
+          "region"
+        ],
+        "type": "object"
+      },
+      "SubscriptionWebhookBody": {
+        "properties": {
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubscriptionWebhookData"
+              }
+            ]
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "action",
+          "data"
+        ],
+        "type": "object"
+      },
+      "SubscriptionWebhookData": {
+        "description": "O Mercado Pago manda o id como n\u00FAmero ou texto.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "SubstitutionPolicyBody": {
         "properties": {
           "consentWindowHours": {
@@ -3356,6 +4076,156 @@
         ],
         "type": "object"
       },
+      "TenantCounts": {
+        "properties": {
+          "admins": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "orders": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "ordersThisMonth": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "products": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "products",
+          "orders",
+          "admins",
+          "ordersThisMonth"
+        ],
+        "type": "object"
+      },
+      "TenantListItem": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "customDomain": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "onboardingCompleted": {
+            "type": "boolean"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "planActivatedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/TenantCounts"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "customDomain",
+          "status",
+          "plan",
+          "planActivatedAt",
+          "onboardingCompleted",
+          "createdAt",
+          "stats"
+        ],
+        "type": "object"
+      },
+      "TenantListResponse": {
+        "properties": {
+          "limit": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "page": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "pages": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PlatformSummaryResponse"
+          },
+          "tenants": {
+            "items": {
+              "$ref": "#/components/schemas/TenantListItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "tenants",
+          "total",
+          "page",
+          "limit",
+          "pages",
+          "summary"
+        ],
+        "type": "object"
+      },
       "TenantProfileResponse": {
         "properties": {
           "goal": {
@@ -3388,8 +4258,35 @@
         ],
         "type": "object"
       },
+      "TenantPurgeResponse": {
+        "properties": {
+          "deleted": {
+            "additionalProperties": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": "object"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenantId",
+          "slug",
+          "deleted"
+        ],
+        "type": "object"
+      },
       "TenantResponse": {
-        "description": "Loja como o front a conhece (\u0060toSafeTenant\u0060 do Nest). Os campos que\nainda n\u00E3o existem no .NET (onboarding, go-live, perfil) saem com o valor\npadr\u00E3o do Nest para o front n\u00E3o quebrar.",
+        "description": "Loja como o front a conhece (\u0060toSafeTenant\u0060 do Nest).",
         "properties": {
           "customDomain": {
             "type": [
@@ -3417,6 +4314,9 @@
           },
           "live": {
             "type": "boolean"
+          },
+          "locales": {
+            "$ref": "#/components/schemas/LocalesResponse"
           },
           "name": {
             "type": "string"
@@ -3464,7 +4364,19 @@
           "onboardingCompleted",
           "goLiveAt",
           "live",
-          "profile"
+          "profile",
+          "locales"
+        ],
+        "type": "object"
+      },
+      "TlsAllowedResponse": {
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
         ],
         "type": "object"
       },
@@ -3556,6 +4468,48 @@
         ],
         "type": "object"
       },
+      "UpdateMyTenantRequest": {
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "onboardingCompleted": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StoreProfileRequest"
+              }
+            ]
+          },
+          "supportedLocales": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "onboardingCompleted",
+          "profile",
+          "supportedLocales"
+        ],
+        "type": "object"
+      },
       "UpdateOrderStatusRequest": {
         "properties": {
           "expectedState": {
@@ -3609,6 +4563,64 @@
         "required": [
           "role",
           "password"
+        ],
+        "type": "object"
+      },
+      "UpdateTenantRequest": {
+        "properties": {
+          "customDomain": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plan": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "plan",
+          "customDomain"
+        ],
+        "type": "object"
+      },
+      "UpgradeResponse": {
+        "properties": {
+          "changed": {
+            "description": "Quando a assinatura existente foi alterada no ato.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "checkoutUrl": {
+            "description": "Quando a assinatura nova precisa do checkout do gateway.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "checkoutUrl",
+          "changed"
         ],
         "type": "object"
       },
@@ -4171,6 +5183,182 @@
         "summary": "Cadastro de cliente na vitrine. J\u00E1 devolve autenticado.",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/v1/billing/cancel": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cancela a assinatura e volta ao plano Gr\u00E1tis.",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/billing/history": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingHistoryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Hist\u00F3rico de cobran\u00E7a da loja.",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/billing/plans": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlansResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Tabela p\u00FAblica de planos e limites (landing de vendas).",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/billing/status": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Plano atual da loja, limites, teste gr\u00E1tis e car\u00EAncia.",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/billing/upgrade": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePlanRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePlanRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Inicia (ou altera) a assinatura de um plano pago. Devolve o checkout ou \u0060changed\u0060.",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/billing/webhook": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SubscriptionWebhookBody"
+                  }
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SubscriptionWebhookBody"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SubscriptionWebhookBody"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Webhook de assinaturas do gateway. SEMPRE 200 (erro faria o gateway insistir; o conte\u00FAdo nem \u00E9 confi\u00E1vel).",
+        "tags": [
+          "Billing"
         ]
       }
     },
@@ -7295,6 +8483,84 @@
         ]
       }
     },
+    "/api/v1/settings": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsEnvelope"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Configura\u00E7\u00F5es p\u00FAblicas (a vitrine l\u00EA em toda p\u00E1gina). Sem token do gateway nem e-mails internos.",
+        "tags": [
+          "Settings"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsEnvelope"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Atualiza\u00E7\u00E3o parcial: campos ausentes n\u00E3o mudam; o tema \u00E9 mesclado por campo.",
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/api/v1/settings/admin": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsEnvelope"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Configura\u00E7\u00F5es administrativas: indica se h\u00E1 token do gateway sem expor o segredo.",
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
     "/api/v1/settings/payments": {
       "get": {
         "responses": {
@@ -7649,6 +8915,86 @@
         ]
       }
     },
+    "/api/v1/storage/release": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageReleaseResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Devolve bytes reservados quando o upload falha depois da reserva.",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
+    "/api/v1/storage/reserve": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageReserveResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Reserva bytes contra a cota do plano. \u0060needs-init\u0060 pede o uso real medido (semente).",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
     "/api/v1/substitution-policy": {
       "get": {
         "responses": {
@@ -7853,6 +9199,118 @@
         ]
       }
     },
+    "/api/v1/tenants": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Lojas paginadas com contagens e resumo da plataforma.",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/current": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTenantResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Dados p\u00FAblicos da loja do host: a vitrine decide entre renderizar a loja ou a tela \u0022em prepara\u00E7\u00E3o\u0022.",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/custom-domains": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomDomainListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Dom\u00EDnios pr\u00F3prios verificados (sincronizador de TLS).",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
     "/api/v1/tenants/me": {
       "get": {
         "responses": {
@@ -7868,6 +9326,44 @@
           }
         },
         "summary": "Dados, plano, limites e consumo da loja atual.",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMyTenantRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMyTenantRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMyTenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Atualiza nome, onboarding, perfil e idiomas da pr\u00F3pria loja.",
         "tags": [
           "Tenants"
         ]
@@ -7960,6 +9456,122 @@
         ]
       }
     },
+    "/api/v1/tenants/me/go-live": {
+      "delete": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoLiveStatus"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Despublica a loja (volta a rascunho).",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoLiveStatus"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Checklist de pr\u00E9-voo e estado de publica\u00E7\u00E3o da loja.",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoLiveStatus"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Publica a vitrine ap\u00F3s o pr\u00E9-voo (403 se faltar item obrigat\u00F3rio).",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/me/onboarding/copy": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreProfileRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreProfileRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreCopy"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Gera t\u00EDtulo, subt\u00EDtulo e tagline do banner por IA a partir do perfil (onboarding).",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/public-stats": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicStatsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Contadores p\u00FAblicos reais da plataforma (landing de vendas).",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
     "/api/v1/tenants/signup": {
       "post": {
         "requestBody": {
@@ -7995,6 +9607,213 @@
           }
         },
         "summary": "Cadastro de nova loja: cria a loja, o usu\u00E1rio master e inicia o teste de 14 dias do Pro.",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/tls-allowed": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TlsAllowedResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Consultado pelo Caddy antes de emitir certificado sob demanda: 200 para hosts da plataforma, 404 para o resto.",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantPurgeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Exclui definitivamente a loja e todos os seus dados (suspensa \u002B \u0060?confirm=slug\u0060).",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Atualiza uma loja (nome, status, plano, dom\u00EDnio).",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/{id}/users": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Equipe de uma loja (suporte).",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/{id}/users/{userId}/password": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetTenantUserPasswordRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetTenantUserPasswordRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetTenantUserPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Redefine a senha de um admin da loja (suporte); encerra as sess\u00F5es dele.",
         "tags": [
           "Tenants"
         ]
@@ -8172,6 +9991,12 @@
       "name": "Auth"
     },
     {
+      "name": "Billing"
+    },
+    {
+      "name": "Storage"
+    },
+    {
       "name": "CashSessions"
     },
     {
@@ -8221,6 +10046,9 @@
     },
     {
       "name": "Payments"
+    },
+    {
+      "name": "Settings"
     },
     {
       "name": "Stock"
