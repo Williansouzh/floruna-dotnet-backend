@@ -1,0 +1,188 @@
+{
+  "otp": {
+    "subject": "🌸 Código de verificação — {store}",
+    "greeting": "Olá, {name} 👋",
+    "intro": "Use o código abaixo para concluir o seu acesso ao painel administrativo:",
+    "expiry": "O código expira em <b>10 minutos</b>. Se você não solicitou este acesso, ignore este email."
+  },
+  "orderConfirmation": {
+    "subject": "✅ Pedido recebido — {store}",
+    "heading": "Pedido recebido! 🌸",
+    "intro": "Olá, {name}. Recebemos seu pedido e em breve entraremos em contato.",
+    "product": "Produto",
+    "quantity": "Qtd",
+    "amount": "Valor",
+    "total": "Total",
+    "viewOrder": "Ver pedido",
+    "pixNote": "Pagamento via Pix — o código está disponível na página do pedido."
+  },
+  "orderStatus": {
+    "subject": "{emoji} Pedido {status} — {store}",
+    "heading": "{emoji} {status}",
+    "intro": "Olá, {name}! O status do seu pedido foi atualizado para <b>{status}</b>.",
+    "viewOrder": "Ver pedido"
+  },
+  "passwordReset": {
+    "subject": "🔑 Redefinição de senha — {store}",
+    "greeting": "Olá, {name} 👋",
+    "intro": "Recebemos um pedido para redefinir a senha do painel de <b>{store}</b>. Clique no botão abaixo para escolher uma nova senha:",
+    "action": "Redefinir minha senha",
+    "expiry": "O link expira em <b>30 minutos</b> e só pode ser usado uma vez. Se você não solicitou, ignore este email — sua senha continua a mesma."
+  },
+  "stockAlert": {
+    "subject": "⚠️ Lotes próximos do vencimento — {store}",
+    "heading": "⚠️ Alerta de estoque",
+    "intro": "{count, plural, one {O lote abaixo vence} other {Os lotes abaixo vencem}} nos próximos 3 dias:",
+    "product": "Produto",
+    "quantity": "Qtd",
+    "expiresAt": "Vence em",
+    "units": "{count} un.",
+    "footer": "Acesse o painel para ajustar o estoque."
+  },
+  "customOrderRequest": {
+    "subject": "🧺 Novo pedido personalizado — {store}",
+    "heading": "🧺 Novo pedido personalizado",
+    "occasion": "Ocasião",
+    "container": "Recipiente",
+    "size": "Tamanho",
+    "budget": "Orçamento",
+    "desiredDate": "Data desejada",
+    "notes": "Observações:",
+    "notInformed": "Não informado",
+    "notInformedFeminine": "Não informada",
+    "footer": "Acesse \"Pedidos personalizados\" no painel para orçar e responder ao cliente."
+  },
+  "customOrder": {
+    "occasion": {
+      "aniversario": "Aniversário",
+      "romance": "Romance",
+      "luto": "Luto",
+      "agradecimento": "Agradecimento",
+      "nascimento": "Nascimento",
+      "casamento": "Casamento",
+      "outro": "Outro"
+    },
+    "container": {
+      "cesta_vime": "Cesta de vime",
+      "caixa": "Caixa",
+      "vaso": "Vaso",
+      "buque_papel": "Buquê em papel",
+      "outro": "Outro"
+    },
+    "size": {
+      "pequeno": "Pequeno",
+      "medio": "Médio",
+      "grande": "Grande"
+    },
+    "budget": {
+      "ate_100": "Até R$ 100",
+      "100_200": "R$ 100 a R$ 200",
+      "200_350": "R$ 200 a R$ 350",
+      "acima_350": "Acima de R$ 350",
+      "sem_preferencia": "Sem preferência"
+    }
+  },
+  "orderStatusLabel": {
+    "pendente": "Pendente",
+    "confirmado": "Confirmado",
+    "em_preparo": "Em preparo",
+    "em_entrega": "Em entrega",
+    "entregue": "Entregue",
+    "cancelado": "Cancelado"
+  },
+  "notification": {
+    "orderCreated": {
+      "title": "Novo pedido recebido",
+      "message": "{customerName} — {total} em {itemCount, plural, one {# item} other {# itens}}"
+    },
+    "orderStatusChanged": {
+      "title": "Status do pedido atualizado",
+      "message": "{customerName} → {status}"
+    }
+  },
+  "billing": {
+    "greeting": "Olá, {name}",
+    "paymentFailed": {
+      "subject": "⚠️ Não conseguimos renovar o plano de {store}",
+      "intro": "A cobrança do plano <b>Profissional</b> de <b>{store}</b> não foi aprovada. Pode ter sido um cartão vencido ou sem limite — acontece.",
+      "action": "Sua loja continua funcionando normalmente. Atualize o pagamento <b>{deadline}</b> para não perder o gateway de pagamento, o domínio próprio e o catálogo ilimitado.",
+      "deadline": "{daysLeft, plural, =0 {ainda hoje} one {ainda hoje} other {nos próximos # dias}}",
+      "cta": "Atualizar pagamento"
+    },
+    "planDowngraded": {
+      "subject": "O plano de {store} voltou para o Grátis",
+      "intro": "Como não conseguimos renovar a assinatura, <b>{store}</b> voltou ao plano <b>Grátis</b>.",
+      "reassurance": "Sua loja, seus produtos e seus pedidos continuam no ar — nada foi apagado. O que saiu foram os recursos do Profissional. Reative quando quiser, em um clique.",
+      "cta": "Reativar o Profissional"
+    },
+    "trialEnding": {
+      "subject": "Seu teste do Profissional termina {when}",
+      "intro": "O teste gratuito do plano <b>Profissional</b> de <b>{store}</b> termina <b>{when}</b>.",
+      "action": "Para continuar com catálogo ilimitado, recebimento por gateway e domínio próprio, assine agora. Se preferir, não faça nada: a loja segue no plano Grátis, sem cobrança e sem perder dados.",
+      "when": "{daysLeft, plural, =0 {amanhã} one {amanhã} other {em # dias}}",
+      "cta": "Assinar o Profissional"
+    },
+    "welcome": {
+      "subject": "Bem-vinda à sua nova loja, {store}! 🌸",
+      "intro": "<b>{store}</b> já está no ar! Agora é deixar a loja com a sua cara: escolha um visual, conte pra gente o que você vende e cadastre seus primeiros produtos.",
+      "steps": "Preparamos um passo a passo rápido no seu painel — leva poucos minutos.",
+      "cta": "Configurar minha loja"
+    },
+    "cartRecovery": {
+      "subject": "Seu pedido em {store} está te esperando 🌸",
+      "intro": "Vimos que você começou um pedido em <b>{store}</b> mas o pagamento ainda não foi concluído. As flores certas fazem toda a diferença — que tal finalizar agora?",
+      "incentive": "Para facilitar, separamos o cupom <b>{code}</b> só para você.",
+      "incentiveWithLabel": "Para facilitar, separamos o cupom <b>{code}</b> ({label}) só para você.",
+      "cta": "Concluir meu pedido"
+    },
+    "onboardingNudge": {
+      "subject": "Falta pouco para {store} vender online",
+      "intro": "Notamos que <b>{store}</b> ainda não concluiu a configuração inicial. Em poucos minutos você define o visual e cadastra seus produtos — e a loja fica pronta para receber pedidos.",
+      "cta": "Concluir a configuração"
+    }
+  },
+  "loyalty": {
+    "cheer": "{tone, select, romantico {🌸 } botanico {🌿 } festivo {🎉 } other {}}",
+    "greeting": "{tone, select, romantico {Que bom ter você por aqui, {name}} festivo {Oba, {name}} other {Olá, {name}}}",
+    "program": "{tone, select, romantico {seu jardim} botanico {seu jardim} corporativo {seu programa de vantagens} festivo {seu clube} other {seu programa de benefícios}}",
+    "reviewInvite": {
+      "subject": "{tone, select, sobrio {Como foi sua experiência com {store}?} other {{cheer}Como ficaram suas flores?}}",
+      "intro": "Faz uma semana que seu pedido foi entregue. Contar como foi ajuda quem está escolhendo agora — e leva dois minutos.",
+      "reward": "Sua avaliação vale até <b>{points, plural, one {# ponto} other {# pontos}}</b>, que viram desconto na próxima compra.",
+      "cta": "Avaliar meu pedido"
+    },
+    "cashbackExpiring": {
+      "subject": "Seu saldo de {amount} vence {when}",
+      "when": "{daysLeft, plural, =0 {amanhã} one {amanhã} other {em # dias}}",
+      "intro": "Você tem <b>{amount}</b> em {program} na {store}, e esse saldo vence <b>{when}</b>.",
+      "occasion": "Pelo seu histórico, {occasion} está chegando. Pode ser uma boa hora para usar.",
+      "cta": "Usar meu saldo"
+    },
+    "tierReached": {
+      "subject": "{tone, select, sobrio {Você agora é {tier} na {store}} other {{cheer}Você chegou a {tier}}}",
+      "intro": "Suas compras na {store} levaram você ao nível <b>{tier}</b>.",
+      "benefits": "A partir de agora: {benefits}.",
+      "cta": "Ver minha conta"
+    },
+    "occasionReminder": {
+      "subject": "{occasion} está chegando ({date})",
+      "intro": "Uma data que você cadastrou na {store} se aproxima: <b>{occasion}</b>, em <b>{date}</b>.",
+      "coupon": "Separamos o cupom <b>{code}</b> para essa data.",
+      "cta": "Escolher as flores"
+    },
+    "winBack": {
+      "subject": "{tone, select, sobrio {Um benefício para sua próxima compra na {store}} other {Faz tempo que não nos vemos}}",
+      "intro": "Preparamos o cupom <b>{code}</b> ({discount}) para sua próxima compra na {store}.",
+      "cta": "Ver a loja"
+    }
+  },
+  "bouquetPreview": {
+    "subject": "🌸 Seu buquê ficou pronto — aprove antes do envio · {store}",
+    "heading": "Seu buquê ficou pronto 🌸",
+    "intro": "Olá, {name}! Antes de sair para entrega, queremos que você veja como ficou o seu arranjo.",
+    "photoAlt": "Foto do buquê pronto",
+    "action": "Ver e aprovar o buquê",
+    "deadlineShip": "Você pode aprovar ou pedir ajustes até <b>{time}</b>. Sem resposta até lá, enviamos o buquê assim mesmo.",
+    "deadlineHold": "Você pode aprovar ou pedir ajustes até <b>{time}</b>. O buquê só sai depois da sua resposta ou do contato da loja."
+  }
+}

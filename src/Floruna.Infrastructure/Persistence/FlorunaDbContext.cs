@@ -151,6 +151,8 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Communications.NotificationTemplate> NotificationTemplates => Set<Domain.Communications.NotificationTemplate>();
 
+    public DbSet<Domain.I18n.TranslationOverride> TranslationOverrides => Set<Domain.I18n.TranslationOverride>();
+
     public DbSet<Domain.Operations.AppLog> AppLogs => Set<Domain.Operations.AppLog>();
 
     public DbSet<Domain.Availability.AvailabilityQuote> AvailabilityQuotes => Set<Domain.Availability.AvailabilityQuote>();

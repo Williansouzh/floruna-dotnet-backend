@@ -7085,6 +7085,41 @@
         ],
         "type": "object"
       },
+      "UpsertTranslationRequest": {
+        "properties": {
+          "baselineHash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "locale",
+          "key",
+          "value",
+          "baselineHash"
+        ],
+        "type": "object"
+      },
       "UsageResponse": {
         "properties": {
           "ordersThisMonth": {
@@ -11797,6 +11832,149 @@
         "summary": "Readiness: as depend\u00EAncias (banco) respondem.",
         "tags": [
           "Health"
+        ]
+      }
+    },
+    "/api/v1/i18n/api-baseline": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cat\u00E1logo em arquivo da API (e-mails), para o painel.",
+        "tags": [
+          "I18n"
+        ]
+      }
+    },
+    "/api/v1/i18n/overrides": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Tradu\u00E7\u00F5es publicadas para um idioma. P\u00FAblico: \u00E9 o texto da interface, que o front precisa antes de haver sess\u00E3o.",
+        "tags": [
+          "I18n"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertTranslationRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertTranslationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertTranslationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Publica uma tradu\u00E7\u00E3o.",
+        "tags": [
+          "I18n"
+        ]
+      }
+    },
+    "/api/v1/i18n/overrides/managed": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Overrides com metadados, para o painel.",
+        "tags": [
+          "I18n"
+        ]
+      }
+    },
+    "/api/v1/i18n/overrides/{locale}/{key}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "locale",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Remove a tradu\u00E7\u00E3o; o baseline volta a valer.",
+        "tags": [
+          "I18n"
         ]
       }
     },
@@ -16526,6 +16704,9 @@
     },
     {
       "name": "Health"
+    },
+    {
+      "name": "I18n"
     },
     {
       "name": "InventoryItems"
