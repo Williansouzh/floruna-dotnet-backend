@@ -1,0 +1,328 @@
+using Floruna.SharedKernel;
+
+namespace Floruna.Domain.Fiscal;
+
+public static class FiscalEnvironments
+{
+    public const string Homologacao = "homologacao";
+    public const string Producao = "producao";
+
+    public static readonly IReadOnlyList<string> All = [Homologacao, Producao];
+}
+
+public static class TaxRegimes
+{
+    public static readonly IReadOnlyList<string> All = ["simples", "mei", "normal"];
+}
+
+public static class FiscalDocTypes
+{
+    public const string Nfce = "nfce";
+    public const string Nfe = "nfe";
+
+    public static readonly IReadOnlyList<string> All = [Nfce, Nfe];
+}
+
+public static class FiscalStatuses
+{
+    public const string NaoFiscal = "nao_fiscal";
+    public const string Pendente = "pendente";
+    public const string Autorizada = "autorizada";
+    public const string Rejeitada = "rejeitada";
+    public const string Cancelada = "cancelada";
+}
+
+public static class FiscalErrors
+{
+    public static readonly Error DraftInProduction = Error.Validation("VALIDATION_ERROR", "Desative o modo rascunho antes de selecionar produção.");
+
+    public static readonly Error PlanRequired = Error.Forbidden("PLAN_UPGRADE_REQUIRED", "Emissão fiscal está disponível no plano Profissional.");
+
+    public static readonly Error OrderNotFound = Error.Validation("VALIDATION_ERROR", "Pedido não encontrado.");
+
+    public static readonly Error OrderNotPaid = Error.Validation("VALIDATION_ERROR", "O pedido ainda não está pago.");
+
+    public static readonly Error ReasonTooShort = Error.Validation("VALIDATION_ERROR", "Informe um motivo com ao menos 15 caracteres.");
+
+    public static readonly Error NoAuthorizedDocument = Error.Validation("VALIDATION_ERROR", "Documento fiscal autorizado não encontrado.");
+
+    public static readonly Error CancelWindowExpired = Error.Validation("VALIDATION_ERROR", "A janela de 30 minutos para cancelamento expirou. Consulte o contador.");
+
+    public static Error Incomplete(IEnumerable<string> missing) => Error.Validation("VALIDATION_ERROR", $"Configuração fiscal incompleta: {string.Join("; ", missing)}");
+}
+
+/// <summary>Dados do perfil sem os segredos (esses chegam já cifrados). Null = não mudou.</summary>
+public sealed record FiscalProfileInput(
+    bool Enabled, bool DraftMode, string Environment, string Cnpj, string RazaoSocial, string InscricaoEstadual, string Regime, string CscId, string? ProviderRef,
+    string DocTypeDefault, bool PdvFiscalDefault, string Street, string Number, string? Complement, string Neighborhood, string City, string State, string ZipCode);
+
+/// <summary>Segredos já cifrados: null mantém o que está guardado.</summary>
+public sealed record FiscalSecrets(string? CertificateA1, string? CertificatePassword, string? Csc);
+
+/// <summary>
+/// Perfil fiscal da loja (um por loja). Certificado A1, senha do certificado e CSC ficam CIFRADOS e nunca saem: a tela só
+/// sabe se existem. Habilitar com cadastro incompleto é recusado e deixa o perfil desabilitado.
+/// </summary>
+public sealed class FiscalProfile : Entity<Guid>, ITenantOwned
+{
+    private FiscalProfile()
+        : base(Guid.Empty)
+    {
+        Environment = FiscalEnvironments.Homologacao;
+        DocTypeDefault = FiscalDocTypes.Nfce;
+        DraftMode = true;
+        Cnpj = RazaoSocial = InscricaoEstadual = Regime = CertificateA1 = CertificatePassword = Csc = CscId = ProviderRef = string.Empty;
+        Street = Number = Complement = Neighborhood = City = State = ZipCode = string.Empty;
+    }
+
+    private FiscalProfile(TenantId tenantId, DateTimeOffset now)
+        : base(Guid.CreateVersion7())
+    {
+        Environment = FiscalEnvironments.Homologacao;
+        DocTypeDefault = FiscalDocTypes.Nfce;
+        DraftMode = true;
+        Cnpj = RazaoSocial = InscricaoEstadual = Regime = CertificateA1 = CertificatePassword = Csc = CscId = ProviderRef = string.Empty;
+        Street = Number = Complement = Neighborhood = City = State = ZipCode = string.Empty;
+        TenantId = tenantId;
+        CreatedAt = now;
+        UpdatedAt = now;
+    }
+
+    public TenantId TenantId { get; private set; }
+
+    public bool Enabled { get; private set; }
+
+    /// <summary>Rascunho: monta e valida, mas não transmite nada ao provedor.</summary>
+    public bool DraftMode { get; private set; }
+
+    public string Environment { get; private set; }
+
+    public string Cnpj { get; private set; }
+
+    public string RazaoSocial { get; private set; }
+
+    public string InscricaoEstadual { get; private set; }
+
+    public string Regime { get; private set; }
+
+    public string CertificateA1 { get; private set; }
+
+    public string CertificatePassword { get; private set; }
+
+    public string Csc { get; private set; }
+
+    public string CscId { get; private set; }
+
+    public string ProviderRef { get; private set; }
+
+    public string DocTypeDefault { get; private set; }
+
+    public bool PdvFiscalDefault { get; private set; }
+
+    public string Street { get; private set; }
+
+    public string Number { get; private set; }
+
+    public string Complement { get; private set; }
+
+    public string Neighborhood { get; private set; }
+
+    public string City { get; private set; }
+
+    public string State { get; private set; }
+
+    public string ZipCode { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public bool HasCertificate => CertificateA1.Length > 0;
+
+    public bool HasCertificatePassword => CertificatePassword.Length > 0;
+
+    public bool HasCsc => Csc.Length > 0;
+
+    /// <summary>Pronto para transmitir: habilitado e fora do rascunho.</summary>
+    public bool IsOperational => Enabled && !DraftMode;
+
+    public static FiscalProfile CreateEmpty(TenantId tenantId, DateTimeOffset now) => new(tenantId, now);
+
+    public Result Apply(FiscalProfileInput input, FiscalSecrets secrets, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(secrets);
+        if (input.Environment == FiscalEnvironments.Producao && input.DraftMode)
+        {
+            return FiscalErrors.DraftInProduction;
+        }
+
+        Enabled = input.Enabled;
+        DraftMode = input.DraftMode;
+        Environment = input.Environment;
+        Cnpj = input.Cnpj;
+        RazaoSocial = input.RazaoSocial;
+        InscricaoEstadual = input.InscricaoEstadual;
+        Regime = input.Regime;
+        CscId = input.CscId;
+        ProviderRef = input.ProviderRef ?? ProviderRef;
+        DocTypeDefault = input.DocTypeDefault;
+        PdvFiscalDefault = input.PdvFiscalDefault;
+        Street = input.Street;
+        Number = input.Number;
+        Complement = input.Complement ?? Complement;
+        Neighborhood = input.Neighborhood;
+        City = input.City;
+        State = input.State;
+        ZipCode = input.ZipCode;
+        CertificateA1 = secrets.CertificateA1 ?? CertificateA1;
+        CertificatePassword = secrets.CertificatePassword ?? CertificatePassword;
+        Csc = secrets.Csc ?? Csc;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    public void Disable(DateTimeOffset now)
+    {
+        Enabled = false;
+        UpdatedAt = now;
+    }
+
+    /// <summary>O que falta para emitir (rótulos em pt-BR, no formato do Nest). Vazio = pronto.</summary>
+    public IReadOnlyList<string> Readiness()
+    {
+        var checks = new (string Label, string Value)[]
+        {
+            ("CNPJ", Cnpj), ("razão social", RazaoSocial), ("inscrição estadual", InscricaoEstadual), ("regime tributário", Regime),
+            ("logradouro", Street), ("número", Number), ("bairro", Neighborhood), ("cidade", City), ("UF", State), ("CEP", ZipCode),
+            ("certificado A1", CertificateA1), ("senha do certificado", CertificatePassword), ("CSC", Csc), ("ID do CSC", CscId),
+        };
+        return [.. checks.Where(c => string.IsNullOrWhiteSpace(c.Value)).Select(c => $"{c.Label} ausente")];
+    }
+
+    /// <summary>Resposta de quem nunca configurou nada.</summary>
+    public static readonly IReadOnlyList<string> NotConfigured = ["CNPJ ausente", "certificado A1 ausente", "endereço fiscal ausente"];
+}
+
+/// <summary>
+/// Situação fiscal de UM pedido (documento no provedor). Fica à parte do pedido, que não carrega dado fiscal. A emissão em
+/// si (envio ao provedor) é feita por quem consome a fila; aqui mora o estado e as regras de repetir e cancelar.
+/// </summary>
+public sealed class FiscalDocument : Entity<Guid>, ITenantOwned
+{
+    /// <summary>Depois disso o cancelamento direto no provedor não vale mais: é com o contador.</summary>
+    public static readonly TimeSpan CancelWindow = TimeSpan.FromMinutes(30);
+
+    private FiscalDocument()
+        : base(Guid.Empty)
+    {
+        DocType = FiscalDocTypes.Nfce;
+        Status = FiscalStatuses.NaoFiscal;
+        BuyerCnpj = LastError = ProviderId = Chave = Numero = Serie = Protocolo = DanfeUrl = XmlUrl = string.Empty;
+    }
+
+    private FiscalDocument(TenantId tenantId, Guid orderId, DateTimeOffset now)
+        : base(Guid.CreateVersion7())
+    {
+        DocType = FiscalDocTypes.Nfce;
+        Status = FiscalStatuses.NaoFiscal;
+        BuyerCnpj = LastError = ProviderId = Chave = Numero = Serie = Protocolo = DanfeUrl = XmlUrl = string.Empty;
+        TenantId = tenantId;
+        OrderId = orderId;
+        CreatedAt = now;
+        UpdatedAt = now;
+    }
+
+    public TenantId TenantId { get; private set; }
+
+    public Guid OrderId { get; private set; }
+
+    public string DocType { get; private set; }
+
+    public string BuyerCnpj { get; private set; }
+
+    public string Status { get; private set; }
+
+    public DateTimeOffset? RequestedAt { get; private set; }
+
+    public string LastError { get; private set; }
+
+    public string ProviderId { get; private set; }
+
+    public string Chave { get; private set; }
+
+    public string Numero { get; private set; }
+
+    public string Serie { get; private set; }
+
+    public string Protocolo { get; private set; }
+
+    public string DanfeUrl { get; private set; }
+
+    public string XmlUrl { get; private set; }
+
+    public DateTimeOffset? AuthorizedAt { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public static FiscalDocument CreateFor(TenantId tenantId, Guid orderId, DateTimeOffset now) => new(tenantId, orderId, now);
+
+    public void MarkRejected(DateTimeOffset now)
+    {
+        Status = FiscalStatuses.Rejeitada;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Pede a emissão. Documento já autorizado ou em andamento não é repetido (devolve false).</summary>
+    public bool Request(string docType, string buyerCnpj, DateTimeOffset now)
+    {
+        if (Status is FiscalStatuses.Autorizada or FiscalStatuses.Pendente)
+        {
+            return false;
+        }
+
+        DocType = docType;
+        BuyerCnpj = buyerCnpj;
+        Status = FiscalStatuses.Pendente;
+        RequestedAt = now;
+        LastError = string.Empty;
+        UpdatedAt = now;
+        return true;
+    }
+
+    /// <summary>Autorização devolvida pelo provedor (usada por quem consome a fila de emissão).</summary>
+    public void Authorize(string providerId, string chave, string numero, string serie, string protocolo, string danfeUrl, string xmlUrl, DateTimeOffset now)
+    {
+        Status = FiscalStatuses.Autorizada;
+        ProviderId = providerId;
+        Chave = chave;
+        Numero = numero;
+        Serie = serie;
+        Protocolo = protocolo;
+        DanfeUrl = danfeUrl;
+        XmlUrl = xmlUrl;
+        LastError = string.Empty;
+        AuthorizedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Só documento autorizado, com id no provedor e dentro da janela de 30 minutos.</summary>
+    public Result CanCancel(DateTimeOffset now)
+    {
+        if (Status != FiscalStatuses.Autorizada || ProviderId.Length == 0)
+        {
+            return FiscalErrors.NoAuthorizedDocument;
+        }
+
+        return AuthorizedAt is { } at && now - at > CancelWindow ? FiscalErrors.CancelWindowExpired : Result.Success();
+    }
+
+    public void MarkCancelled(DateTimeOffset now)
+    {
+        Status = FiscalStatuses.Cancelada;
+        LastError = string.Empty;
+        UpdatedAt = now;
+    }
+}

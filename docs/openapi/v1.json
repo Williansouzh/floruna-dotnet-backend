@@ -557,6 +557,20 @@
         ],
         "type": "object"
       },
+      "CancelFiscalRequest": {
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "CapabilityCatalogResponse": {
         "properties": {
           "capabilities": {
@@ -5384,6 +5398,160 @@
         ],
         "type": "object"
       },
+      "SaveFiscalProfileRequest": {
+        "properties": {
+          "certificateA1": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificatePassword": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cnpj": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "complement": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "csc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cscId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docTypeDefault": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "draftMode": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "environment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inscricaoEstadual": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "neighborhood": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pdvFiscalDefault": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "providerRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "razaoSocial": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regime": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "zipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "draftMode",
+          "environment",
+          "cnpj",
+          "razaoSocial",
+          "inscricaoEstadual",
+          "regime",
+          "certificateA1",
+          "certificatePassword",
+          "csc",
+          "cscId",
+          "providerRef",
+          "docTypeDefault",
+          "pdvFiscalDefault",
+          "street",
+          "number",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "zipCode"
+        ],
+        "type": "object"
+      },
       "SendBouquetPreviewRequest": {
         "properties": {
           "note": {
@@ -6822,6 +6990,44 @@
           "expectedRevision",
           "lines",
           "archive"
+        ],
+        "type": "object"
+      },
+      "UpdateIntegrationRequest": {
+        "properties": {
+          "rotateSecret": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "webhookActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "webhookEvents": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "webhookUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "webhookUrl",
+          "webhookActive",
+          "webhookEvents",
+          "rotateSecret"
         ],
         "type": "object"
       },
@@ -11764,6 +11970,148 @@
         ]
       }
     },
+    "/api/v1/fiscal/orders/{id}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelFiscalRequest"
+                  }
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelFiscalRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelFiscalRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cancela o documento fiscal autorizado (at\u00E9 30 minutos depois da autoriza\u00E7\u00E3o; motivo com ao menos 15 caracteres).",
+        "tags": [
+          "Fiscal"
+        ]
+      }
+    },
+    "/api/v1/fiscal/orders/{id}/retry": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Refaz a emiss\u00E3o do documento fiscal de um pedido pago.",
+        "tags": [
+          "Fiscal"
+        ]
+      }
+    },
+    "/api/v1/fiscal/profile": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Perfil fiscal (sem segredos), se o plano permite e o que falta para emitir.",
+        "tags": [
+          "Fiscal"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFiscalProfileRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFiscalProfileRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFiscalProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Grava o perfil fiscal. Habilitar com cadastro incompleto \u00E9 recusado e deixa o perfil desabilitado.",
+        "tags": [
+          "Fiscal"
+        ]
+      }
+    },
     "/api/v1/fulfillments": {
       "get": {
         "parameters": [
@@ -12083,6 +12431,56 @@
         "summary": "Remove a tradu\u00E7\u00E3o; o baseline volta a valer.",
         "tags": [
           "I18n"
+        ]
+      }
+    },
+    "/api/v1/integrations": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Configura\u00E7\u00E3o de webhooks da loja.",
+        "tags": [
+          "Integrations"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIntegrationRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIntegrationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIntegrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Atualiza endpoint, eventos ou gira o segredo. O segredo novo aparece uma \u00FAnica vez, na resposta.",
+        "tags": [
+          "Integrations"
         ]
       }
     },
@@ -17019,6 +17417,9 @@
       "name": "Finance"
     },
     {
+      "name": "Fiscal"
+    },
+    {
       "name": "Fulfillments"
     },
     {
@@ -17026,6 +17427,9 @@
     },
     {
       "name": "I18n"
+    },
+    {
+      "name": "Integrations"
     },
     {
       "name": "InventoryItems"

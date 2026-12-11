@@ -1,0 +1,53 @@
+using Floruna.Api.Security;
+using Floruna.Application.Fiscal;
+using Floruna.Application.Messaging;
+using Floruna.Domain.Identity;
+using Floruna.Domain.Platform;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Floruna.Api.Controllers;
+
+public sealed record SaveFiscalProfileRequest(
+    bool? Enabled, bool? DraftMode, string? Environment, string? Cnpj, string? RazaoSocial, string? InscricaoEstadual, string? Regime, string? CertificateA1,
+    string? CertificatePassword, string? Csc, string? CscId, string? ProviderRef, string? DocTypeDefault, bool? PdvFiscalDefault, string? Street, string? Number,
+    string? Complement, string? Neighborhood, string? City, string? State, string? ZipCode);
+
+public sealed record CancelFiscalRequest(string? Reason);
+
+/// <summary>Perfil fiscal da loja e operações sobre o documento fiscal de um pedido. Certificado, senha e CSC são guardados cifrados e nunca devolvidos.</summary>
+[Route(Contracts.ApiVersion.RoutePrefix + "/fiscal")]
+[Authorize(Roles = Roles.Admins)]
+[RequiresPlanFeature(PlanFeature.Fiscal)]
+public sealed class FiscalController(ISender sender) : ApiController
+{
+    /// <summary>Perfil fiscal (sem segredos), se o plano permite e o que falta para emitir.</summary>
+    [HttpGet("profile")]
+    public async Task<IActionResult> GetProfile(CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new GetFiscalProfileQuery(), cancellationToken), Ok);
+
+    /// <summary>Grava o perfil fiscal. Habilitar com cadastro incompleto é recusado e deixa o perfil desabilitado.</summary>
+    [HttpPut("profile")]
+    public async Task<IActionResult> SaveProfile(SaveFiscalProfileRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return FromResult(
+            await sender.Send(
+                new SaveFiscalProfileCommand(
+                    body.Enabled, body.DraftMode, body.Environment, body.Cnpj, body.RazaoSocial, body.InscricaoEstadual, body.Regime, body.CertificateA1, body.CertificatePassword,
+                    body.Csc, body.CscId, body.ProviderRef, body.DocTypeDefault, body.PdvFiscalDefault, body.Street, body.Number, body.Complement, body.Neighborhood, body.City,
+                    body.State, body.ZipCode),
+                cancellationToken),
+            Ok);
+    }
+
+    /// <summary>Refaz a emissão do documento fiscal de um pedido pago.</summary>
+    [HttpPost("orders/{id}/retry")]
+    public async Task<IActionResult> Retry(string id, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new RetryFiscalCommand(id), cancellationToken), Ok);
+
+    /// <summary>Cancela o documento fiscal autorizado (até 30 minutos depois da autorização; motivo com ao menos 15 caracteres).</summary>
+    [HttpPost("orders/{id}/cancel")]
+    public async Task<IActionResult> Cancel(string id, CancelFiscalRequest? body, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new CancelFiscalCommand(id, body?.Reason), cancellationToken), Ok);
+}
