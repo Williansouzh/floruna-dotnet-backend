@@ -129,7 +129,7 @@ public sealed class PlatformAdminTests(FlorunaApiFactory factory)
 
         (await admin.PatchAsJsonAsync($"/api/v1/tenants/{id}", new { plan = "free" })).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var active = await (await owner.GetAsync("/api/v1/products?status=active&limit=100")).ReadJsonAsync();
+        using var active = await (await owner.GetAsync("/api/v1/products?onlyActive=true&limit=100")).ReadJsonAsync();
         active.Data().GetProperty("products").GetArrayLength().ShouldBe(25);
         using var settings = await (await owner.GetAsync("/api/v1/settings/admin")).ReadJsonAsync();
         settings.Data().GetProperty("settings").GetProperty("paymentGateway").GetString().ShouldBe("none");

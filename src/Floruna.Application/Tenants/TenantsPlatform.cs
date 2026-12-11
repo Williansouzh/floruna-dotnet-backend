@@ -103,7 +103,7 @@ internal sealed class UpdateTenantValidator : AbstractValidator<UpdateTenantComm
 }
 
 internal sealed class UpdateTenantHandler(
-    ITenantRepository tenants, PlanReconciler reconciler, IUnitOfWork unitOfWork, ITenantResolver resolver, IOptions<PlatformSettings> platform, TimeProvider clock)
+    TenantContext tenantContext, ITenantRepository tenants, PlanReconciler reconciler, IUnitOfWork unitOfWork, ITenantResolver resolver, IOptions<PlatformSettings> platform, TimeProvider clock)
     : ICommandHandler<UpdateTenantCommand, TenantResponse>
 {
     public async Task<Result<TenantResponse>> Handle(UpdateTenantCommand request, CancellationToken cancellationToken)
@@ -156,7 +156,12 @@ internal sealed class UpdateTenantHandler(
 
         try
         {
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            // O rebaixamento mexe em dados DA LOJA alvo (pagamento): grava no contexto dela, não no do superadmin
+            // (o interceptor de tenant bloqueia, com razão, alteração de dado de outra loja).
+            using (tenantContext.Enter(new ResolvedTenant(tenant.Id, tenant.Slug.Value, tenant.Status, tenant.EffectivePlan(now), tenant.TimeZone)))
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
         }
         catch (UniqueConstraintViolationException)
         {

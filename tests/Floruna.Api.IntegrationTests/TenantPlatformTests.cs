@@ -4,7 +4,9 @@ using Floruna.Api.IntegrationTests.Support;
 using Floruna.Domain.Audit;
 using Floruna.Domain.Platform;
 using Floruna.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Floruna.Api.IntegrationTests;
@@ -83,7 +85,10 @@ public sealed class TenantPlatformTests(FlorunaApiFactory factory)
     public async Task Tls_allowed_answers_200_for_served_hosts_and_404_for_the_rest()
     {
         var (slug, _, _, _) = await factory.NewStoreAsync();
-        var client = factory.CreateClient();
+        // Em Development o domínio da plataforma é "localhost" (que nunca recebe certificado): aqui vale o de produção.
+        using var api = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration(config =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["Platform:Domain"] = "floruna.com.br" })));
+        var client = api.CreateClient();
 
         using (var ok = await (await client.GetAsync($"/api/v1/tenants/tls-allowed?domain={slug}.floruna.com.br")).ReadJsonAsync())
         {

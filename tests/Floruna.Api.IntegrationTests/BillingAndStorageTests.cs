@@ -254,7 +254,7 @@ public sealed class BillingAndStorageTests(FlorunaApiFactory factory)
 
         (await owner.PostAsync("/api/v1/billing/cancel", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var products = await (await owner.GetAsync("/api/v1/products?status=active&limit=100")).ReadJsonAsync();
+        using var products = await (await owner.GetAsync("/api/v1/products?onlyActive=true&limit=100")).ReadJsonAsync();
         products.Data().GetProperty("products").GetArrayLength().ShouldBe(25);
         using var settings = await (await owner.GetAsync("/api/v1/settings/admin")).ReadJsonAsync();
         settings.Data().GetProperty("settings").GetProperty("paymentGateway").GetString().ShouldBe("none");
