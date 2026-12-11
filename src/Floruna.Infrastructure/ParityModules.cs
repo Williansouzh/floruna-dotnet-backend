@@ -30,6 +30,7 @@ internal static class ParityModules
         services.AddScoped<Application.Operations.IAppLogQueries, Operations.AppLogQueries>();
         services.AddScoped<Domain.Fulfillments.IFulfillmentRepository, Fulfillments.FulfillmentRepository>();
         services.AddScoped<Application.Communications.IDeliveryLogQueries, Communications.DeliveryLogQueries>();
+        services.AddScoped<Application.Communications.INotificationTemplateRepository, Communications.NotificationTemplateRepository>();
         return services;
     }
 }

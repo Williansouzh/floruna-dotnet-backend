@@ -4683,6 +4683,27 @@
         ],
         "type": "object"
       },
+      "PublishTemplateRequest": {
+        "properties": {
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "type": "object"
+      },
       "PurchaseInstallmentRequest": {
         "properties": {
           "amount": {
@@ -12538,6 +12559,94 @@
         ]
       }
     },
+    "/api/v1/notification-templates": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Vers\u00E3o em uso de cada texto de comunica\u00E7\u00E3o.",
+        "tags": [
+          "NotificationTemplates"
+        ]
+      }
+    },
+    "/api/v1/notification-templates/{key}": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishTemplateRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishTemplateRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Publica a pr\u00F3xima vers\u00E3o do texto. A anterior continua leg\u00EDvel para as notifica\u00E7\u00F5es j\u00E1 enviadas.",
+        "tags": [
+          "NotificationTemplates"
+        ]
+      }
+    },
+    "/api/v1/notification-templates/{key}/versions": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Hist\u00F3rico de vers\u00F5es de um texto.",
+        "tags": [
+          "NotificationTemplates"
+        ]
+      }
+    },
     "/api/v1/operations/logs": {
       "get": {
         "parameters": [
@@ -16429,6 +16538,9 @@
     },
     {
       "name": "Metrics"
+    },
+    {
+      "name": "NotificationTemplates"
     },
     {
       "name": "Operations"
