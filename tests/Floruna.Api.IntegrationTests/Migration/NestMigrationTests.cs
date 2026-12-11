@@ -133,6 +133,19 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Courtesy_trial_of_a_plan_other_than_pro_is_flagged_because_the_new_api_would_downgrade_it()
+    {
+        var seed = await SeedStoreAsync();
+        await Db().GetCollection<BsonDocument>("tenants").UpdateOneAsync(
+            new BsonDocument("_id", seed.Tenant),
+            Builders<BsonDocument>.Update.Set("plan", "free").Set("trialPlan", "complete").Set("trialEndsAt", DateTime.UtcNow.AddDays(30)));
+
+        var report = await MigrateAsync(new MigrationRequest(seed.Slug, DryRun: true));
+
+        report.Warnings.ShouldContain(w => w.Contains("\"complete\"", StringComparison.Ordinal) && w.Contains("só concede teste do plano Pro", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Store_with_pending_orders_or_unported_data_is_not_eligible()
     {
         var pending = await SeedStoreAsync(pendingOrder: true);

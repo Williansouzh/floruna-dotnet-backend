@@ -13,6 +13,9 @@ public enum SingleUseTokenPurpose
 
     /// <summary>Entrada do suporte numa loja (60 s, troca por sessão de 15 min).</summary>
     Impersonation = 2,
+
+    /// <summary>QR code do app móvel (2 min): leva a sessão de quem está no painel para o app.</summary>
+    AppPairing = 3,
 }
 
 /// <summary>
@@ -36,7 +39,7 @@ public sealed class SingleUseToken : Entity<Guid>, ITenantOwned
         SecretHash = string.Empty;
     }
 
-    private SingleUseToken(TenantId tenantId, SingleUseTokenPurpose purpose, StaffUserId userId, string secretHash, DateTimeOffset expiresAt, Guid? issuedBy)
+    private SingleUseToken(TenantId tenantId, SingleUseTokenPurpose purpose, StaffUserId userId, string secretHash, DateTimeOffset expiresAt, Guid? issuedBy, int? sessionVersion)
         : base(Guid.CreateVersion7())
     {
         TenantId = tenantId;
@@ -45,6 +48,7 @@ public sealed class SingleUseToken : Entity<Guid>, ITenantOwned
         SecretHash = secretHash;
         ExpiresAt = expiresAt;
         IssuedBy = issuedBy;
+        SessionVersion = sessionVersion;
     }
 
     public TenantId TenantId { get; private set; }
@@ -63,18 +67,22 @@ public sealed class SingleUseToken : Entity<Guid>, ITenantOwned
     /// <summary>Na impersonação: o superadmin que emitiu.</summary>
     public Guid? IssuedBy { get; private set; }
 
+    /// <summary>No QR do app: a <c>sessionVersion</c> de quem gerou. Trocar senha / sair de todos os aparelhos invalida o QR.</summary>
+    public int? SessionVersion { get; private set; }
+
     public static TimeSpan LifetimeOf(SingleUseTokenPurpose purpose) => purpose switch
     {
         SingleUseTokenPurpose.TwoFactorCode => TimeSpan.FromMinutes(10),
         SingleUseTokenPurpose.PasswordReset => TimeSpan.FromMinutes(30),
         SingleUseTokenPurpose.Impersonation => TimeSpan.FromSeconds(60),
+        SingleUseTokenPurpose.AppPairing => TimeSpan.FromMinutes(2),
         _ => throw new ArgumentOutOfRangeException(nameof(purpose), purpose, null),
     };
 
-    public static SingleUseToken Issue(TenantId tenantId, SingleUseTokenPurpose purpose, StaffUserId userId, string secretHash, DateTimeOffset now, Guid? issuedBy = null)
+    public static SingleUseToken Issue(TenantId tenantId, SingleUseTokenPurpose purpose, StaffUserId userId, string secretHash, DateTimeOffset now, Guid? issuedBy = null, int? sessionVersion = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(secretHash);
-        return new SingleUseToken(tenantId, purpose, userId, secretHash, now.Add(LifetimeOf(purpose)), issuedBy);
+        return new SingleUseToken(tenantId, purpose, userId, secretHash, now.Add(LifetimeOf(purpose)), issuedBy, sessionVersion);
     }
 
     public bool IsUsable(DateTimeOffset now) => ConsumedAt is null && now < ExpiresAt;

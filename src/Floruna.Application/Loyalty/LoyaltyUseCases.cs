@@ -31,7 +31,8 @@ public sealed record LoyaltyProgramResponse(
 public sealed record LoyaltyProgramEnvelope(LoyaltyProgramResponse Program);
 
 public sealed record LoyaltyAccountResponse(
-    string Id, string Email, long CashbackBalance, long PointsBalance, long TotalSpent, int OrdersCount, IReadOnlyList<string> FlowerKinds, string TierKey, string CreatedAt);
+    string Id, string Email, long CashbackBalance, long PointsBalance, long TotalSpent, int OrdersCount, IReadOnlyList<string> FlowerKinds, string TierKey,
+    string? OptInAt, string CreatedAt);
 
 public sealed record LoyaltyAccountEnvelope(LoyaltyAccountResponse Account);
 
@@ -74,7 +75,8 @@ public static class LoyaltyMapping
     public static LoyaltyAccountResponse ToResponse(LoyaltyAccount a)
     {
         ArgumentNullException.ThrowIfNull(a);
-        return new(a.Id.ToString(), a.Email, a.CashbackBalance, 0, a.TotalSpentCents, a.OrdersCount, a.FlowerKinds, a.TierKey, CatalogMapping.Iso(a.CreatedAt));
+        return new(a.Id.ToString(), a.Email, a.CashbackBalance, 0, a.TotalSpentCents, a.OrdersCount, a.FlowerKinds, a.TierKey,
+            a.OptInAt is { } optIn ? CatalogMapping.Iso(optIn) : null, CatalogMapping.Iso(a.CreatedAt));
     }
 
     public static LoyaltyEntryResponse ToResponse(LoyaltyEntry e)
@@ -85,7 +87,7 @@ public static class LoyaltyMapping
             LoyaltyEntryKind.Earn => ("order_earned", "order"),
             LoyaltyEntryKind.Redeem => ("redeemed", "order"),
             LoyaltyEntryKind.RedeemReversal => ("reversed", "order"),
-            LoyaltyEntryKind.Expire => ("expired", "system"),
+            LoyaltyEntryKind.Expire or LoyaltyEntryKind.OptOut => ("expired", "system"),
             _ => ("admin_adjustment", "admin"),
         };
         return new(e.Id.ToString(), e.AccountId.ToString(), "cashback", e.Amount, reason, source, e.DedupeKey[(e.DedupeKey.LastIndexOf(':') + 1)..],
@@ -235,9 +237,17 @@ public sealed record GetMyWalletQuery(string Email) : IQuery<WalletResponse>;
 
 public sealed record GetMyStatementQuery(string Email, int Page, int Limit) : IQuery<LoyaltyStatementPage>;
 
+/// <summary>Adesão do titular ao programa (<c>POST /loyalty/me/opt-in</c>).</summary>
+public sealed record OptInLoyaltyCommand(string Email) : ICommand<LoyaltyAccountEnvelope>;
+
+/// <summary>Saída do programa: para de participar e zera o saldo (<c>POST /loyalty/me/opt-out</c>).</summary>
+public sealed record OptOutLoyaltyCommand(string Email) : ICommand<LoyaltyAccountEnvelope>;
+
 internal sealed class LoyaltyCustomerHandlers(ILoyaltyRepository loyalty, ILoyaltyQueries queries, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)
     : IQueryHandler<GetMyWalletQuery, WalletResponse>,
-      IQueryHandler<GetMyStatementQuery, LoyaltyStatementPage>
+      IQueryHandler<GetMyStatementQuery, LoyaltyStatementPage>,
+      ICommandHandler<OptInLoyaltyCommand, LoyaltyAccountEnvelope>,
+      ICommandHandler<OptOutLoyaltyCommand, LoyaltyAccountEnvelope>
 {
     public async Task<Result<WalletResponse>> Handle(GetMyWalletQuery request, CancellationToken cancellationToken)
     {
@@ -261,6 +271,33 @@ internal sealed class LoyaltyCustomerHandlers(ILoyaltyRepository loyalty, ILoyal
         var account = await EnsureAsync(request.Email, cancellationToken);
         var (items, total) = await queries.StatementAsync(account.Id, request.Page, request.Limit, cancellationToken);
         return new LoyaltyStatementPage(items, total, request.Page, request.Limit, LoyaltyMapping.Pages(total, request.Limit));
+    }
+
+    public Task<Result<LoyaltyAccountEnvelope>> Handle(OptInLoyaltyCommand request, CancellationToken cancellationToken) =>
+        ChangeParticipationAsync(request.Email, (account, now) => account.OptIn(now), cancellationToken);
+
+    public Task<Result<LoyaltyAccountEnvelope>> Handle(OptOutLoyaltyCommand request, CancellationToken cancellationToken) =>
+        ChangeParticipationAsync(request.Email, (account, now) => account.OptOut(now), cancellationToken);
+
+    /// <summary>Com a linha travada: uma saída concorrente com resgate ou acúmulo não deixa saldo para trás.</summary>
+    private async Task<Result<LoyaltyAccountEnvelope>> ChangeParticipationAsync(string email, Action<LoyaltyAccount, DateTimeOffset> change, CancellationToken cancellationToken)
+    {
+        var normalized = (await EnsureAsync(email, cancellationToken)).Email;
+        var result = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var account = await loyalty.GetForUpdateAsync(normalized, ct);
+            if (account is null)
+            {
+                return Result.Failure<LoyaltyAccount>(LoyaltyErrors.AccountNotFound);
+            }
+
+            change(account, clock.GetUtcNow());
+            loyalty.Track(account);
+            await unitOfWork.SaveChangesAsync(ct);
+            return Result.Success(account);
+        }, cancellationToken);
+
+        return result.IsFailure ? result.Error : new LoyaltyAccountEnvelope(LoyaltyMapping.ToResponse(result.Value));
     }
 
     /// <summary>A carteira nasce na primeira consulta (como o <c>ensure</c> do Nest).</summary>

@@ -55,6 +55,9 @@ public interface IAccessTokenIssuer
 
     /// <summary>Valida o token do 2FA e devolve o usuário, ou null se inválido/vencido.</summary>
     StaffUserId? ReadTwoFactorPending(string pendingToken);
+
+    /// <summary>Ticket de 5 min (<c>purpose=order-realtime</c>) para acompanhar UM pedido em tempo real. Não abre sessão.</summary>
+    string IssueOrderRealtimeTicket(Guid orderId, Guid tenantId);
 }
 
 /// <summary>Resolve a loja a partir do host visitado (subdomínio ou domínio próprio).</summary>
