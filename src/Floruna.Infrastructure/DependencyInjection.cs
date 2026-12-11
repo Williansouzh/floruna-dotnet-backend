@@ -142,6 +142,9 @@ public static class DependencyInjection
         services.AddScoped<IOrderQueries>(sp => sp.GetRequiredService<CommerceQueries>());
         services.AddScoped<IOutboxAdmin, OutboxAdmin>();
 
+        services.AddScoped<Application.Metrics.IMetricsQueries, Metrics.MetricsQueries>();
+        services.AddScoped<Application.Analytics.IAnalyticsQueries, Metrics.AnalyticsQueries>();
+
         // Pagamentos: repositório, cifra de segredos e o gateway com resiliência.
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IRefundRepository, RefundRepository>();

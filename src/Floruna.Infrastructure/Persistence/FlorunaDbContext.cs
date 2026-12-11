@@ -89,6 +89,8 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
 
+    internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();
+
     internal DbSet<Outbox.OutboxMessage> OutboxMessages => Set<Outbox.OutboxMessage>();
 
     internal DbSet<Outbox.OutboxReceipt> OutboxReceipts => Set<Outbox.OutboxReceipt>();

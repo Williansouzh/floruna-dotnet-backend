@@ -34,6 +34,7 @@ internal static class RateLimitingSetup
 {
     public const string AuthPolicy = "auth";
     public const string CheckoutPolicy = "checkout";
+    public const string FunnelPolicy = "funnel";
 
     public static IServiceCollection AddFlorunaRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
@@ -72,6 +73,11 @@ internal static class RateLimitingSetup
                     QueueLimit = 0,
                 });
             });
+
+            // Funil da vitrine: um pageview legítimo dispara vários eventos (Nest: 120 por minuto).
+            options.AddPolicy(FunnelPolicy, http =>
+                RateLimitPartition.GetFixedWindowLimiter($"{http.Request.Headers["x-tenant-host"]}|{http.Connection.RemoteIpAddress}", _ =>
+                    new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
 
         return services;

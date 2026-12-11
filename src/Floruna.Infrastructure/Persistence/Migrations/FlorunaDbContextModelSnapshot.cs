@@ -2450,6 +2450,35 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Floruna.Infrastructure.Persistence.Configurations.FunnelDaily", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Date")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Event")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("event");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint")
+                        .HasColumnName("count");
+
+                    b.HasKey("TenantId", "Date", "Event")
+                        .HasName("pk_funnel_daily");
+
+                    b.ToTable("funnel_daily", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_funnel_daily_count", "count >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Floruna.Infrastructure.Security.LoginAttemptBucket", b =>
                 {
                     b.Property<string>("Key")

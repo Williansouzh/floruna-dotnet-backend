@@ -2813,6 +2813,23 @@
         ],
         "type": "object"
       },
+      "RebuildAnalyticsRequest": {
+        "properties": {
+          "days": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "type": "object"
+      },
       "ReferralResponse": {
         "properties": {
           "code": {
@@ -3468,6 +3485,20 @@
         ],
         "type": "object"
       },
+      "TrackFunnelRequest": {
+        "properties": {
+          "event": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "type": "object"
+      },
       "UpdateLoyaltyProgramRequest": {
         "properties": {
           "allowCashbackWithCoupon": {
@@ -3843,6 +3874,115 @@
   },
   "openapi": "3.1.1",
   "paths": {
+    "/api/v1/analytics/catalog": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "M\u00E9tricas dispon\u00EDveis, contadores e dimens\u00E3o.",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/operational": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "metric",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "S\u00E9rie di\u00E1ria de uma m\u00E9trica operacional (1\u201390 dias); as taxas s\u00E3o calculadas na leitura.",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/rebuild": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RebuildAnalyticsRequest"
+                  }
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RebuildAnalyticsRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RebuildAnalyticsRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Reconstr\u00F3i os \u00FAltimos N dias (padr\u00E3o 7). Aqui as s\u00E9ries s\u00E3o lidas dos fatos, ent\u00E3o \u00E9 idempotente e barato.",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/api/v1/auth/admin/forgot-password": {
       "post": {
         "requestBody": {
@@ -6318,6 +6458,132 @@
         ]
       }
     },
+    "/api/v1/metrics": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Vis\u00E3o consolidada de KPIs (per\u00EDodo em dias, 1\u2013365, padr\u00E3o 30).",
+        "tags": [
+          "Metrics"
+        ]
+      }
+    },
+    "/api/v1/metrics/funnel": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Funil de convers\u00E3o da vitrine nos \u00FAltimos N dias (1\u201390, padr\u00E3o 30).",
+        "tags": [
+          "Metrics"
+        ]
+      }
+    },
+    "/api/v1/metrics/funnel/track": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackFunnelRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackFunnelRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackFunnelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Sink P\u00DABLICO dos eventos de funil da vitrine (agregado, sem PII).",
+        "tags": [
+          "Metrics"
+        ]
+      }
+    },
+    "/api/v1/metrics/revenue-chart": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Faturamento di\u00E1rio dos \u00FAltimos N dias (1\u201390, padr\u00E3o 30). Como no Nest, o corpo \u00E9 \u0060{ data: [...] }\u0060 dentro do envelope.",
+        "tags": [
+          "Metrics"
+        ]
+      }
+    },
     "/api/v1/orders": {
       "get": {
         "parameters": [
@@ -8169,6 +8435,9 @@
   },
   "tags": [
     {
+      "name": "Analytics"
+    },
+    {
       "name": "Auth"
     },
     {
@@ -8215,6 +8484,9 @@
     },
     {
       "name": "Loyalty"
+    },
+    {
+      "name": "Metrics"
     },
     {
       "name": "PaymentSettings"
