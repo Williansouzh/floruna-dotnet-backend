@@ -816,7 +816,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/GiftCard"
+                "$ref": "#/components/schemas/GiftCardRequest"
               }
             ]
           },
@@ -2505,6 +2505,17 @@
           "message": {
             "type": "string"
           },
+          "template": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GiftCardTemplateSnapshot",
+                "description": "C\u00F3pia do modelo escolhido no checkout; \u0060null\u0060 = cart\u00E3o s\u00F3 com texto (pedidos antigos, lojas sem modelos)."
+              }
+            ]
+          },
           "to": {
             "type": "string"
           }
@@ -2513,6 +2524,141 @@
           "message",
           "from",
           "to"
+        ],
+        "type": "object"
+      },
+      "GiftCardRequest": {
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "templateId": {
+            "description": "Modelo de cart\u00E3o da loja. A API copia o modelo para o pedido; um id inexistente ou desligado \u00E9 recusado.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "message",
+          "from",
+          "to",
+          "templateId"
+        ],
+        "type": "object"
+      },
+      "GiftCardTemplateSnapshot": {
+        "description": "O modelo de cart\u00E3o como estava NA COMPRA. C\u00F3pia, e n\u00E3o refer\u00EAncia: a loja pode trocar a foto ou apagar o modelo\namanh\u00E3, e a produ\u00E7\u00E3o de hoje precisa imprimir o que o cliente viu na pr\u00E9via.",
+        "properties": {
+          "backImage": {
+            "type": "string"
+          },
+          "finish": {
+            "description": "\u0060printed\u0060 (a loja imprime) ou \u0060handwritten\u0060 (a florista escreve \u00E0 m\u00E3o).",
+            "type": "string"
+          },
+          "frontImage": {
+            "type": "string"
+          },
+          "heightMm": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "inkColor": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "textBox": {
+            "$ref": "#/components/schemas/GiftCardTextBox"
+          },
+          "widthMm": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "frontImage",
+          "backImage",
+          "finish",
+          "textBox",
+          "inkColor",
+          "widthMm",
+          "heightMm"
+        ],
+        "type": "object"
+      },
+      "GiftCardTextBox": {
+        "description": "Onde a mensagem cabe no verso do cart\u00E3o, em % da largura e da altura.",
+        "properties": {
+          "h": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "w": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "x": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "y": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
         ],
         "type": "object"
       },

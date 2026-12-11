@@ -35,6 +35,7 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
         SavedThemesJson = "[]";
         OrderFieldsJson = "[]";
         MessageTemplatesJson = "[]";
+        GiftCardTemplatesJson = "[]";
     }
 
     private StoreSettings(TenantId tenantId, DateTimeOffset now)
@@ -83,6 +84,9 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
 
     public string MessageTemplatesJson { get; private set; }
 
+    /// <summary>Modelos de cartão do checkout (foto da frente e do verso, área da mensagem). Vazio = cartão só com texto.</summary>
+    public string GiftCardTemplatesJson { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -114,6 +118,14 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
         SavedThemesJson = savedThemesJson ?? SavedThemesJson;
         OrderFieldsJson = orderFieldsJson ?? OrderFieldsJson;
         MessageTemplatesJson = messageTemplatesJson ?? MessageTemplatesJson;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Substitui a lista inteira, já validada e normalizada pela aplicação.</summary>
+    public void ReplaceGiftCardTemplates(string giftCardTemplatesJson, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(giftCardTemplatesJson);
+        GiftCardTemplatesJson = giftCardTemplatesJson;
         UpdatedAt = now;
     }
 }

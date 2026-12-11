@@ -103,7 +103,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         // Snapshots são DOCUMENTOS imutáveis do pedido: jsonb, lidos e gravados junto com ele.
         builder.OwnsOne(o => o.Customer, c => c.ToJson("customer"));
         builder.OwnsOne(o => o.Address, a => a.ToJson("address"));
-        builder.OwnsOne(o => o.GiftCard, g => g.ToJson("gift_card"));
+        builder.OwnsOne(o => o.GiftCard, g =>
+        {
+            g.ToJson("gift_card");
+            g.OwnsOne(c => c.Template, t => t.OwnsOne(x => x.TextBox));
+        });
         builder.OwnsMany(o => o.Items, i => i.ToJson("items"));
         builder.OwnsMany(o => o.History, h => h.ToJson("status_history"));
         builder.OwnsMany(o => o.Payments, p => p.ToJson("payments"));

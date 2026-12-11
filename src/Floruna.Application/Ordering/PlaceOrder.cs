@@ -40,6 +40,7 @@ internal sealed partial class PlaceOrderValidator : AbstractValidator<PlaceOrder
         RuleFor(x => x.Input.Address).NotNull().When(x => x.Input.DeliveryMethod != "retirada").WithMessage("Informe o endereço de entrega.");
         RuleFor(x => x.Input.Address!.ZipCode).Matches(@"^\d{5}-?\d{3}$").When(x => x.Input.Address is not null).WithMessage("CEP inválido. Use o formato 00000-000.");
         RuleFor(x => x.Input.GiftCard!.Message).NotEmpty().MaximumLength(300).When(x => x.Input.GiftCard is not null).WithMessage("A mensagem do cartão deve ter até 300 caracteres.");
+        RuleFor(x => x.Input.GiftCardTemplateId).Must(Settings.GiftCardTemplates.IsValidId).When(x => !string.IsNullOrEmpty(x.Input.GiftCardTemplateId)).WithMessage("Modelo de cartão inválido.");
         RuleFor(x => x.Input.IdempotencyKey).MaximumLength(120);
         RuleFor(x => x.Input.UseCashback).GreaterThanOrEqualTo(0).When(x => x.Input.UseCashback is not null).WithMessage("Cashback inválido.");
     }
@@ -106,6 +107,21 @@ internal sealed class PlaceOrderHandler(
             return resolved.Error;
         }
 
+        // Cartão: o preço é o da loja (como no Nest) e o modelo escolhido é COPIADO para o pedido.
+        var settings = await storeSettings.GetAsync(cancellationToken);
+        var giftCard = input.GiftCard;
+        var giftCardFee = giftCard is null ? 0 : settings?.GiftCardPriceCents ?? StoreSettings.DefaultGiftCardPriceCents;
+        if (giftCard is not null)
+        {
+            var template = Settings.GiftCardTemplates.Resolve(settings?.GiftCardTemplatesJson, input.GiftCardTemplateId);
+            if (template.IsFailure)
+            {
+                return template.Error;
+            }
+
+            giftCard = giftCard with { Template = template.Value };
+        }
+
         // 3. Cupom (pré-checagem; o consumo real é condicional, dentro da transação).
         var now = clock.GetUtcNow();
         Coupon? coupon = null;
@@ -131,12 +147,12 @@ internal sealed class PlaceOrderHandler(
         }
 
         // 4. Fidelidade: desconto do nível, frete grátis e cashback, pela política da loja (RN-34, RN-35).
-        var quote = await loyalty.QuoteAsync(input.CustomerEmail, request.SessionEmail, subtotal, resolved.Value.FeeCents,
+        var quote = await loyalty.QuoteAsync(input.CustomerEmail, request.SessionEmail, subtotal, resolved.Value.FeeCents, giftCardFee,
             benefit.DiscountCents, benefit.FreeShipping, input.UseCashback ?? 0, cancellationToken);
         OrderTotals totals;
         if (quote is null)
         {
-            totals = new OrderTotals(subtotal, benefit.DiscountCents, benefit.FreeShipping ? 0 : resolved.Value.FeeCents, 0);
+            totals = new OrderTotals(subtotal, benefit.DiscountCents, benefit.FreeShipping ? 0 : resolved.Value.FeeCents, giftCardFee);
         }
         else
         {
@@ -146,14 +162,14 @@ internal sealed class PlaceOrderHandler(
                 coupon = null; // o cliente não recebeu nada pelo cupom: não consome uso
             }
 
-            totals = new OrderTotals(subtotal, b.MerchandiseDiscount, b.DeliveryFee, 0, b.CashbackUsed, b.TierDiscount);
+            totals = new OrderTotals(subtotal, b.MerchandiseDiscount, b.DeliveryFee, giftCardFee, b.CashbackUsed, b.TierDiscount);
         }
 
         var orderId = OrderId.New();
         var placed = Order.Place(orderId, new OrderPlacement(
             tenant.Id, input.IdempotencyKey, new CustomerContact(input.CustomerName!.Trim(), input.CustomerPhone!.Trim(), input.CustomerEmail?.Trim().ToLowerInvariant()),
             request.CustomerId, items.Value, totals, method, method == DeliveryMethod.Entrega ? input.Address : null,
-            resolved.Value.Date, resolved.Value.Window, resolved.Value.ZoneId, resolved.Value.Slot?.ScopeZoneId, input.GiftCard, coupon?.Id, coupon?.Code,
+            resolved.Value.Date, resolved.Value.Window, resolved.Value.ZoneId, resolved.Value.Slot?.ScopeZoneId, giftCard, coupon?.Id, coupon?.Code,
             ParseSubstitution(input.SubstitutionMode)), now);
         if (placed.IsFailure)
         {
@@ -163,7 +179,7 @@ internal sealed class PlaceOrderHandler(
         var (order, accessToken) = placed.Value;
 
         // Fila de montagem (D-014): cada item composto vira um trabalho de bancada, com a receita congelada da compra.
-        var plans = await storeSettings.GetAsync(cancellationToken) is { AssemblyQueueEnabled: true }
+        var plans = settings is { AssemblyQueueEnabled: true }
             ? await compositions.ResolveAsync(order.Items, cancellationToken)
             : [];
 

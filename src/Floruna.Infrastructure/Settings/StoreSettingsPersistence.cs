@@ -24,6 +24,7 @@ internal sealed class StoreSettingsConfiguration : IEntityTypeConfiguration<Stor
         builder.Property(s => s.SavedThemesJson).HasColumnType("jsonb").IsRequired();
         builder.Property(s => s.OrderFieldsJson).HasColumnType("jsonb").IsRequired();
         builder.Property(s => s.MessageTemplatesJson).HasColumnType("jsonb").IsRequired();
+        builder.Property(s => s.GiftCardTemplatesJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
         builder.HasOne<Tenant>().WithOne().HasForeignKey<StoreSettings>(s => s.TenantId).OnDelete(DeleteBehavior.Cascade);
     }
 }
