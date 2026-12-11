@@ -37,7 +37,7 @@ internal static class MigrationCli
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
 
-        var nestKey = configuration["NEST_SETTINGS_ENCRYPTION_KEY"] is { Length: > 0 } key ? Convert.FromBase64String(key) : null;
+        var nestKey = configuration["NEST_SETTINGS_ENCRYPTION_KEY"]?.Trim().Trim('"', '\'') is { Length: > 0 } key ? Convert.FromBase64String(key) : null;
         var mongo = new MongoClient(options.MongoUri).GetDatabase(options.MongoDatabase);
         var migrator = new NestTenantMigrator(mongo, scope.ServiceProvider.GetRequiredService<FlorunaDbContext>(),
             scope.ServiceProvider.GetRequiredService<TenantContext>(), scope.ServiceProvider.GetRequiredService<ISecretProtector>(), TimeProvider.System);
@@ -55,7 +55,8 @@ internal static class MigrationCli
 
             // A URI do Mongo pode vir por variável (NEST_MONGODB_URI): na linha de comando ela ficaria visível na
             // lista de processos do servidor. O banco, se omitido, sai do caminho da URI.
-            var uri = Value("--mongo") ?? Environment.GetEnvironmentVariable("NEST_MONGODB_URI");
+            // Valor copiado de um .env pode vir entre aspas (foi o caso da chave do Nest na VPS): tira antes de usar.
+            var uri = (Value("--mongo") ?? Environment.GetEnvironmentVariable("NEST_MONGODB_URI"))?.Trim().Trim('"', '\'');
             var database = Value("--mongo-db") ?? (uri is null ? null : MongoUrl.Create(uri).DatabaseName);
             return uri is not null && database is not null && Value("--tenant") is { } tenant
                 ? new CliArgs(uri, database, tenant, args.Contains("--dry-run"), args.Contains("--replace"), args.Contains("--force"))
