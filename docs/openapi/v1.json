@@ -94,6 +94,35 @@
         ],
         "type": "object"
       },
+      "AppPairingExchangeRequest": {
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "AppPairingResponse": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "AuthResult": {
         "description": "Mesmo formato do \u0060AuthResult\u0060 do Nest: \u0060{ accessToken, user: { id, name, email, role } }\u0060.",
         "properties": {
@@ -169,6 +198,35 @@
           "reserved",
           "available",
           "source"
+        ],
+        "type": "object"
+      },
+      "CapabilityCatalogResponse": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/CapabilityResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "capabilities"
+        ],
+        "type": "object"
+      },
+      "CapabilityResponse": {
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "label"
         ],
         "type": "object"
       },
@@ -276,6 +334,20 @@
           "slug",
           "description",
           "isActive"
+        ],
+        "type": "object"
+      },
+      "ChangeLocaleRequest": {
+        "properties": {
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "locale"
         ],
         "type": "object"
       },
@@ -644,6 +716,73 @@
         ],
         "type": "object"
       },
+      "CouponPerformanceCoupon": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ruleType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "ruleType"
+        ],
+        "type": "object"
+      },
+      "CouponPerformanceResponse": {
+        "description": "Resposta de \u0060GET /coupons/:id/performance\u0060, no formato do Nest (valores em centavos).",
+        "properties": {
+          "coupon": {
+            "$ref": "#/components/schemas/CouponPerformanceCoupon"
+          },
+          "discountGiven": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "revenue": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "uniqueCustomers": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "uses": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "coupon",
+          "uses",
+          "revenue",
+          "discountGiven",
+          "uniqueCustomers"
+        ],
+        "type": "object"
+      },
       "CouponRequest": {
         "properties": {
           "code": {
@@ -951,6 +1090,34 @@
         ],
         "type": "object"
       },
+      "DecidePermissionRequest": {
+        "properties": {
+          "capability": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "capability",
+          "effect",
+          "reason"
+        ],
+        "type": "object"
+      },
       "DeliveryAddress": {
         "properties": {
           "city": {
@@ -1104,6 +1271,31 @@
         ],
         "type": "object"
       },
+      "EffectiveAccessResponse": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/GrantResponse"
+            },
+            "type": "array"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "capabilities",
+          "grants"
+        ],
+        "type": "object"
+      },
       "EventRequest": {
         "properties": {
           "capacity": {
@@ -1248,6 +1440,25 @@
         ],
         "type": "object"
       },
+      "GrantResponse": {
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "effect",
+          "reason"
+        ],
+        "type": "object"
+      },
       "HealthChecksSnapshot": {
         "properties": {
           "database": {
@@ -1375,6 +1586,90 @@
         ],
         "type": "object"
       },
+      "LoyaltyAccountEnvelope": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/LoyaltyAccountResponse"
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "type": "object"
+      },
+      "LoyaltyAccountResponse": {
+        "properties": {
+          "cashbackBalance": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "flowerKinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "optInAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ordersCount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "pointsBalance": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "tierKey": {
+            "type": "string"
+          },
+          "totalSpent": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "cashbackBalance",
+          "pointsBalance",
+          "totalSpent",
+          "ordersCount",
+          "flowerKinds",
+          "tierKey",
+          "optInAt",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "LoyaltyTierDto": {
         "properties": {
           "discountPercent": {
@@ -1427,6 +1722,24 @@
           "minSpent",
           "discountPercent",
           "freeShipping"
+        ],
+        "type": "object"
+      },
+      "MyPermissionsResponse": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "capabilities"
         ],
         "type": "object"
       },
@@ -3156,6 +3469,72 @@
         ],
         "type": "object"
       },
+      "StockDiscrepancyResponse": {
+        "description": "Uma diferen\u00E7a no formato do Nest. No .NET o item de estoque \u00C9 o produto (n\u00E3o h\u00E1 itens nem locais separados), ent\u00E3o\n\u0060inventoryItemId\u0060 repete o \u0060productId\u0060 e \u0060locationId\u0060 \u00E9 null.",
+        "properties": {
+          "actual": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "delta": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "expected": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "inventoryItemId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productId": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "runId",
+          "inventoryItemId",
+          "locationId",
+          "productId",
+          "kind",
+          "expected",
+          "actual",
+          "delta",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "StockMovementResponse": {
         "properties": {
           "by": {
@@ -3232,6 +3611,140 @@
         ],
         "type": "object"
       },
+      "StockReconciliationReport": {
+        "properties": {
+          "stockDiscrepancies": {
+            "items": {
+              "$ref": "#/components/schemas/StockDiscrepancyResponse"
+            },
+            "type": "array"
+          },
+          "stockReconciliationRun": {
+            "$ref": "#/components/schemas/StockReconciliationRunResponse"
+          }
+        },
+        "required": [
+          "stockReconciliationRun",
+          "stockDiscrepancies"
+        ],
+        "type": "object"
+      },
+      "StockReconciliationRunEnvelope": {
+        "properties": {
+          "stockReconciliationRun": {
+            "$ref": "#/components/schemas/StockReconciliationRunResponse"
+          }
+        },
+        "required": [
+          "stockReconciliationRun"
+        ],
+        "type": "object"
+      },
+      "StockReconciliationRunList": {
+        "properties": {
+          "stockReconciliationRuns": {
+            "items": {
+              "$ref": "#/components/schemas/StockReconciliationRunResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "stockReconciliationRuns"
+        ],
+        "type": "object"
+      },
+      "StockReconciliationRunResponse": {
+        "description": "Uma confer\u00EAncia no formato do Nest. \u0060cursor\u0060 e \u0060leaseUntil\u0060 existem l\u00E1 pela varredura em lotes; aqui ficam null.",
+        "properties": {
+          "attempts": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "discrepanciesFound": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "itemsChecked": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "leaseUntil": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "trigger",
+          "requestedBy",
+          "cursor",
+          "itemsChecked",
+          "discrepanciesFound",
+          "attempts",
+          "leaseUntil",
+          "startedAt",
+          "finishedAt",
+          "lastError",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "SubstitutionPolicyBody": {
         "properties": {
           "consentWindowHours": {
@@ -3263,6 +3776,141 @@
           "defaultMode",
           "preapprovedCostTolerancePercent",
           "consentWindowHours"
+        ],
+        "type": "object"
+      },
+      "SubstitutionProposalList": {
+        "properties": {
+          "substitutionProposals": {
+            "items": {
+              "$ref": "#/components/schemas/SubstitutionProposalResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "substitutionProposals"
+        ],
+        "type": "object"
+      },
+      "SubstitutionProposalResponse": {
+        "properties": {
+          "appliedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedBy": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderItemIndex": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "orderMode": {
+            "type": "string"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "originalProductId": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "restockOriginal": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          },
+          "substituteName": {
+            "type": "string"
+          },
+          "substituteProductId": {
+            "type": "string"
+          },
+          "valueDelta": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "valueDeltaPercent": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderItemIndex",
+          "originalProductId",
+          "originalName",
+          "substituteProductId",
+          "substituteName",
+          "quantity",
+          "valueDelta",
+          "valueDeltaPercent",
+          "orderMode",
+          "policyVersion",
+          "state",
+          "expiresAt",
+          "decidedAt",
+          "decidedBy",
+          "reason",
+          "restockOriginal",
+          "createdAt",
+          "appliedAt"
         ],
         "type": "object"
       },
@@ -3854,6 +4502,66 @@
   },
   "openapi": "3.1.1",
   "paths": {
+    "/api/v1/auth/admin/app-pairing": {
+      "post": {
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppPairingResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "QR code do app m\u00F3vel: c\u00F3digo de uso \u00FAnico (2 min) que leva a sess\u00E3o do painel para o app.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/admin/app-pairing/exchange": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AppPairingExchangeRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppPairingExchangeRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppPairingExchangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Troca o QR do app m\u00F3vel pela sess\u00E3o do painel.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/v1/auth/admin/forgot-password": {
       "post": {
         "requestBody": {
@@ -3956,6 +4664,46 @@
           }
         },
         "summary": "Troca o c\u00F3digo de suporte por uma sess\u00E3o de 15 minutos, no host da loja.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/admin/locale": {
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLocaleRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLocaleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLocaleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Define o idioma do painel e reemite a sess\u00E3o com ele (o idioma viaja no JWT).",
         "tags": [
           "Auth"
         ]
@@ -4932,6 +5680,37 @@
             "description": "OK"
           }
         },
+        "tags": [
+          "Coupons"
+        ]
+      }
+    },
+    "/api/v1/coupons/{id}/performance": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponPerformanceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Usos, receita e clientes \u00FAnicos de um cupom (admin).",
         "tags": [
           "Coupons"
         ]
@@ -6215,6 +6994,46 @@
         ]
       }
     },
+    "/api/v1/loyalty/me/opt-in": {
+      "post": {
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyAccountEnvelope"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Adere ao programa de fidelidade.",
+        "tags": [
+          "Loyalty"
+        ]
+      }
+    },
+    "/api/v1/loyalty/me/opt-out": {
+      "post": {
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyAccountEnvelope"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Sai do programa e zera o saldo acumulado.",
+        "tags": [
+          "Loyalty"
+        ]
+      }
+    },
     "/api/v1/loyalty/me/statement": {
       "get": {
         "parameters": [
@@ -6950,6 +7769,25 @@
         ]
       }
     },
+    "/api/v1/permissions/catalog": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityCatalogResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Permissions"
+        ]
+      }
+    },
     "/api/v1/platform/outbox": {
       "get": {
         "parameters": [
@@ -7470,6 +8308,74 @@
         ]
       }
     },
+    "/api/v1/stock/reconciliation-runs": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockReconciliationRunList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "\u00DAltimas confer\u00EAncias da loja.",
+        "tags": [
+          "StockReconciliation"
+        ]
+      },
+      "post": {
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockReconciliationRunEnvelope"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "tags": [
+          "StockReconciliation"
+        ]
+      }
+    },
+    "/api/v1/stock/reconciliation-runs/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockReconciliationReport"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Resultado de uma confer\u00EAncia e suas diferen\u00E7as.",
+        "tags": [
+          "StockReconciliation"
+        ]
+      }
+    },
     "/api/v1/stock/reservations": {
       "get": {
         "responses": {
@@ -7761,6 +8667,35 @@
         "summary": "Publica uma nova vers\u00E3o. As propostas j\u00E1 criadas guardam a vers\u00E3o sob a qual foram decididas.",
         "tags": [
           "SubstitutionPolicy"
+        ]
+      }
+    },
+    "/api/v1/substitutions": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "orderId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstitutionProposalList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Propostas pendentes da loja ou, com \u0060?orderId=\u0060, as de um pedido.",
+        "tags": [
+          "Substitutions"
         ]
       }
     },
@@ -8158,6 +9093,25 @@
         ]
       }
     },
+    "/api/v1/users/me/permissions": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPermissionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Permissions"
+        ]
+      }
+    },
     "/api/v1/users/{id}": {
       "delete": {
         "parameters": [
@@ -8231,6 +9185,122 @@
           "Users"
         ]
       }
+    },
+    "/api/v1/users/{id}/permissions": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveAccessResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Permissions"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/DecidePermissionRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecidePermissionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecidePermissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveAccessResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Permissions"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/permissions/{capability}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "capability",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveAccessResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Permissions"
+        ]
+      }
     }
   },
   "tags": [
@@ -8289,7 +9359,13 @@
       "name": "Payments"
     },
     {
+      "name": "Permissions"
+    },
+    {
       "name": "Stock"
+    },
+    {
+      "name": "StockReconciliation"
     },
     {
       "name": "Substitutions"
