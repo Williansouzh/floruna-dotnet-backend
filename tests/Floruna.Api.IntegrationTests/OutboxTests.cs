@@ -44,7 +44,7 @@ public sealed class OutboxTests(FlorunaApiFactory factory)
 
         (await factory.ForStore(slug).PostAsJsonAsync("/api/v1/orders", Checkout(product, buyer))).StatusCode.ShouldBe(HttpStatusCode.Created);
         await DrainAsync(api);
-        (await mail.WaitForAsync(buyer)).Subject.ShouldBe("Recebemos seu pedido");
+        (await mail.WaitForAsync(buyer)).Subject.ShouldStartWith("✅ Pedido recebido");
 
         // Simula uma réplica que caiu depois de entregar mas antes de marcar como processada.
         await SqlAsync("UPDATE outbox_messages SET state = 'Pending', next_attempt_at = now() WHERE type LIKE '%OrderPlaced' AND state = 'Processed'");

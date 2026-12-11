@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<Ordering.BouquetPolicyReader>();
         services.AddScoped<Ordering.OrderCompositionResolver>();
         services.AddScoped<Payments.PaidOrderCancellation>();
+        services.AddScoped<I18n.IMailTextFactory, I18n.MailTextFactory>();
         services.AddScoped<Integrations.IWebhookDispatcher, Integrations.WebhookDispatcher>();
         services.AddScoped<Payments.PaymentConfirmation>();
         services.AddScoped<Settings.StoreSettingsReader>();

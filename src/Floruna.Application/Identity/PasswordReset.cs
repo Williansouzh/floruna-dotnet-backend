@@ -1,4 +1,5 @@
 using Floruna.Application.Abstractions;
+using Floruna.Application.I18n;
 using Floruna.Application.Messaging;
 using Floruna.Domain.Identity;
 using Floruna.SharedKernel;
@@ -26,6 +27,7 @@ internal sealed class RequestPasswordResetHandler(
     ISingleUseTokenRepository singleUseTokens,
     ICredentialHasher credentialHasher,
     IEmailSender email,
+    IMailTextFactory mailText,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<RequestPasswordResetCommand>
 {
@@ -50,12 +52,13 @@ internal sealed class RequestPasswordResetHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var link = $"{request.ResetBaseUrl.TrimEnd('/')}/admin/recuperar-senha?token={token}";
+        var t = await mailText.CreateAsync(user.Locale, cancellationToken);
         await email.SendAsync(
             new EmailMessage(
                 user.Email.Value,
-                "Redefinição de senha",
-                $"Olá, {user.Name}.\n\nPara criar uma nova senha, acesse:\n{link}\n\n" +
-                "O link vale por 30 minutos e funciona uma única vez. Se não foi você que pediu, ignore este e-mail."),
+                t.T("passwordReset.subject", ("store", t.StoreName)),
+                $"{t.T("passwordReset.greeting", ("name", user.Name))}\n\n{t.T("passwordReset.intro", ("store", t.StoreName))}\n\n" +
+                $"{t.T("passwordReset.action")}: {link}\n\n{t.T("passwordReset.expiry")}"),
             cancellationToken);
 
         return Result.Success();
