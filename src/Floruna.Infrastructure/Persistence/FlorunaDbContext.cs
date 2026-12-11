@@ -97,7 +97,31 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Storefront.StorefrontSettings> StorefrontSettings => Set<Domain.Storefront.StorefrontSettings>();
 
+    public DbSet<Domain.Finance.Supplier> Suppliers => Set<Domain.Finance.Supplier>();
+
+    public DbSet<Domain.Finance.FinancialCategory> FinancialCategories => Set<Domain.Finance.FinancialCategory>();
+
+    public DbSet<Domain.Finance.CashAccount> CashAccounts => Set<Domain.Finance.CashAccount>();
+
+    public DbSet<Domain.Finance.FinancialEntry> FinancialEntries => Set<Domain.Finance.FinancialEntry>();
+
+    public DbSet<Domain.Finance.FinancialSettlement> FinancialSettlements => Set<Domain.Finance.FinancialSettlement>();
+
+    public DbSet<Domain.Finance.PurchaseOrder> PurchaseOrders => Set<Domain.Finance.PurchaseOrder>();
+
+    public DbSet<Domain.Finance.GoodsReceipt> GoodsReceipts => Set<Domain.Finance.GoodsReceipt>();
+
+    public DbSet<Domain.Crm.CustomerReminder> CustomerReminders => Set<Domain.Crm.CustomerReminder>();
+
+    public DbSet<Domain.Commercial.FlowerSubscriptionPlan> SubscriptionPlans => Set<Domain.Commercial.FlowerSubscriptionPlan>();
+
+    public DbSet<Domain.Commercial.FlowerSubscription> FlowerSubscriptions => Set<Domain.Commercial.FlowerSubscription>();
+
+    public DbSet<Domain.Commercial.EventProposal> EventProposals => Set<Domain.Commercial.EventProposal>();
+
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
+
+    internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();
 
     internal DbSet<Outbox.OutboxMessage> OutboxMessages => Set<Outbox.OutboxMessage>();
 
