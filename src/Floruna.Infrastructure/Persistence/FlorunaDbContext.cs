@@ -103,6 +103,12 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Crm.CustomerReminder> CustomerReminders => Set<Domain.Crm.CustomerReminder>();
 
+    public DbSet<Domain.Commercial.FlowerSubscriptionPlan> SubscriptionPlans => Set<Domain.Commercial.FlowerSubscriptionPlan>();
+
+    public DbSet<Domain.Commercial.FlowerSubscription> FlowerSubscriptions => Set<Domain.Commercial.FlowerSubscription>();
+
+    public DbSet<Domain.Commercial.EventProposal> EventProposals => Set<Domain.Commercial.EventProposal>();
+
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
 
     internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();
