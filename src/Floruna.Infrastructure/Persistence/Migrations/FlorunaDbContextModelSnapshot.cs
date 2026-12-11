@@ -2685,6 +2685,67 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Floruna.Domain.Operations.AppLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Context")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("context");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("level");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2001)
+                        .HasColumnType("character varying(2001)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("RequestId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Stack")
+                        .IsRequired()
+                        .HasMaxLength(8001)
+                        .HasColumnType("character varying(8001)")
+                        .HasColumnName("stack");
+
+                    b.Property<string>("TenantSlug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tenant_slug");
+
+                    b.HasKey("Id")
+                        .HasName("pk_app_logs");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_app_logs_created_at");
+
+                    b.HasIndex("Level", "CreatedAt")
+                        .HasDatabaseName("ix_app_logs_level_created_at");
+
+                    b.HasIndex("TenantSlug", "CreatedAt")
+                        .HasDatabaseName("ix_app_logs_tenant_slug_created_at");
+
+                    b.ToTable("app_logs", (string)null);
+                });
+
             modelBuilder.Entity("Floruna.Domain.Ordering.Order", b =>
                 {
                     b.Property<Guid>("Id")

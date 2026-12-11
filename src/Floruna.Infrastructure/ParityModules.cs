@@ -23,6 +23,11 @@ internal static class ParityModules
         services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
         services.AddScoped<Application.Inventory.IInventorySourceQueries, InventorySourceQueries>();
         services.AddScoped<Application.Availability.IAvailabilityStore, Availability.AvailabilityStore>();
+        services.AddSingleton<Application.Operations.OperationalMetrics>();
+        services.AddSingleton<Operations.AppLogSink>();
+        services.AddSingleton<Application.Operations.IAppLogSink>(sp => sp.GetRequiredService<Operations.AppLogSink>());
+        services.AddHostedService(sp => sp.GetRequiredService<Operations.AppLogSink>());
+        services.AddScoped<Application.Operations.IAppLogQueries, Operations.AppLogQueries>();
         return services;
     }
 }

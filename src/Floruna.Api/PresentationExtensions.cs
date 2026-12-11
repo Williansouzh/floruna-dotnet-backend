@@ -63,6 +63,8 @@ internal static class PresentationExtensions
         services.AddTrustedProxies(configuration);
         services.AddObservability(configuration);
         services.AddSingleton<ProcessInfo>();
+        services.AddHttpContextAccessor();
+        services.AddSingleton<ILoggerProvider, AppLogLoggerProvider>();
         services.AddOpenApi("v1");
 
         return services;
@@ -73,6 +75,7 @@ internal static class PresentationExtensions
         // Primeiro de tudo: atrás do ALB, o IP do cliente vem no X-Forwarded-For.
         app.UseForwardedHeaders();
         app.UseMiddleware<RequestContextMiddleware>();
+        app.UseMiddleware<RequestMetricsMiddleware>();
         app.UseExceptionHandler();
 
         // Respostas sem corpo (rota inexistente 404, método 405) ganham o envelope de erro.

@@ -12004,6 +12004,82 @@
         ]
       }
     },
+    "/api/v1/operations/logs": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "Page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Level",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Context",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Tenant",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "Q",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Avisos e erros recentes da API, de todas as lojas, com filtros e pagina\u00E7\u00E3o.",
+        "tags": [
+          "Operations"
+        ]
+      }
+    },
+    "/api/v1/operations/metrics": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "M\u00E9tricas RED do processo da API (contadores reiniciam com o processo).",
+        "tags": [
+          "Operations"
+        ]
+      }
+    },
     "/api/v1/orders": {
       "get": {
         "parameters": [
@@ -15642,6 +15718,9 @@
     },
     {
       "name": "Metrics"
+    },
+    {
+      "name": "Operations"
     },
     {
       "name": "PaymentSettings"
