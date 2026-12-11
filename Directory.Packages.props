@@ -1,5 +1,15 @@
 <Project>
   <!-- Central Package Management: a ÚNICA fonte das versões de pacote. -->
+  <PropertyGroup>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!-- Dependências transitivas fixadas por advisory (NuGetAudit + TreatWarningsAsErrors quebra o build). -->
+  <ItemGroup Label="Security pins">
+    <!-- GHSA-jhxf-6qff-p2jg (CVE-2026-128145): corrigido em 10.0.16. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
   <ItemGroup Label="Application">
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
