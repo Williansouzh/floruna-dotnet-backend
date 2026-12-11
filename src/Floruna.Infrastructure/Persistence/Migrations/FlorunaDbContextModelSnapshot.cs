@@ -1104,6 +1104,10 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("flower_kinds");
 
+                    b.Property<DateTimeOffset?>("OptInAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opt_in_at");
+
                     b.Property<int>("OrdersCount")
                         .HasColumnType("integer")
                         .HasColumnName("orders_count");

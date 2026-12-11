@@ -139,6 +139,60 @@ public sealed class LoyaltyTests(FlorunaApiFactory factory)
     }
 
     [Fact]
+    public async Task Opt_in_records_the_consent_once_and_opt_out_zeroes_the_balance_keeping_the_ledger()
+    {
+        var store = await StoreAsync();
+        await store.EnableAsync(cashbackPercent: 5, minRedemption: 100);
+        var customer = await store.CustomerAsync(Buyer);
+
+        var optIn = await customer.PostAsync("/api/v1/loyalty/me/opt-in", null);
+        optIn.StatusCode.ShouldBe(HttpStatusCode.Created, await optIn.Content.ReadAsStringAsync());
+        string firstConsent;
+        using (var body = await optIn.ReadJsonAsync())
+        {
+            body.Data().GetProperty("account").GetProperty("email").GetString().ShouldBe(Buyer);
+            firstConsent = body.Data().GetProperty("account").GetProperty("optInAt").GetString()!;
+        }
+
+        using (var again = await (await customer.PostAsync("/api/v1/loyalty/me/opt-in", null)).ReadJsonAsync())
+        {
+            again.Data().GetProperty("account").GetProperty("optInAt").GetString().ShouldBe(firstConsent);
+        }
+
+        var accountId = await store.CreditAsync(customer, 800);
+        await store.CreditAsync(customer, 200);
+        (await store.BalanceAsync(customer)).ShouldBe(1_000);
+
+        var optOut = await customer.PostAsync("/api/v1/loyalty/me/opt-out", null);
+        optOut.StatusCode.ShouldBe(HttpStatusCode.Created, await optOut.Content.ReadAsStringAsync());
+        using (var body = await optOut.ReadJsonAsync())
+        {
+            body.Data().GetProperty("account").GetProperty("cashbackBalance").GetInt64().ShouldBe(0);
+            body.Data().GetProperty("account").GetProperty("optInAt").ValueKind.ShouldBe(JsonValueKind.Null);
+        }
+
+        (await store.BalanceAsync(customer)).ShouldBe(0);
+        using var liability = await (await store.Admin.GetAsync("/api/v1/loyalty/liability")).ReadJsonAsync();
+        liability.Data().GetProperty("cashbackCents").GetInt64().ShouldBe(0);
+        // O razão é append-only: os créditos continuam lá, com as baixas da saída somando zero.
+        (await ScalarAsync($"SELECT count(*) FROM loyalty_entries WHERE account_id = {accountId}")).ShouldBe(4);
+        (await ScalarAsync($"SELECT coalesce(sum(amount), 0) FROM loyalty_entries WHERE account_id = {accountId}")).ShouldBe(0);
+
+        // Sair de novo, sem saldo, não escreve nada.
+        (await customer.PostAsync("/api/v1/loyalty/me/opt-out", null)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await ScalarAsync($"SELECT count(*) FROM loyalty_entries WHERE account_id = {accountId}")).ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task Only_a_logged_in_customer_can_opt_in_or_out()
+    {
+        var store = await StoreAsync();
+
+        (await store.Shopper.PostAsync("/api/v1/loyalty/me/opt-in", null)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await store.Admin.PostAsync("/api/v1/loyalty/me/opt-out", null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Expired_cashback_cannot_be_used_and_the_job_writes_it_off()
     {
         var store = await StoreAsync();

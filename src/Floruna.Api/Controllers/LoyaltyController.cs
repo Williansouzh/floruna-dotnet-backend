@@ -94,4 +94,20 @@ public sealed class LoyaltyController(ISender sender) : ApiController
         ArgumentNullException.ThrowIfNull(query);
         return FromResult(await sender.Send(new GetMyStatementQuery(User.FindFirstValue("email") ?? string.Empty, query.SafePage, query.SafeLimit), cancellationToken), Ok);
     }
+
+    /// <summary>Adere ao programa de fidelidade.</summary>
+    [HttpPost("me/opt-in")]
+    [Authorize(Roles = Roles.Customer)]
+    [ProducesResponseType<LoyaltyAccountEnvelope>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> OptIn(CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new OptInLoyaltyCommand(User.FindFirstValue("email") ?? string.Empty), cancellationToken), CreatedAccount);
+
+    /// <summary>Sai do programa e zera o saldo acumulado.</summary>
+    [HttpPost("me/opt-out")]
+    [Authorize(Roles = Roles.Customer)]
+    [ProducesResponseType<LoyaltyAccountEnvelope>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> OptOut(CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new OptOutLoyaltyCommand(User.FindFirstValue("email") ?? string.Empty), cancellationToken), CreatedAccount);
+
+    private ObjectResult CreatedAccount(LoyaltyAccountEnvelope envelope) => StatusCode(StatusCodes.Status201Created, envelope);
 }
