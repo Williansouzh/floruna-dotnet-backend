@@ -3,11 +3,12 @@
 Gerado por `tools/api_parity.py` a partir dos dois `openapi.json` (método + caminho; parâmetros normalizados).
 Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a API .NET no BFF.
 
-**Cobertura geral: 164 de 282 operações do Nest (58%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
+**Cobertura geral: 189 de 282 operações do Nest (67%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
 
 | Módulo | Nest | Já no .NET | % | Situação |
 |---|---:|---:|---:|---|
 | `auth` | 13 | 13 | 100% | pronto para rotear |
+| `billing` | 6 | 6 | 100% | pronto para rotear |
 | `cash-sessions` | 5 | 5 | 100% | pronto para rotear |
 | `categories` | 6 | 6 | 100% | pronto para rotear |
 | `collections` | 8 | 8 | 100% | pronto para rotear |
@@ -28,20 +29,21 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `pickup-points` | 5 | 5 | 100% | pronto para rotear |
 | `products` | 6 | 6 | 100% | pronto para rotear |
 | `reviews` | 11 | 11 | 100% | pronto para rotear |
+| `settings` | 3 | 3 | 100% | pronto para rotear |
 | `showcase` | 5 | 5 | 100% | pronto para rotear |
 | `stock` | 13 | 13 | 100% | pronto para rotear |
+| `storage` | 2 | 2 | 100% | pronto para rotear |
 | `storefront-stats` | 1 | 1 | 100% | pronto para rotear |
 | `substitution-policy` | 2 | 2 | 100% | pronto para rotear |
+| `tenants` | 20 | 20 | 100% | pronto para rotear |
 | `users` | 9 | 9 | 100% | pronto para rotear |
 | `campaigns` | 8 | 7 | 87% | parcial |
 | `substitutions` | 5 | 4 | 80% | parcial |
 | `orders` | 13 | 10 | 76% | parcial |
-| `tenants` | 20 | 6 | 30% | parcial |
 | `analytics` | 3 | 0 | 0% | não portado |
 | `assembly-jobs` | 6 | 0 | 0% | não portado |
 | `audit` | 1 | 0 | 0% | não portado |
 | `availability` | 1 | 0 | 0% | não portado |
-| `billing` | 6 | 0 | 0% | não portado |
 | `commercial` | 8 | 0 | 0% | não portado |
 | `compositions` | 6 | 0 | 0% | não portado |
 | `crm` | 3 | 0 | 0% | não portado |
@@ -57,8 +59,6 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `notification-templates` | 3 | 0 | 0% | não portado |
 | `operations` | 2 | 0 | 0% | não portado |
 | `privacy` | 4 | 0 | 0% | não portado |
-| `settings` | 3 | 0 | 0% | não portado |
-| `storage` | 2 | 0 | 0% | não portado |
 | `whatsapp` | 3 | 0 | 0% | não portado |
 
 ## Operações do Nest ainda ausentes nos módulos parciais
@@ -80,25 +80,6 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 - `POST /api/v1/orders/{}/bouquet-previews`
 - `POST /api/v1/orders/{}/bouquet-previews/decision`
 - `POST /api/v1/orders/{}/bouquet-previews/release`
-
-</details>
-
-<details><summary><code>tenants</code>: 14 faltando</summary>
-
-- `GET /api/v1/tenants`
-- `GET /api/v1/tenants/current`
-- `GET /api/v1/tenants/custom-domains`
-- `PATCH /api/v1/tenants/me`
-- `DELETE /api/v1/tenants/me/go-live`
-- `GET /api/v1/tenants/me/go-live`
-- `POST /api/v1/tenants/me/go-live`
-- `POST /api/v1/tenants/me/onboarding/copy`
-- `GET /api/v1/tenants/public-stats`
-- `GET /api/v1/tenants/tls-allowed`
-- `DELETE /api/v1/tenants/{}`
-- `PATCH /api/v1/tenants/{}`
-- `GET /api/v1/tenants/{}/users`
-- `PATCH /api/v1/tenants/{}/users/{}/password`
 
 </details>
 

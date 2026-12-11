@@ -17,6 +17,9 @@ internal sealed class TenantRepository(FlorunaDbContext db) : ITenantRepository
     public Task<Tenant?> GetByIdAsync(TenantId id, CancellationToken cancellationToken) =>
         db.Tenants.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
 
+    public Task<Tenant?> GetBySubscriptionIdAsync(string subscriptionId, CancellationToken cancellationToken) =>
+        db.Tenants.FirstOrDefaultAsync(t => t.SubscriptionId == subscriptionId, cancellationToken);
+
     public Task<bool> IsDomainVerifiedByAnotherAsync(string domain, TenantId except, CancellationToken cancellationToken) =>
         db.Tenants.AnyAsync(t => t.CustomDomain == domain && t.CustomDomainVerified && t.Id != except, cancellationToken);
 }

@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Floruna.Domain.Platform;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Floruna.Infrastructure.Persistence.Configurations;
@@ -10,6 +12,14 @@ namespace Floruna.Infrastructure.Persistence.Configurations;
 /// </summary>
 internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
+    private static readonly JsonSerializerOptions ProfileJson = new(JsonSerializerDefaults.Web);
+
+    private static StoreProfile ReadProfile(string json)
+    {
+        var read = JsonSerializer.Deserialize<StoreProfile>(json, ProfileJson);
+        return read is null ? StoreProfile.Empty : read with { Occasions = read.Occasions ?? [], Region = read.Region ?? string.Empty };
+    }
+
     public void Configure(EntityTypeBuilder<Tenant> builder)
     {
         builder.ToTable("tenants");
@@ -35,5 +45,34 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
         builder.Property(t => t.TimeZone).HasMaxLength(64).IsRequired();
         builder.Property(t => t.Locale).HasMaxLength(10).IsRequired();
+
+        builder.Property(t => t.SupportedLocales)
+            .HasConversion(
+                list => string.Join(',', list),
+                text => text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                new ValueComparer<IReadOnlyList<string>>(
+                    (a, b) => a!.SequenceEqual(b!),
+                    list => list.Aggregate(0, (hash, item) => HashCode.Combine(hash, item)),
+                    list => list.ToList()))
+            .HasMaxLength(64)
+            .IsRequired();
+
+        // Perfil do onboarding: documento pequeno e sem consulta própria, guardado como JSON em texto.
+        builder.Property(t => t.Profile)
+            .HasConversion(
+                profile => JsonSerializer.Serialize(profile, ProfileJson),
+                json => ReadProfile(json),
+                new ValueComparer<StoreProfile>(
+                    (a, b) => JsonSerializer.Serialize(a, ProfileJson) == JsonSerializer.Serialize(b, ProfileJson),
+                    profile => JsonSerializer.Serialize(profile, ProfileJson).GetHashCode(StringComparison.Ordinal),
+                    profile => ReadProfile(JsonSerializer.Serialize(profile, ProfileJson))))
+            .HasColumnType("text")
+            .IsRequired();
+
+        builder.Property(t => t.SubscriptionId).HasMaxLength(64);
+        builder.Property(t => t.PendingPlan).HasMaxLength(16);
+        // Cobertura de /tenants/public-stats e das listagens por data de publicação.
+        builder.HasIndex(t => t.GoLiveAt);
+        builder.HasIndex(t => t.SubscriptionId).HasFilter("subscription_id IS NOT NULL");
     }
 }
