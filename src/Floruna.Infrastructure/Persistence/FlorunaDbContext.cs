@@ -101,6 +101,8 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Finance.GoodsReceipt> GoodsReceipts => Set<Domain.Finance.GoodsReceipt>();
 
+    public DbSet<Domain.Crm.CustomerReminder> CustomerReminders => Set<Domain.Crm.CustomerReminder>();
+
     internal DbSet<Configurations.DeliverySlotUsage> DeliverySlotUsage => Set<Configurations.DeliverySlotUsage>();
 
     internal DbSet<Configurations.FunnelDaily> FunnelDaily => Set<Configurations.FunnelDaily>();
