@@ -49,10 +49,12 @@ internal sealed class StorefrontStore(FlorunaDbContext db) : IStorefrontStore
     public async Task<(int Count, decimal Average)> ProductStatsAsync(Guid productId, CancellationToken cancellationToken) =>
         await StatsAsync(db.Reviews.Where(r => r.ProductId == productId && r.IsApproved), cancellationToken);
 
-    public async Task<IReadOnlyList<OccasionFacet>> OccasionFacetsAsync(Guid productId, CancellationToken cancellationToken) =>
-        await db.Reviews.AsNoTracking().Where(r => r.ProductId == productId && r.IsApproved && r.Occasion != string.Empty)
-            .GroupBy(r => r.Occasion).Select(g => new OccasionFacet(g.Key, g.Count()))
-            .OrderByDescending(f => f.Count).ThenBy(f => f.Occasion).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<OccasionFacet>> OccasionFacetsAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        var rows = await db.Reviews.AsNoTracking().Where(r => r.ProductId == productId && r.IsApproved && r.Occasion != string.Empty)
+            .GroupBy(r => r.Occasion).Select(g => new { Occasion = g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        return [.. rows.OrderByDescending(f => f.Count).ThenBy(f => f.Occasion, StringComparer.Ordinal).Select(f => new OccasionFacet(f.Occasion, f.Count))];
+    }
 
     public async Task<(IReadOnlyList<Review> Items, int Total)> ModerationListAsync(bool approved, int page, int limit, CancellationToken cancellationToken)
     {
