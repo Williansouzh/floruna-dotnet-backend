@@ -1,5 +1,6 @@
 using Floruna.Api.Security;
 using Floruna.Application.Fiscal;
+using Floruna.Application.Integrations;
 using Floruna.Application.Storefront;
 using Floruna.SharedKernel;
 using Microsoft.AspNetCore.Hosting;
@@ -55,6 +56,7 @@ public sealed class FlorunaApiFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>());
+            services.AddSingleton<FakeWebhookTransport>().AddSingleton<IWebhookTransport>(sp => sp.GetRequiredService<FakeWebhookTransport>());
             services.AddSingleton<FakeCampaignCopyGenerator>().AddSingleton<ICampaignCopyGenerator>(sp => sp.GetRequiredService<FakeCampaignCopyGenerator>());
         });
     }
@@ -99,3 +101,32 @@ public sealed class FakeCampaignCopyGenerator : ICampaignCopyGenerator
             : new CampaignCopy("Título", "Subtítulo", "Ver presentes", "Faixa", "Coleção"));
     }
 }
+
+/// <summary>Transporte de webhooks falso: guarda cada requisição e responde pelo <see cref="Responder"/> (padrão 200). Nenhuma chamada de rede.</summary>
+public sealed class FakeWebhookTransport : IWebhookTransport
+{
+    private readonly object _lock = new();
+    private readonly List<SentWebhook> _requests = [];
+
+    public Func<Uri, WebhookTransportResponse> Responder { get; set; } = _ => new WebhookTransportResponse(200, "ok");
+
+    public IReadOnlyList<SentWebhook> To(string url)
+    {
+        lock (_lock)
+        {
+            return [.. _requests.Where(r => r.Url.ToString() == url)];
+        }
+    }
+
+    public Task<WebhookTransportResponse> PostAsync(Uri url, string body, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            _requests.Add(new SentWebhook(url, body, headers));
+        }
+
+        return Task.FromResult(Responder(url));
+    }
+}
+
+public sealed record SentWebhook(Uri Url, string Body, IReadOnlyDictionary<string, string> Headers);

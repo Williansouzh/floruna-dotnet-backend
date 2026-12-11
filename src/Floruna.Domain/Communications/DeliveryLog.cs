@@ -168,6 +168,62 @@ public sealed class WebhookDelivery : AggregateRoot<Guid>, ITenantOwned
 
     public static WebhookDelivery Create(TenantId tenantId, Guid subscriptionId, string eventType, string eventId, string payloadJson, DateTimeOffset now) =>
         new(tenantId, subscriptionId, eventType, eventId, payloadJson, now);
+
+    /// <summary>Tentativas até desistir (a fila de mortas).</summary>
+    public const int MaxAttempts = 6;
+
+    public const int MaxError = 300;
+
+    private static readonly TimeSpan BaseBackoff = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromHours(1);
+
+    /// <summary>Espera antes da próxima tentativa: 30 s · 2ⁿ⁻¹, teto de 1 h.</summary>
+    public static TimeSpan BackoffOf(int attempts)
+    {
+        var factor = Math.Pow(2, Math.Max(0, attempts - 1));
+        return TimeSpan.FromSeconds(Math.Min(MaxBackoff.TotalSeconds, BaseBackoff.TotalSeconds * factor));
+    }
+
+    public void MarkDelivered(int statusCode, DateTimeOffset now)
+    {
+        State = DeliveryStates.Delivered;
+        StatusCode = statusCode;
+        DeliveredAt = now;
+        LeaseUntil = null;
+        LastError = string.Empty;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Registra a falha e agenda a próxima tentativa. Devolve <c>true</c> quando esgotou as tentativas (foi para a fila de mortas).</summary>
+    public bool MarkFailed(string error, int? statusCode, DateTimeOffset now)
+    {
+        var dead = Attempts >= MaxAttempts;
+        State = dead ? DeliveryStates.Dead : DeliveryStates.Failed;
+        LastError = Truncate(error);
+        StatusCode = statusCode;
+        NextAttemptAt = now + BackoffOf(Attempts);
+        LeaseUntil = null;
+        UpdatedAt = now;
+        if (dead)
+        {
+            Raise(new WebhookDeadLettered(Id, SubscriptionId, TenantId, EventType, EventId, Attempts, LastError, now));
+        }
+
+        return dead;
+    }
+
+    /// <summary>Assinatura removida ou desativada: não há para quem entregar.</summary>
+    public void MarkDead(string reason, DateTimeOffset now)
+    {
+        State = DeliveryStates.Dead;
+        LastError = Truncate(reason);
+        StatusCode = null;
+        NextAttemptAt = now;
+        LeaseUntil = null;
+        UpdatedAt = now;
+    }
+
+    private static string Truncate(string value) => value.Length > MaxError ? value[..MaxError] : value;
 }
 
 /// <summary>
@@ -224,3 +280,7 @@ public sealed class DeliveryAttempt : Entity<Guid>, ITenantOwned
         TenantId tenantId, string targetType, Guid targetId, int attempt, string outcome, int? statusCode, string? detail, int durationMs, DateTimeOffset now) =>
         new(tenantId, targetType, targetId, attempt, outcome, statusCode, detail ?? string.Empty, durationMs, now);
 }
+
+/// <summary>Uma entrega esgotou as tentativas. Não é propagada aos webhooks (entregar o resultado de uma entrega não teria fim).</summary>
+public sealed record WebhookDeadLettered(Guid DeliveryId, Guid SubscriptionId, TenantId TenantId, string EventType, string SourceEventId, int Attempts, string Error, DateTimeOffset OccurredAt)
+    : DomainEvent(OccurredAt);

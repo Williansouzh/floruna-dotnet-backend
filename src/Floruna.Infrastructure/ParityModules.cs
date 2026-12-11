@@ -39,6 +39,15 @@ internal static class ParityModules
         services.AddScoped<Application.Fiscal.IFiscalRepository, Fiscal.FiscalRepository>();
         services.AddOptions<Fiscal.FiscalProviderOptions>().BindConfiguration(Fiscal.FiscalProviderOptions.SectionName);
         services.AddHttpClient<Application.Fiscal.IFiscalProvider, Fiscal.HttpFiscalProvider>(http => http.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<Application.Integrations.IWebhookDeliveryStore, Integrations.WebhookDeliveryStore>();
+        services.AddHttpClient<Application.Integrations.IWebhookTransport, Integrations.HttpWebhookTransport>(http => http.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                ConnectCallback = Integrations.HttpWebhookTransport.ConnectToPublicAddressAsync,
+            });
+        services.AddSingleton<Integrations.WebhookDispatchJob>();
+        services.AddHostedService(sp => sp.GetRequiredService<Integrations.WebhookDispatchJob>());
         return services;
     }
 }
