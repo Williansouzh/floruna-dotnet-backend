@@ -1,5 +1,6 @@
 using Floruna.Api.Security;
 using Floruna.Application.Fiscal;
+using Floruna.Application.Storefront;
 using Floruna.SharedKernel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -51,7 +52,11 @@ public sealed class FlorunaApiFactory : WebApplicationFactory<Program>, IAsyncLi
             services.AddControllers().AddApplicationPart(typeof(ContractProbeController).Assembly));
 
         // Nenhuma chamada externa de verdade nos testes: o provedor fiscal é um falso, observável pelo teste.
-        builder.ConfigureTestServices(services => services.AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>()));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>());
+            services.AddSingleton<FakeCampaignCopyGenerator>().AddSingleton<ICampaignCopyGenerator>(sp => sp.GetRequiredService<FakeCampaignCopyGenerator>());
+        });
     }
 }
 
@@ -76,5 +81,21 @@ public sealed class FakeFiscalProvider : IFiscalProvider
     {
         Cancellations.Add((providerId, reason));
         return Task.FromResult(Fail ? Result.Failure(Error.Upstream("FISCAL_PROVIDER_ERROR", "Provedor recusou.")) : Result.Success());
+    }
+}
+
+/// <summary>IA falsa de textos de campanha: guarda o que recebeu e pode simular a plataforma sem credencial.</summary>
+public sealed class FakeCampaignCopyGenerator : ICampaignCopyGenerator
+{
+    public List<CampaignCopyInput> Calls { get; } = [];
+
+    public bool Unavailable { get; set; }
+
+    public Task<Result<CampaignCopy>> GenerateAsync(CampaignCopyInput input, CancellationToken cancellationToken)
+    {
+        Calls.Add(input);
+        return Task.FromResult<Result<CampaignCopy>>(Unavailable
+            ? Error.Unavailable("INTERNAL_ERROR", "Geração de textos por IA não está disponível.")
+            : new CampaignCopy("Título", "Subtítulo", "Ver presentes", "Faixa", "Coleção"));
     }
 }

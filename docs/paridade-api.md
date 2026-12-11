@@ -3,7 +3,7 @@
 Gerado por `tools/api_parity.py` a partir dos dois `openapi.json` (método + caminho; parâmetros normalizados).
 Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a API .NET no BFF.
 
-**Cobertura geral: 281 de 282 operações do Nest (100%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
+**Cobertura geral: 282 de 282 operações do Nest (100%).** A API .NET tem 7 operações que o Nest não tem (rotas novas ou desvios documentados nas ADRs).
 
 | Módulo | Nest | Já no .NET | % | Situação |
 |---|---:|---:|---:|---|
@@ -13,6 +13,7 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `auth` | 13 | 13 | 100% | pronto para rotear |
 | `availability` | 1 | 1 | 100% | pronto para rotear |
 | `billing` | 6 | 6 | 100% | pronto para rotear |
+| `campaigns` | 8 | 8 | 100% | pronto para rotear |
 | `cash-sessions` | 5 | 5 | 100% | pronto para rotear |
 | `categories` | 6 | 6 | 100% | pronto para rotear |
 | `collections` | 8 | 8 | 100% | pronto para rotear |
@@ -59,15 +60,10 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 | `tenants` | 20 | 20 | 100% | pronto para rotear |
 | `users` | 9 | 9 | 100% | pronto para rotear |
 | `whatsapp` | 3 | 3 | 100% | pronto para rotear |
-| `campaigns` | 8 | 7 | 87% | parcial |
 
 ## Operações do Nest ainda ausentes nos módulos parciais
 
-<details><summary><code>campaigns</code>: 1 faltando</summary>
-
-- `POST /api/v1/campaigns/copy`
-
-</details>
+Nenhuma: todas as 282 operações do Nest têm rota no .NET.
 
 ## Só na API .NET
 
@@ -80,6 +76,8 @@ Guia do Strangler Fig: um módulo com 100% pode ter o tráfego roteado para a AP
 - `GET /api/v1/substitutions/{}`
 
 ## O que ficou de fora nos módulos de comunicação, integrações e fiscal
+
+- **campaigns**: `POST /campaigns/copy` portado com a IA atrás de `ICampaignCopyGenerator` (adaptador Anthropic, `Ai:AnthropicApiKey`; sem chave responde 503 como o Nest). Limite de 10 por minuto por loja e IP (o Nest limitava por IP).
 
 - **integrations**: o `WebhookSubscription` espelha a configuração, mas o despachante de entrega (assinatura HMAC, tentativas, atualização de `lastDeliveryAt`/`endpointState`) não foi portado; o `WebhookDelivery` do .NET segue só como log. Desvio: reativar o webhook volta o estado para `healthy` (o Nest só voltava na primeira entrega).
 - **fiscal**: portados perfil, retry e cancel. Não foram portados o worker de emissão (outbox `fiscal.emit` + chamada `emit` ao provedor; após o retry o documento fica `pendente`) nem a checagem "N produto(s) ativo(s) sem tributação completa", porque o `Product` do .NET não tem campos fiscais. O cancelamento usa `IFiscalProvider` (HTTP neutro, `Fiscal:ProviderUrl`/`Fiscal:ProviderToken`); sem configuração responde 503.
