@@ -22,6 +22,7 @@ internal sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
         builder.Property(c => c.AccentColor).HasMaxLength(7).IsRequired();
         builder.Property(c => c.AnnouncementText).HasMaxLength(160).IsRequired();
         builder.Property(c => c.CollectionTitle).HasMaxLength(120).IsRequired();
+        builder.Property(c => c.Layout).HasMaxLength(20).IsRequired().HasDefaultValue(CampaignLayouts.Default);
         builder.Ignore(c => c.ProductIds);
         builder.Property<List<Guid>>("_productIds").HasColumnName("product_ids").IsRequired(); // uuid[]: a ordem curada importa
         builder.HasIndex(c => new { c.TenantId, c.Slug }).IsUnique();

@@ -5389,6 +5389,14 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("hero_title");
 
+                    b.Property<string>("Layout")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("padrao")
+                        .HasColumnName("layout");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)

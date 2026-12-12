@@ -15,14 +15,15 @@ namespace Floruna.Application.Storefront;
 public sealed record CampaignResponse(
     string Id, string Name, string Slug, bool Published, string StartsAt, string EndsAt, string HeroTitle, string HeroSubtitle,
     string HeroImage, string CtaLabel, string CtaHref, string AccentColor, string AnnouncementText, bool ShowCountdown,
-    string CollectionTitle, IReadOnlyList<string> ProductIds, string CreatedAt, string UpdatedAt, string State, bool IsActiveNow)
+    string CollectionTitle, IReadOnlyList<string> ProductIds, string CreatedAt, string UpdatedAt, string State, bool IsActiveNow,
+    string Layout)
 {
     public static CampaignResponse From(Campaign c, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(c);
         return new(c.Id.ToString(), c.Name, c.Slug, c.Published, CatalogMapping.Iso(c.StartsAt), CatalogMapping.Iso(c.EndsAt), c.HeroTitle,
             c.HeroSubtitle, c.HeroImage, c.CtaLabel, c.CtaHref, c.AccentColor, c.AnnouncementText, c.ShowCountdown, c.CollectionTitle,
-            [.. c.ProductIds.Select(id => id.ToString())], CatalogMapping.Iso(c.CreatedAt), CatalogMapping.Iso(c.UpdatedAt), c.State(now), c.IsActiveNow(now));
+            [.. c.ProductIds.Select(id => id.ToString())], CatalogMapping.Iso(c.CreatedAt), CatalogMapping.Iso(c.UpdatedAt), c.State(now), c.IsActiveNow(now), c.Layout);
     }
 }
 
@@ -36,7 +37,7 @@ public sealed record ActiveCampaignResponse(CampaignResponse? Campaign, IReadOnl
 public sealed record CampaignInput(
     string? Name, string? Slug, bool? Published, string? StartsAt, string? EndsAt, string? HeroTitle, string? HeroSubtitle, string? HeroImage,
     string? CtaLabel, string? CtaHref, string? AccentColor, string? AnnouncementText, bool? ShowCountdown, string? CollectionTitle,
-    IReadOnlyList<string>? ProductIds);
+    IReadOnlyList<string>? ProductIds, string? Layout = null);
 
 public sealed record GetActiveCampaignQuery : IQuery<ActiveCampaignResponse>;
 
@@ -69,6 +70,8 @@ internal abstract partial class CampaignInputValidatorBase : AbstractValidator<C
         RuleFor(x => x.AccentColor).Matches(HexColor()).When(x => !string.IsNullOrEmpty(x.AccentColor)).WithMessage("accentColor deve ser uma cor hexadecimal.");
         RuleFor(x => x.AnnouncementText).MaximumLength(160);
         RuleFor(x => x.CollectionTitle).MaximumLength(120);
+        RuleFor(x => x.Layout).Must(CampaignLayouts.IsValid).When(x => x.Layout is not null)
+            .WithMessage($"layout deve ser um de: {string.Join(", ", CampaignLayouts.All)}.");
         RuleFor(x => x.ProductIds).Must(ids => ids!.Count <= 48).When(x => x.ProductIds is not null).WithMessage("productIds aceita no máximo 48 itens.");
         RuleForEach(x => x.ProductIds).Must(id => Guid.TryParse(id, out _)).WithMessage("productIds deve conter ids de produto válidos.");
     }
@@ -223,7 +226,8 @@ internal sealed class CampaignHandlers(IStorefrontStore store, ICatalogQueries c
             i.CtaHref ?? current?.CtaHref ?? string.Empty, i.AccentColor ?? current?.AccentColor ?? string.Empty,
             i.AnnouncementText ?? current?.AnnouncementText ?? string.Empty, i.ShowCountdown ?? current?.ShowCountdown ?? false,
             i.CollectionTitle ?? current?.CollectionTitle ?? string.Empty,
-            i.ProductIds is null ? current?.ProductIds ?? [] : [.. i.ProductIds.Select(Guid.Parse)]);
+            i.ProductIds is null ? current?.ProductIds ?? [] : [.. i.ProductIds.Select(Guid.Parse)],
+            i.Layout ?? current?.Layout ?? CampaignLayouts.Default);
     }
 
     private static DateTimeOffset? Date(string? value) =>

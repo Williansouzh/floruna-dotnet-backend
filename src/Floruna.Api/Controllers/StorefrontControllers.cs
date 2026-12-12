@@ -12,10 +12,10 @@ namespace Floruna.Api.Controllers;
 public sealed record CampaignRequest(
     string? Name, string? Slug, bool? Published, string? StartsAt, string? EndsAt, string? HeroTitle, string? HeroSubtitle, string? HeroImage,
     string? CtaLabel, string? CtaHref, string? AccentColor, string? AnnouncementText, bool? ShowCountdown, string? CollectionTitle,
-    IReadOnlyList<string>? ProductIds)
+    IReadOnlyList<string>? ProductIds, string? Layout = null)
 {
     public CampaignInput ToInput() => new(Name, Slug, Published, StartsAt, EndsAt, HeroTitle, HeroSubtitle, HeroImage, CtaLabel, CtaHref,
-        AccentColor, AnnouncementText, ShowCountdown, CollectionTitle, ProductIds);
+        AccentColor, AnnouncementText, ShowCountdown, CollectionTitle, ProductIds, Layout);
 }
 
 public sealed record CampaignCopyRequest(string? Name);

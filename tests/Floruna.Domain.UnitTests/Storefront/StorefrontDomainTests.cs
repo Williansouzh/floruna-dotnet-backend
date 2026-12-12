@@ -21,6 +21,48 @@ public sealed class CampaignTests
     }
 
     [Fact]
+    public void Layout_defaults_to_padrao_so_existing_campaigns_do_not_change()
+    {
+        var campaign = Campaign.Create(TenantId.New(), Spec(), Now).Value;
+
+        campaign.Layout.ShouldBe(CampaignLayouts.Default);
+        campaign.Layout.ShouldBe("padrao");
+    }
+
+    [Fact]
+    public void Layout_em_flor_is_accepted_on_create_and_update()
+    {
+        var campaign = Campaign.Create(TenantId.New(), Spec() with { Layout = CampaignLayouts.EmFlor }, Now).Value;
+        campaign.Layout.ShouldBe("em_flor");
+
+        campaign.Update(Spec() with { Layout = CampaignLayouts.Default }, Now).IsSuccess.ShouldBeTrue();
+        campaign.Layout.ShouldBe("padrao");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("EM_FLOR")]
+    [InlineData("imersivo")]
+    public void Unknown_layout_is_rejected(string layout)
+    {
+        var failed = Campaign.Create(TenantId.New(), Spec() with { Layout = layout }, Now);
+
+        failed.IsFailure.ShouldBeTrue();
+        failed.Error.ShouldBe(Campaign.InvalidLayout);
+    }
+
+    [Fact]
+    public void A_rejected_layout_leaves_the_campaign_untouched()
+    {
+        var campaign = Campaign.Create(TenantId.New(), Spec() with { Layout = CampaignLayouts.EmFlor }, Now).Value;
+
+        campaign.Update(Spec(name: "Outro nome") with { Layout = "nope" }, Now).IsFailure.ShouldBeTrue();
+
+        campaign.Layout.ShouldBe("em_flor");
+        campaign.Name.ShouldBe("Dia das Mães 2026");
+    }
+
+    [Fact]
     public void End_must_be_after_start()
     {
         var failed = Campaign.Create(TenantId.New(), Spec() with { EndsAt = Now.AddDays(-1), StartsAt = Now.AddDays(-1) }, Now);

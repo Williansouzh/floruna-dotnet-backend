@@ -12,10 +12,25 @@ public static class CampaignStates
     public const string Ended = "ended";
 }
 
+/// <summary>
+/// Como o banner da campanha é desenhado na vitrine. <c>padrao</c> é o banner de sempre (e o que toda campanha
+/// anterior continua usando); <c>em_flor</c> é o hero com buquê recortado, gradiente derivado do accent e pétalas.
+/// </summary>
+public static class CampaignLayouts
+{
+    public const string Default = "padrao";
+    public const string EmFlor = "em_flor";
+
+    public static readonly IReadOnlyList<string> All = [Default, EmFlor];
+
+    public static bool IsValid(string? layout) => layout is not null && All.Contains(layout);
+}
+
 public sealed record CampaignSpec(
     string Name, string? Slug, bool Published, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
     string HeroTitle, string HeroSubtitle, string HeroImage, string CtaLabel, string CtaHref, string AccentColor,
-    string AnnouncementText, bool ShowCountdown, string CollectionTitle, IReadOnlyList<Guid> ProductIds);
+    string AnnouncementText, bool ShowCountdown, string CollectionTitle, IReadOnlyList<Guid> ProductIds,
+    string Layout = CampaignLayouts.Default);
 
 /// <summary>
 /// Campanha sazonal da loja (contrato do Nest: <c>campaigns</c>). <c>Published</c> é a intenção do lojista;
@@ -25,6 +40,7 @@ public sealed class Campaign : AggregateRoot<Guid>, ITenantOwned
 {
     public static readonly Error NotFound = Error.NotFound("NOT_FOUND", "Campanha não encontrada.");
     public static readonly Error SlugTaken = Error.Conflict("CONFLICT", "Já existe uma campanha com este endereço.");
+    public static readonly Error InvalidLayout = Error.Validation("VALIDATION_ERROR", "Layout de campanha inválido.", ["Layout de campanha inválido."]);
     public static readonly Error EndBeforeStart = Error.Validation("VALIDATION_ERROR", "A data de término deve ser após o início.", ["A data de término deve ser após o início."]);
 
     private readonly List<Guid> _productIds = [];
@@ -33,6 +49,7 @@ public sealed class Campaign : AggregateRoot<Guid>, ITenantOwned
         : base(Guid.Empty)
     {
         Name = Slug = HeroTitle = HeroSubtitle = HeroImage = CtaLabel = CtaHref = AccentColor = AnnouncementText = CollectionTitle = string.Empty;
+        Layout = CampaignLayouts.Default;
     }
 
     private Campaign(TenantId tenantId, DateTimeOffset now)
@@ -40,6 +57,7 @@ public sealed class Campaign : AggregateRoot<Guid>, ITenantOwned
     {
         TenantId = tenantId;
         Name = Slug = HeroTitle = HeroSubtitle = HeroImage = CtaLabel = CtaHref = AccentColor = AnnouncementText = CollectionTitle = string.Empty;
+        Layout = CampaignLayouts.Default;
         CreatedAt = now;
     }
 
@@ -74,6 +92,9 @@ public sealed class Campaign : AggregateRoot<Guid>, ITenantOwned
     public bool ShowCountdown { get; private set; }
 
     public string CollectionTitle { get; private set; }
+
+    /// <summary>Desenho do banner (<see cref="CampaignLayouts"/>). Campanhas anteriores ficam em <c>padrao</c>.</summary>
+    public string Layout { get; private set; }
 
     /// <summary>Produtos curados, ORDEM preservada.</summary>
     public IReadOnlyList<Guid> ProductIds => _productIds.AsReadOnly();
@@ -117,6 +138,11 @@ public sealed class Campaign : AggregateRoot<Guid>, ITenantOwned
             return EndBeforeStart;
         }
 
+        if (!CampaignLayouts.IsValid(spec.Layout))
+        {
+            return InvalidLayout;
+        }
+
         var slug = CatalogSlug.FromInputOrName(spec.Slug, spec.Name);
         if (slug.IsFailure)
         {
@@ -125,7 +151,7 @@ public sealed class Campaign : AggregateRoot<Guid>, ITenantOwned
 
         (Name, Slug, Published, StartsAt, EndsAt) = (spec.Name.Trim(), slug.Value.Value, spec.Published, spec.StartsAt.ToUniversalTime(), spec.EndsAt.ToUniversalTime());
         (HeroTitle, HeroSubtitle, HeroImage, CtaLabel, CtaHref) = (spec.HeroTitle, spec.HeroSubtitle, spec.HeroImage, spec.CtaLabel, spec.CtaHref);
-        (AccentColor, AnnouncementText, ShowCountdown, CollectionTitle) = (spec.AccentColor, spec.AnnouncementText, spec.ShowCountdown, spec.CollectionTitle);
+        (AccentColor, AnnouncementText, ShowCountdown, CollectionTitle, Layout) = (spec.AccentColor, spec.AnnouncementText, spec.ShowCountdown, spec.CollectionTitle, spec.Layout);
         _productIds.Clear();
         _productIds.AddRange(spec.ProductIds);
         UpdatedAt = now;

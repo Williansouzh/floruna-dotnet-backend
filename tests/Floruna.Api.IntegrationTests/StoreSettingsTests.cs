@@ -125,6 +125,20 @@ public sealed class StoreSettingsTests(FlorunaApiFactory factory)
     }
 
     [Fact]
+    public async Task Hero_style_accepts_em_flor_and_still_rejects_an_invented_one()
+    {
+        var (slug, _, owner, _) = await factory.NewStoreAsync();
+
+        var saved = await owner.PutAsJsonAsync("/api/v1/settings", new { theme = new { heroStyle = "em_flor" } });
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+
+        using var publicBody = await (await factory.ForStore(slug).GetAsync("/api/v1/settings")).ReadJsonAsync();
+        publicBody.Data().GetProperty("settings").GetProperty("theme").GetProperty("heroStyle").GetString().ShouldBe("em_flor");
+
+        (await owner.PutAsJsonAsync("/api/v1/settings", new { theme = new { heroStyle = "em_flor_2" } })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Put_rejects_invalid_theme_scalars_and_sections_with_issues()
     {
         var (_, _, owner, _) = await factory.NewStoreAsync();
