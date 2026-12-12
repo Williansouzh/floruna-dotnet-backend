@@ -4255,6 +4255,12 @@
       },
       "PosSaleRequest": {
         "properties": {
+          "buyerCnpj": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "customerName": {
             "type": [
               "null",
@@ -4274,6 +4280,12 @@
               "null",
               "integer",
               "string"
+            ]
+          },
+          "fiscal": {
+            "type": [
+              "null",
+              "boolean"
             ]
           },
           "idempotencyKey": {
@@ -4397,8 +4409,32 @@
               "array"
             ]
           },
+          "cest": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cfop": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "cost": {
             "$ref": "#/components/schemas/OptionalOflong"
+          },
+          "csosn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cst": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "description": {
             "type": [
@@ -4445,6 +4481,18 @@
               "string"
             ]
           },
+          "ncm": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "origem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "price": {
             "format": "int64",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -4478,6 +4526,12 @@
             "type": [
               "null",
               "integer",
+              "string"
+            ]
+          },
+          "unidade": {
+            "type": [
+              "null",
               "string"
             ]
           },
@@ -14123,7 +14177,7 @@
             "description": "OK"
           }
         },
-        "summary": "Venda no balc\u00E3o (PDV n\u00E3o fiscal): pedido j\u00E1 pago e entregue, com baixa de estoque.",
+        "summary": "Venda no balc\u00E3o: pedido j\u00E1 pago e entregue, com baixa de estoque; \u0060fiscal\u0060/\u0060buyerCnpj\u0060 pedem NFC-e/NF-e.",
         "tags": [
           "Orders"
         ]

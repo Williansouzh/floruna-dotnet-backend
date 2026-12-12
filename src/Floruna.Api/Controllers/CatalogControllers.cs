@@ -30,13 +30,21 @@ public sealed record ProductRequest(
     string? Sku,
     string? Barcode,
     IReadOnlyList<VariantRequest>? Variants,
-    IReadOnlyList<ProductVideoRequest>? Videos = null)
+    IReadOnlyList<ProductVideoRequest>? Videos = null,
+    string? Ncm = null,
+    string? Cest = null,
+    string? Origem = null,
+    string? Cfop = null,
+    string? Csosn = null,
+    string? Cst = null,
+    string? Unidade = null)
 {
     public ProductInput ToInput() => new(
         Name, Slug, ShortDescription, Description, Category, CategoryIds, Price, DiscountPrice, Cost, Images, Stock,
         LowStockThreshold, IsActive, IsFeatured, Sku, Barcode,
         Variants?.Select(v => new VariantDraft(v.Id, v.Sku, v.Label ?? string.Empty, v.Price ?? 0, v.IsActive)).ToList(),
-        Videos?.Select(v => new ProductVideoInput(v.Url, v.PosterUrl, v.DurationSec)).ToList());
+        Videos?.Select(v => new ProductVideoInput(v.Url, v.PosterUrl, v.DurationSec)).ToList(),
+        new ProductFiscalInput(Ncm, Cest, Origem, Cfop, Csosn, Cst, Unidade));
 }
 
 /// <summary>Filtros da URL. <c>onlyActive</c>/<c>onlyFeatured</c> chegam como texto ("true"), como no Nest.</summary>

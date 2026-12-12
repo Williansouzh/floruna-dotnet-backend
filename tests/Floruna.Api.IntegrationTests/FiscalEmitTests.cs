@@ -66,7 +66,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
         _stores.Add(store);
         (await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", Profile())).StatusCode.ShouldBe(HttpStatusCode.OK);
-        var (orderId, _) = await store.PlaceAsync(await store.ProductAsync(price: 12_500));
+        var (orderId, _) = await store.PlaceAsync(await store.TaxedProductAsync(price: 12_500));
         await store.SeedAsync(async (db, _) =>
         {
             var order = await db.Orders.SingleAsync(o => o.Id == new OrderId(Guid.Parse(orderId)));
@@ -118,7 +118,9 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         sent.Issuer.Address.ZipCode.ShouldBe("01001000");
         sent.Order.Id.ShouldBe(orderId);
         sent.Order.Subtotal.ShouldBe(12_500);
-        sent.Order.Items.ShouldHaveSingleItem().UnitPrice.ShouldBe(12_500);
+        var line = sent.Order.Items.ShouldHaveSingleItem();
+        line.UnitPrice.ShouldBe(12_500);
+        (line.Ncm, line.Origem, line.Cfop, line.Csosn, line.Unidade).ShouldBe(("06031900", "0", "5102", "102", "un")); // tributação do produto vai junto
 
         var document = await DocumentAsync(store);
         document.Status.ShouldBe(FiscalStatuses.Autorizada);
@@ -261,7 +263,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         _stores.Add(store);
         (await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", Profile())).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await store.Admin.PutAsJsonAsync("/api/v1/settings/payments", new { pixKey = "pix@loja.com.br", pixReceiverName = "Flora e Lis", pixCity = "Sao Paulo" })).StatusCode.ShouldBe(HttpStatusCode.OK);
-        var (orderId, _) = await store.PlaceAsync(await store.ProductAsync(price: 20_000));
+        var (orderId, _) = await store.PlaceAsync(await store.TaxedProductAsync(price: 20_000));
         using var intent = await store.GetJsonAsync($"/api/v1/payments/intents?orderId={orderId}");
         var intentId = intent.Data().GetProperty("paymentIntent").GetProperty("id").GetString();
         Provider.Emissions.Clear();
@@ -289,7 +291,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         _stores.Add(store);
         (await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", Profile(draft: true))).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await store.Admin.PutAsJsonAsync("/api/v1/settings/payments", new { pixKey = "pix@loja.com.br", pixReceiverName = "Flora e Lis", pixCity = "Sao Paulo" })).StatusCode.ShouldBe(HttpStatusCode.OK);
-        var (orderId, _) = await store.PlaceAsync(await store.ProductAsync(price: 20_000));
+        var (orderId, _) = await store.PlaceAsync(await store.TaxedProductAsync(price: 20_000));
         using var intent = await store.GetJsonAsync($"/api/v1/payments/intents?orderId={orderId}");
         var intentId = intent.Data().GetProperty("paymentIntent").GetProperty("id").GetString();
         (await store.Admin.PostAsJsonAsync($"/api/v1/payments/intents/{intentId}/confirm-manual", new

@@ -24,6 +24,16 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Description).IsRequired();
         builder.Property(p => p.Sku).HasMaxLength(40).IsRequired();
         builder.Property(p => p.Barcode).HasMaxLength(14).IsRequired();
+        builder.ComplexProperty(p => p.Fiscal, fiscal =>
+        {
+            fiscal.Property(f => f.Ncm).HasColumnName("fiscal_ncm").HasMaxLength(8).HasDefaultValue(string.Empty).IsRequired();
+            fiscal.Property(f => f.Cest).HasColumnName("fiscal_cest").HasMaxLength(7).HasDefaultValue(string.Empty).IsRequired();
+            fiscal.Property(f => f.Origem).HasColumnName("fiscal_origem").HasMaxLength(1).HasDefaultValue(string.Empty).IsRequired();
+            fiscal.Property(f => f.Cfop).HasColumnName("fiscal_cfop").HasMaxLength(4).HasDefaultValue(string.Empty).IsRequired();
+            fiscal.Property(f => f.Csosn).HasColumnName("fiscal_csosn").HasMaxLength(3).HasDefaultValue(string.Empty).IsRequired();
+            fiscal.Property(f => f.Cst).HasColumnName("fiscal_cst").HasMaxLength(3).HasDefaultValue(string.Empty).IsRequired();
+            fiscal.Property(f => f.Unidade).HasColumnName("fiscal_unidade").HasMaxLength(6).HasDefaultValue("UN").IsRequired();
+        });
         builder.Property(p => p.Images).IsRequired(); // text[] no PostgreSQL
         builder.OwnsMany(p => p.Videos, video => video.ToJson("videos")); // jsonb; coluna nula = sem vídeos
 

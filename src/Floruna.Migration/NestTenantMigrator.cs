@@ -363,7 +363,8 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
                 d.Long("price"), d.NLong("discountPrice"), d.NLong("cost"), [.. d.Strings("images")], d.Int("lowStockThreshold", 5),
                 d.Bool("isActive", true), d.Bool("isFeatured"), d.NStr("sku"), d.NStr("barcode"),
                 [.. d.Docs("variants").Select(v => new VariantDraft(VariantIdFor(d, v, report), v.NStr("sku"), v.Str("label"), v.Long("price"), v.Bool("isActive", true)))],
-                [.. d.Docs("videos").Select(v => new ProductVideo(v.Str("url"), v.Str("posterUrl"), (int)Math.Round(v.Double("durationSec") * 1000)))]);
+                [.. d.Docs("videos").Select(v => new ProductVideo(v.Str("url"), v.Str("posterUrl"), (int)Math.Round(v.Double("durationSec") * 1000)))],
+                new ProductFiscal(d.Str("ncm"), d.Str("cest"), d.Str("origem"), d.Str("cfop"), d.Str("csosn"), d.Str("cst"), d.Str("unidade", "UN")));
             var created = Product.Create(tenantId, draft, d.Date("createdAt") ?? clock.GetUtcNow());
             if (Skip(created, $"produto {d.Str("name")}", report))
             {

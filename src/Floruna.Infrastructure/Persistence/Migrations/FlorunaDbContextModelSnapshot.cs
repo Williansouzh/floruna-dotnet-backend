@@ -343,6 +343,67 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Fiscal", "Floruna.Domain.Catalog.Product.Fiscal#ProductFiscal", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Cest")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(7)
+                                .HasColumnType("character varying(7)")
+                                .HasDefaultValue("")
+                                .HasColumnName("fiscal_cest");
+
+                            b1.Property<string>("Cfop")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(4)
+                                .HasColumnType("character varying(4)")
+                                .HasDefaultValue("")
+                                .HasColumnName("fiscal_cfop");
+
+                            b1.Property<string>("Csosn")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasDefaultValue("")
+                                .HasColumnName("fiscal_csosn");
+
+                            b1.Property<string>("Cst")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasDefaultValue("")
+                                .HasColumnName("fiscal_cst");
+
+                            b1.Property<string>("Ncm")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(8)
+                                .HasColumnType("character varying(8)")
+                                .HasDefaultValue("")
+                                .HasColumnName("fiscal_ncm");
+
+                            b1.Property<string>("Origem")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(1)
+                                .HasColumnType("character varying(1)")
+                                .HasDefaultValue("")
+                                .HasColumnName("fiscal_origem");
+
+                            b1.Property<string>("Unidade")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(6)
+                                .HasColumnType("character varying(6)")
+                                .HasDefaultValue("UN")
+                                .HasColumnName("fiscal_unidade");
+                        });
+
                     b.HasKey("Id")
                         .HasName("pk_products");
 

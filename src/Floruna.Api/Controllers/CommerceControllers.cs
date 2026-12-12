@@ -174,7 +174,7 @@ public sealed class OrdersController(ISender sender) : ApiController
     public async Task<IActionResult> Substitutions(Guid id, CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new Application.Substitutions.ListOrderSubstitutionsQuery(id), cancellationToken), Ok);
 
-    /// <summary>Venda no balcão (PDV não fiscal): pedido já pago e entregue, com baixa de estoque.</summary>
+    /// <summary>Venda no balcão: pedido já pago e entregue, com baixa de estoque; <c>fiscal</c>/<c>buyerCnpj</c> pedem NFC-e/NF-e.</summary>
     [HttpPost("pos")]
     [Authorize(Roles = Roles.PointOfSale)]
     [RequiresPlanFeature(Domain.Platform.PlanFeature.Pdv)]
@@ -184,7 +184,7 @@ public sealed class OrdersController(ISender sender) : ApiController
         var command = new Application.Pos.PlacePosSaleCommand(
             body.Items?.Select(i => new OrderItemInput(i.ProductId, i.Quantity, i.VariantLabel)).ToList(),
             body.Payments?.Select(p => new Application.Pos.PosPaymentInput(p.Method, p.Amount)).ToList(),
-            body.Discount, body.CustomerName, body.CustomerPhone, body.IdempotencyKey, CurrentActor());
+            body.Discount, body.CustomerName, body.CustomerPhone, body.IdempotencyKey, CurrentActor(), body.Fiscal, body.BuyerCnpj);
         return FromResult(await sender.Send(command, cancellationToken), o => StatusCode(StatusCodes.Status201Created, o));
     }
 
@@ -210,7 +210,7 @@ public sealed record PosPaymentRequest(string? Method, long Amount);
 
 public sealed record PosSaleRequest(
     IReadOnlyList<OrderItemRequest>? Items, IReadOnlyList<PosPaymentRequest>? Payments, long? Discount, string? CustomerName, string? CustomerPhone,
-    string? IdempotencyKey);
+    string? IdempotencyKey, bool? Fiscal = null, string? BuyerCnpj = null);
 
 public sealed record PartialRefundItemRequest(string? ProductId, int Quantity);
 

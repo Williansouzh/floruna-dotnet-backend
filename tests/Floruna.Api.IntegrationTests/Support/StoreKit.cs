@@ -38,6 +38,15 @@ public sealed record StoreKit(FlorunaApiFactory Factory, string Slug, string Ema
         return body.Data().GetProperty("product").GetProperty("id").GetString()!;
     }
 
+    /// <summary>Produto com a tributação completa (o que a emissão fiscal exige), preenchida por um PUT parcial.</summary>
+    public async Task<string> TaxedProductAsync(int stock = 10, long price = 10_000)
+    {
+        var id = await ProductAsync(stock, price);
+        var taxed = await Admin.PutAsJsonAsync($"/api/v1/products/{id}", new { ncm = "06031900", origem = "0", cfop = "5102", csosn = "102", unidade = "un" });
+        taxed.StatusCode.ShouldBe(HttpStatusCode.OK, await taxed.Content.ReadAsStringAsync());
+        return id;
+    }
+
     /// <summary>Faz um pedido retirada na loja; devolve (id, token público).</summary>
     public async Task<(string Id, string Token)> PlaceAsync(string productId, int quantity = 1, string name = "Maria Compradora")
     {

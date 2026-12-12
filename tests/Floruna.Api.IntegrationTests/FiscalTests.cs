@@ -41,7 +41,7 @@ public sealed class FiscalTests(FlorunaApiFactory factory)
     private async Task<(StoreKit Store, string OrderId)> PaidOrderAsync(TenantPlan plan = TenantPlan.Complete, bool paid = true)
     {
         var store = await factory.CreateStoreOnPlanAsync(plan);
-        var (orderId, _) = await store.PlaceAsync(await store.ProductAsync());
+        var (orderId, _) = await store.PlaceAsync(await store.TaxedProductAsync());
         if (paid)
         {
             await store.SeedAsync(async (db, _) =>
