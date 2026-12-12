@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<Delivery.DeliveryResolver>();
         services.AddScoped<Payments.PaymentInitializer>();
         services.AddScoped<Loyalty.CheckoutLoyalty>();
+        services.AddScoped<Loyalty.ReviewLoyalty>();
         services.AddScoped<Payments.RefundSaga>();
         services.AddScoped<Ordering.OrderItemPricer>();
         services.AddSingleton<Telemetry.OutboxHealth>();

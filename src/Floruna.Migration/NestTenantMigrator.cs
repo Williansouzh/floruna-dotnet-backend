@@ -72,8 +72,6 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
     /// <summary>Coleções com DADO OPERACIONAL de módulos que este ETL não importa: perder isso é perder dado do lojista.</summary>
     private static readonly IReadOnlyDictionary<string, string> BlockingCollections = new Dictionary<string, string>
     {
-        ["loyaltyaccounts"] = "fidelidade (saldos de cashback)",
-        ["loyaltyentries"] = "fidelidade (extrato)",
         ["events"] = "oficinas",
         ["registrations"] = "inscrições em oficinas",
         ["custom_order_requests"] = "pedidos personalizados",
@@ -158,6 +156,7 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             await ImportBillingAndStorageAsync(filter, tenantId, report, ct);
             await ImportCashSessionsAsync(filter, tenantId, report, ct);
             await ImportLoyaltyProgramAsync(filter, tenantId, report, ct);
+            await ImportLoyaltyAccountsAsync(filter, tenantId, report, ct);
             await ImportOrdersAsync(filter, tenantId, customers, report, ct);
             ClearDomainEvents(); // histórico importado não dispara e-mail, cashback nem nada
             await db.SaveChangesAsync(ct);
@@ -681,6 +680,28 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
         var tiers = d.Docs("tiers").Select(t => new LoyaltyTier(
             t.Str("key"), t.Str("name"), (int)t.Long("minOrders"), (int)t.Long("minFlowerKinds"), t.Long("minSpent"),
             (decimal)t.Double("discountPercent"), t.Bool("freeShipping"))).ToList();
+        var defaults = program.Extras;
+        var review = d.Doc("reviewPoints");
+        var r = defaults.ReviewPoints;
+        var auto = d.Doc("automation");
+        var a = defaults.Automation;
+        static int I(BsonDocument? doc, string field, int fallback) => doc is not null && doc.Contains(field) ? (int)doc.Long(field) : fallback;
+        var extras = new LoyaltyProgramExtras(
+            d.Bool("requireOptIn", defaults.RequireOptIn),
+            I(d, "pointsPerBrl", defaults.PointsPerBrl),
+            I(d, "pointCentsValue", defaults.PointCentsValue),
+            d.Contains("pointsMinRedemption") ? d.Long("pointsMinRedemption") : defaults.PointsMinRedemption,
+            I(d, "pointsExpiryDays", defaults.PointsExpiryDays),
+            new ReviewPointsTable(
+                I(review, "ratingOnly", r.RatingOnly), I(review, "withText", r.WithText), I(review, "withLongText", r.WithLongText),
+                I(review, "withPhoto", r.WithPhoto), I(review, "withPhotoAndLongText", r.WithPhotoAndLongText), I(review, "longTextMinLength", r.LongTextMinLength)),
+            I(d, "referralPoints", defaults.ReferralPoints),
+            I(d, "referralInviteePercent", defaults.ReferralInviteePercent),
+            [.. d.Docs("cashbackByCategory").Select(c => new CategoryCashback(c.Str("categoryId"), (decimal)c.Double("percent")))],
+            new CouponAutomation(
+                I(auto, "abandonedCartPercent", a.AbandonedCartPercent), I(auto, "abandonedCartValidDays", a.AbandonedCartValidDays),
+                I(auto, "winBackPercent", a.WinBackPercent), I(auto, "winBackAfterDays", a.WinBackAfterDays), I(auto, "winBackValidDays", a.WinBackValidDays),
+                I(auto, "occasionPercent", a.OccasionPercent), I(auto, "occasionReminderDays", a.OccasionReminderDays), I(auto, "occasionValidDays", a.OccasionValidDays)));
         var spec = new LoyaltyProgramSpec(
             d.Bool("enabled", program.Enabled),
             d.Contains("cashbackPercent") ? (decimal)d.Double("cashbackPercent") : program.CashbackPercent,
@@ -690,7 +711,8 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             d.Contains("maxTotalDiscountPercent") ? (int)d.Long("maxTotalDiscountPercent") : program.MaxTotalDiscountPercent,
             d.Contains("maxCashbackPercentOfOrder") ? (int)d.Long("maxCashbackPercentOfOrder") : program.MaxCashbackPercentOfOrder,
             d.Bool("allowCashbackWithCoupon", program.AllowCashbackWithCoupon),
-            tiers.Count > 0 ? tiers : program.Tiers);
+            tiers.Count > 0 ? tiers : program.Tiers,
+            extras);
         var updated = program.Update(spec);
         if (updated.IsFailure)
         {
@@ -702,31 +724,111 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
         db.LoyaltyPrograms.Add(program);
         await db.SaveChangesAsync(ct);
 
-        var behind = new List<string>();
-        if (d.Double("pointsPerBrl") > 0)
+        // O Nest guarda a indicação só como configuração (não credita nem dá o desconto): o .NET faz o mesmo.
+        if (extras.ReferralPoints > 0 && extras.ReferralInviteePercent > 0 && d.Bool("enabled"))
         {
-            behind.Add("pontos por real");
+            report.Warnings.Add("Fidelidade: a indicação (pontos e desconto do indicado) é só configuração, nos dois sistemas.");
+        }
+    }
+
+    /// <summary>
+    /// Carteiras e o razão inteiro (append-only). Os lotes guardam o saldo restante e a validade de origem; o saldo da
+    /// carteira é recalculado dos lotes. Chaves de pedido passam a apontar para o id novo do pedido (o cancelamento
+    /// de um pedido migrado precisa achar o lote que ele gerou).
+    /// </summary>
+    private async Task ImportLoyaltyAccountsAsync(BsonDocument filter, TenantId tenantId, MigrationReport report, CancellationToken ct)
+    {
+        var accounts = await Collection("loyaltyaccounts").Find(filter).ToListAsync(ct);
+        if (accounts.Count == 0)
+        {
+            return;
         }
 
-        if (d.Docs("cashbackByCategory").Any())
+        var entries = (await Collection("loyaltyentries").Find(filter).ToListAsync(ct)).ToLookup(e => e.Oid("accountId"));
+        var entryCtor = typeof(LoyaltyEntry).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Single(c => c.GetParameters().Length == 10);
+        long cashback = 0, points = 0;
+        foreach (var d in accounts)
         {
-            behind.Add("cashback por categoria");
+            var created = d.Date("createdAt") ?? clock.GetUtcNow();
+            var account = LoyaltyAccount.Open(tenantId, d.Str("email"), created);
+            var accountId = LegacyIds.For("loyaltyaccount", d.Id());
+            Restore.Set(account, "Id", accountId);
+            account.RememberName(d.NStr("name"));
+            Restore.Set(account, nameof(LoyaltyAccount.OptInAt), d.Date("optInAt"));
+            Restore.Set(account, nameof(LoyaltyAccount.OrdersCount), d.Int("ordersCount"));
+            Restore.Set(account, nameof(LoyaltyAccount.TotalSpentCents), d.Long("totalSpent"));
+            Restore.Set(account, nameof(LoyaltyAccount.FlowerKinds), d.TryGetValue("flowerKinds", out var kinds) && kinds.IsBsonArray
+                ? kinds.AsBsonArray.Where(k => k.IsString).Select(k => k.AsString).ToList()
+                : new List<string>());
+            Restore.Set(account, nameof(LoyaltyAccount.TierKey), d.Str("tierKey"));
+            Restore.Set(account, nameof(LoyaltyAccount.LastActivityAt), d.Date("lastActivityAt"));
+
+            long cashbackLeft = 0, pointsLeft = 0;
+            foreach (var e in entries[d.Id()])
+            {
+                var currency = e.Str("kind") == "points" ? LoyaltyCurrency.Points : LoyaltyCurrency.Cashback;
+                var amount = e.Long("amount");
+                var remaining = amount > 0 ? Math.Clamp(e.Long("remaining"), 0, amount) : 0;
+                var kind = e.Str("reason") switch
+                {
+                    "order_earned" => LoyaltyEntryKind.Earn,
+                    "review_approved" => LoyaltyEntryKind.ReviewReward,
+                    "redeemed" => LoyaltyEntryKind.Redeem,
+                    "reversed" => amount > 0 ? LoyaltyEntryKind.RedeemReversal : LoyaltyEntryKind.Revoke,
+                    "expired" => LoyaltyEntryKind.Expire,
+                    _ => LoyaltyEntryKind.Adjust,
+                };
+                if (amount == 0)
+                {
+                    continue;
+                }
+
+                var entry = (LoyaltyEntry)entryCtor.Invoke([
+                    tenantId, accountId, kind, amount, remaining, e.Date("expiresAt"), LegacyDedupeKey(e.Str("dedupeKey"), e.Id()),
+                    e.Str("description")[..Math.Min(e.Str("description").Length, 200)], e.Date("createdAt") ?? created, currency]);
+                Restore.Set(entry, "Id", LegacyIds.For("loyaltyentry", e.Id()));
+                db.LoyaltyEntries.Add(entry);
+                if (currency == LoyaltyCurrency.Points)
+                {
+                    pointsLeft += remaining;
+                }
+                else
+                {
+                    cashbackLeft += remaining;
+                }
+            }
+
+            Restore.Set(account, nameof(LoyaltyAccount.CashbackBalance), cashbackLeft);
+            Restore.Set(account, nameof(LoyaltyAccount.PointsBalance), pointsLeft);
+            if (cashbackLeft != d.Long("cashbackBalance") || pointsLeft != d.Long("pointsBalance"))
+            {
+                report.Warnings.Add($"Carteira {d.Id()}: saldo recalculado pelo razão ({cashbackLeft} centavos, {pointsLeft} pontos) difere do cache do Nest ({d.Long("cashbackBalance")}, {d.Long("pointsBalance")}).");
+            }
+
+            cashback += cashbackLeft;
+            points += pointsLeft;
+            db.LoyaltyAccounts.Add(account);
+            report.Count("carteira de fidelidade");
         }
 
-        if (d.Doc("automation") is { } automation && new[] { "abandonedCartPercent", "winBackPercent", "occasionPercent" }.Any(f => automation.Double(f) > 0))
+        await db.SaveChangesAsync(ct);
+        report.Reconciliation.Add(("carteiras de fidelidade", accounts.Count, await db.LoyaltyAccounts.CountAsync(ct)));
+        report.Reconciliation.Add(("extrato de fidelidade", await Collection("loyaltyentries").CountDocumentsAsync(With(filter, new BsonDocument("amount", new BsonDocument("$ne", 0))), cancellationToken: ct),
+            await db.LoyaltyEntries.CountAsync(ct)));
+        report.Warnings.Add($"Fidelidade migrada: {accounts.Count} carteira(s), {cashback} centavos de cashback e {points} pontos em aberto.");
+    }
+
+    /// <summary>Chave de pedido (<c>cashback:earn:&lt;ObjectId&gt;</c>) passa a usar o id novo do pedido; as outras ficam, com a origem.</summary>
+    private static string LegacyDedupeKey(string key, ObjectId entryId)
+    {
+        var parts = key.Split(':');
+        if (parts.Length == 3 && parts[0] is "cashback" or "points" && parts[1] is "earn" or "redeem" && ObjectId.TryParse(parts[2], out var orderId))
         {
-            behind.Add("cupons automáticos");
+            return $"{parts[0]}:{parts[1]}:{LegacyIds.For("order", orderId)}";
         }
 
-        if (d.Double("referralPoints") > 0 || d.Double("referralInviteePercent") > 0)
-        {
-            behind.Add("indicação com pontos");
-        }
-
-        if (behind.Count > 0)
-        {
-            report.Warnings.Add($"Fidelidade: {string.Join(", ", behind)} ainda não existem no .NET e não foram migrados (reconfigure quando existirem).");
-        }
+        return key.Length is > 0 and <= 160 ? key : $"nest:{entryId}";
     }
 
     private static ObjectId? CashSessionOf(BsonDocument order) =>
@@ -779,6 +881,22 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             var order = placed.Value.Order;
             var status = Status(d.Str("status"));
             Restore.Set(order, nameof(Order.Status), status);
+
+            // Fidelidade: a carteira, e se o pedido já entrou nos totais ou já foi estornado (o cancelamento depende disso).
+            if (d.Oid("loyaltyAccountId") is { } loyaltyAccount)
+            {
+                Restore.Set(order, nameof(Order.LoyaltyAccountId), (Guid?)LegacyIds.For("loyaltyaccount", loyaltyAccount));
+            }
+
+            if (d.Date("loyaltyAccruedAt") is { } accruedAt)
+            {
+                Restore.Set(order, nameof(Order.LoyaltyAccruedAt), (DateTimeOffset?)accruedAt);
+            }
+
+            if (d.Date("loyaltyReversedAt") is { } reversedAt)
+            {
+                Restore.Set(order, nameof(Order.LoyaltyReversedAt), (DateTimeOffset?)reversedAt);
+            }
             if (d.Long("total") != order.TotalCents)
             {
                 report.Warnings.Add($"Pedido {d.Id()}: total recalculado {order.TotalCents} ≠ {d.Long("total")} do Nest; mantido o do Nest.");

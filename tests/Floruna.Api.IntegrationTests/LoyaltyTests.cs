@@ -63,8 +63,10 @@ public sealed class LoyaltyTests(FlorunaApiFactory factory)
         (await store.BalanceAsync(customer)).ShouldBe(1_000);
 
         using var statement = await (await customer.GetAsync("/api/v1/loyalty/me/statement")).ReadJsonAsync();
-        statement.Data().GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("reason").GetString())
-            .ShouldBe(["reversed", "redeemed", "order_earned"]);
+        var cashbackEntries = statement.Data().GetProperty("entries").EnumerateArray().Where(e => e.GetProperty("kind").GetString() == "cashback");
+        cashbackEntries.Select(e => e.GetProperty("reason").GetString()).ShouldBe(["reversed", "redeemed", "order_earned"]);
+        // A compra entregue também gerou pontos (padrão do Nest: 1 por real).
+        statement.Data().GetProperty("entries").EnumerateArray().ShouldContain(e => e.GetProperty("kind").GetString() == "points" && e.GetProperty("amount").GetInt64() == 100);
     }
 
     [Fact]
@@ -269,7 +271,7 @@ public sealed class LoyaltyTests(FlorunaApiFactory factory)
     {
         public async Task EnableAsync(int cashbackPercent, long minRedemption)
         {
-            var response = await Admin.PutAsJsonAsync("/api/v1/loyalty/program", new { enabled = true, cashbackPercent, cashbackMinRedemption = minRedemption });
+            var response = await Admin.PutAsJsonAsync("/api/v1/loyalty/program", new { enabled = true, requireOptIn = false, cashbackPercent, cashbackMinRedemption = minRedemption });
             response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         }
 

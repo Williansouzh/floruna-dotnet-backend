@@ -41,18 +41,30 @@ Correção: leituras fora da trava são `AsNoTracking`. Regra geral: **num DbCon
 carregue a mesma entidade rastreada antes da trava.** Os outros fluxos com trava (estoque, reservas) foram revisados
 e já travam antes de ler.
 
+## Paridade completa (2026-12-12)
+
+O que ficou no backlog entrou, com o mesmo comportamento do Nest:
+
+- **Pontos**: segunda moeda do MESMO razão (`loyalty_entries.currency`), com lotes, validade (0 = não expira), expiração
+  pelo job e saída do programa. Ganhos na entrega (`pointsPerBrl` por real de mercadoria paga, para baixo) e na
+  **aprovação** de avaliação (tabela por esforço: texto, texto longo, foto). Resgate de pontos não existe no Nest
+  (`pointsRedemptionValue` não é chamado): aqui também não. Ajuste manual aceita `kind: points`.
+- **Adesão exigida** (`requireOptIn`, ligada por padrão): sem aceite, a conta existe mas não acumula, não tem
+  desconto de nível nem resgate. O pedido só é marcado como acumulado quando a compra de fato entra nos totais.
+- **Cashback por categoria** (`cashbackByCategory`): a dedução do pedido é rateada por item (sobra da divisão sai do
+  maior item) e cada linha usa o percentual da sua categoria. A base de pontos é a mesma.
+- **Cancelamento**: além de devolver o cashback usado, retira o que sobrou dos lotes que o pedido gerou e desfaz a
+  contribuição aos totais, reavaliando o nível (quem subiu por ele desce).
+- **Configuração inteira do contrato**: indicação (`referralPoints`, `referralInviteePercent`: só configuração, como no
+  Nest, que não credita nem dá o desconto) e réguas de cupom automático (`automation`).
+- **ETL**: programa completo, carteiras e o razão inteiro. Chaves de pedido (`cashback:earn:<ObjectId>`) passam a
+  apontar para o id novo do pedido, e o pedido leva `loyaltyAccountId`/`loyaltyAccruedAt`, para o cancelamento de um
+  pedido migrado achar o lote que ele gerou.
+
 ## Diferenças conscientes em relação ao Nest
 
 | Item | Nest | .NET |
 |---|---|---|
-| Pontos (avaliações, indicação) | sim | **fora**: só cashback (pontos = 2ª moeda, mesmo razão; backlog) |
-| Opt-in (`requireOptIn`, `/me/opt-in`) | sim | carteira nasce automaticamente; backlog |
-| Cashback por categoria, automações de cupom | sim | backlog |
 | Idempotência do acúmulo | escrita condicional em `loyaltyAccruedAt` | marcador no pedido + índice único da `dedupeKey` |
 | Saldo do cliente em `/me` | saldo gravado | saldo **utilizável agora** (lote vencido não conta, mesmo antes do job) |
-
-## Backlog
-
-- Pontos, opt-in/opt-out (LGPD), cashback por categoria, indicação.
-- E-mail de "subiu de nível" e de "seu saldo vence em N dias" (outbox).
-- Rebaixamento de nível em estorno pós-entrega (depende dos reembolsos da Fase 6b).
+| Cashback que quita o pedido | até 100% | até 90% (RN-34: PIX de R$ 0,00 é cobrança inválida) |

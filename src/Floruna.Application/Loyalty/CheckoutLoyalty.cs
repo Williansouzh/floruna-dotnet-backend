@@ -34,8 +34,9 @@ internal sealed class CheckoutLoyalty(ILoyaltyRepository loyalty, ITenantContext
         }
 
         // O NÍVEL segue o e-mail do pedido (convidado também acumula histórico, como no Nest).
+        // Sem adesão (quando a loja exige), não há benefício de nível nem resgate: como o contextFor do Nest.
         var buyer = string.IsNullOrWhiteSpace(buyerEmail) ? null : await loyalty.FindAsync(Normalize(buyerEmail), cancellationToken);
-        var tier = buyer?.TierIn(program.Tiers);
+        var tier = buyer is not null && program.CanAccrue(buyer) ? buyer.TierIn(program.Tiers) : null;
 
         // O RESGATE exige sessão: saldo é dinheiro, e digitar o e-mail de outra pessoa não pode gastá-lo.
         var redeemEmail = string.IsNullOrWhiteSpace(sessionEmail) ? null : Normalize(sessionEmail);
@@ -43,7 +44,7 @@ internal sealed class CheckoutLoyalty(ILoyaltyRepository loyalty, ITenantContext
         if (redeemEmail is not null && requestedCashback > 0)
         {
             var wallet = redeemEmail == buyer?.Email ? buyer : await loyalty.FindAsync(redeemEmail, cancellationToken);
-            available = wallet?.AvailableCashback(clock.GetUtcNow()) ?? 0;
+            available = wallet is not null && program.CanAccrue(wallet) ? wallet.AvailableCashback(clock.GetUtcNow()) : 0;
         }
 
         var breakdown = DiscountPolicy.Resolve(
