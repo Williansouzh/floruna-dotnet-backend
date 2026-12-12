@@ -166,7 +166,7 @@ public sealed class DeliveryResolver(IDeliveryRepository delivery, ITenantContex
 }
 
 internal sealed class DeliveryHandlers(
-    ITenantContext tenantContext, IDeliveryRepository delivery, IDeliveryQueries queries, DeliveryResolver resolver, IUnitOfWork unitOfWork)
+    ITenantContext tenantContext, IDeliveryRepository delivery, IDeliveryQueries queries, DeliveryResolver resolver, IUnitOfWork unitOfWork, TimeProvider clock)
     : IQueryHandler<ListZonesQuery, ZoneList>,
       ICommandHandler<CreateZoneCommand, ZoneEnvelope>,
       ICommandHandler<UpdateZoneCommand, ZoneEnvelope>,
@@ -256,6 +256,7 @@ internal sealed class DeliveryHandlers(
             return created.Error;
         }
 
+        created.Value.Announce(created: true, clock.GetUtcNow());
         delivery.Add(created.Value);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new RuleEnvelope(RuleResponse.From(created.Value));
@@ -281,6 +282,7 @@ internal sealed class DeliveryHandlers(
             return updated.Error;
         }
 
+        rule.Announce(created: false, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new RuleEnvelope(RuleResponse.From(rule));
     }

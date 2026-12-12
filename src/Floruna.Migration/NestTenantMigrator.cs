@@ -927,6 +927,7 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             db.CashSessions.Add(session);
         }
 
+        ClearDomainEvents(); // nada do que é importado vira evento (e-mail, webhook, cashback)
         await db.SaveChangesAsync(ct);
     }
 
@@ -990,6 +991,7 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
 
         Restore.Set(program, "Id", LegacyIds.For("loyaltyprogram", d.Id()));
         db.LoyaltyPrograms.Add(program);
+        ClearDomainEvents(); // nada do que é importado vira evento (e-mail, webhook, cashback)
         await db.SaveChangesAsync(ct);
 
         // O Nest guarda a indicação só como configuração (não credita nem dá o desconto): o .NET faz o mesmo.
@@ -1080,6 +1082,7 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             report.Count("carteira de fidelidade");
         }
 
+        ClearDomainEvents(); // nada do que é importado vira evento (e-mail, webhook, cashback)
         await db.SaveChangesAsync(ct);
         report.Reconciliation.Add(("carteiras de fidelidade", accounts.Count, await db.LoyaltyAccounts.CountAsync(ct)));
         report.Reconciliation.Add(("extrato de fidelidade", await Collection("loyaltyentries").CountDocumentsAsync(With(filter, new BsonDocument("amount", new BsonDocument("$ne", 0))), cancellationToken: ct),

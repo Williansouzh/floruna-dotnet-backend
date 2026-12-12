@@ -1,3 +1,4 @@
+using Floruna.Domain.Integrations;
 using Floruna.SharedKernel;
 
 namespace Floruna.Domain.Catalog;
@@ -71,6 +72,8 @@ public sealed class Collection : AggregateRoot<CollectionId>, ITenantOwned
 
     public IReadOnlyList<CollectionItem> Items => _items.AsReadOnly();
 
+    private bool _wasActive;
+
     public static Result<Collection> Create(TenantId tenantId, string name, string? slug, string? description, bool isActive, DateTimeOffset? startsAt, DateTimeOffset? endsAt)
     {
         var collection = new Collection(CollectionId.New(), tenantId);
@@ -94,6 +97,7 @@ public sealed class Collection : AggregateRoot<CollectionId>, ITenantOwned
         Name = name.Trim();
         Slug = parsed.Value;
         Description = description?.Trim() ?? string.Empty;
+        _wasActive = IsActive;
         IsActive = isActive;
         StartsAt = startsAt;
         EndsAt = endsAt;
@@ -128,10 +132,41 @@ public sealed class Collection : AggregateRoot<CollectionId>, ITenantOwned
         _items.AddRange(productIds.Select((id, index) => new CollectionItem(id, index)));
         return Result.Success();
     }
+
+    public void AnnounceCreated(DateTimeOffset now) => Announce("catalog.collection.created", now);
+
+    public void AnnounceUpdated(DateTimeOffset now) => Announce(_wasActive && !IsActive ? "catalog.collection.disabled" : "catalog.collection.updated", now);
+
+    public void AnnounceDeleted(DateTimeOffset now) => Announce("catalog.collection.deleted", now);
+
+    public void AnnounceMembershipChanged(DateTimeOffset now) =>
+        Announce("catalog.collection.membership-changed", now, ("productIds", _items.OrderBy(i => i.Position).Select(i => i.ProductId.ToString()).ToList()));
+
+    private void Announce(string type, DateTimeOffset now, params (string Key, object? Value)[] extra)
+    {
+        var data = new Dictionary<string, object?>
+        {
+            ["collectionId"] = Id.ToString(),
+            ["name"] = Name,
+            ["slug"] = Slug.Value,
+            ["isActive"] = IsActive,
+            ["startsAt"] = StartsAt?.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            ["endsAt"] = EndsAt?.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        };
+        foreach (var (key, value) in extra)
+        {
+            data[key] = value;
+        }
+
+        Raise(new IntegrationEvent(type, TenantId, Id.ToString(), data, now));
+    }
 }
 
 public interface ICatalogRepository
 {
+    /// <summary>Coleções que contêm o produto (para anunciar a saída dele quando é apagado).</summary>
+    Task<IReadOnlyCollection<CollectionId>> CollectionsContainingAsync(ProductId productId, CancellationToken cancellationToken);
+
     void Add(Product product);
 
     void Add(Category category);

@@ -19,6 +19,9 @@ internal sealed class CatalogRepository(FlorunaDbContext db) : ICatalogRepositor
 
     public void Remove(Collection collection) => db.Collections.Remove(collection);
 
+    public async Task<IReadOnlyCollection<CollectionId>> CollectionsContainingAsync(ProductId productId, CancellationToken cancellationToken) =>
+        await db.Collections.Where(c => c.Items.Any(i => i.ProductId == productId)).Select(c => c.Id).ToListAsync(cancellationToken);
+
     public Task<Product?> GetProductAsync(ProductId id, CancellationToken cancellationToken) =>
         db.Products.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 

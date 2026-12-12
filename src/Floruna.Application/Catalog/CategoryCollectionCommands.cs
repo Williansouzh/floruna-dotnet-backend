@@ -37,7 +37,8 @@ internal sealed class CategoryCommandHandlers(
     ITenantContext tenantContext,
     ICatalogRepository catalog,
     ICatalogCache cache,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    TimeProvider clock)
     : ICommandHandler<CreateCategoryCommand, CategoryEnvelope>,
       ICommandHandler<UpdateCategoryCommand, CategoryEnvelope>,
       ICommandHandler<DeleteCategoryCommand>
@@ -51,6 +52,7 @@ internal sealed class CategoryCommandHandlers(
             return created.Error;
         }
 
+        created.Value.AnnounceCreated(clock.GetUtcNow());
         catalog.Add(created.Value);
         return await SaveAsync(created.Value, cancellationToken);
     }
@@ -66,7 +68,13 @@ internal sealed class CategoryCommandHandlers(
         var input = request.Input;
         var slug = input.Slug ?? (input.Name is null ? category.Slug.Value : null);
         var updated = category.Update(input.Name ?? category.Name, slug, input.Description ?? category.Description, input.IsActive ?? category.IsActive);
-        return updated.IsFailure ? updated.Error : await SaveAsync(category, cancellationToken);
+        if (updated.IsFailure)
+        {
+            return updated.Error;
+        }
+
+        category.AnnounceUpdated(clock.GetUtcNow());
+        return await SaveAsync(category, cancellationToken);
     }
 
     public async Task<Result> Handle(DeleteCategoryCommand request, CancellationToken cancellationToken)
@@ -82,6 +90,7 @@ internal sealed class CategoryCommandHandlers(
             return CatalogErrors.CategoryInUse;
         }
 
+        category.AnnounceDeleted(clock.GetUtcNow());
         catalog.Remove(category);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await cache.InvalidateAsync(cancellationToken);
@@ -143,6 +152,7 @@ internal sealed class CollectionCommandHandlers(
             return created.Error;
         }
 
+        created.Value.AnnounceCreated(clock.GetUtcNow());
         catalog.Add(created.Value);
         return await SaveAsync(created.Value, cancellationToken);
     }
@@ -163,7 +173,13 @@ internal sealed class CollectionCommandHandlers(
             i.IsActive ?? collection.IsActive,
             i.StartsAt.Or(collection.StartsAt),
             i.EndsAt.Or(collection.EndsAt));
-        return updated.IsFailure ? updated.Error : await SaveAsync(collection, cancellationToken);
+        if (updated.IsFailure)
+        {
+            return updated.Error;
+        }
+
+        collection.AnnounceUpdated(clock.GetUtcNow());
+        return await SaveAsync(collection, cancellationToken);
     }
 
     public async Task<Result<CollectionWithProductIds>> Handle(ReplaceCollectionProductsCommand request, CancellationToken cancellationToken)
@@ -186,6 +202,7 @@ internal sealed class CollectionCommandHandlers(
             return CatalogErrors.UnknownCollectionProducts;
         }
 
+        collection.AnnounceMembershipChanged(clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await cache.InvalidateAsync(cancellationToken);
         return new CollectionWithProductIds(CatalogMapping.ToResponse(collection, clock.GetUtcNow()), [.. ids.Select(id => id.ToString())]);
@@ -199,6 +216,7 @@ internal sealed class CollectionCommandHandlers(
             return CatalogErrors.CollectionNotFound;
         }
 
+        collection.AnnounceDeleted(clock.GetUtcNow());
         catalog.Remove(collection);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await cache.InvalidateAsync(cancellationToken);

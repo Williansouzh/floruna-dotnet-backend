@@ -113,5 +113,6 @@ public interface IDeliveryRepository
     /// </summary>
     Task<bool> TryOccupyAsync(DateOnly date, DeliveryWindow window, Guid? zoneId, int? capacity, CancellationToken cancellationToken);
 
-    Task FreeAsync(DateOnly date, DeliveryWindow window, Guid? zoneId, CancellationToken cancellationToken);
+    /// <summary>Devolve uma vaga; true se havia uma ocupada.</summary>
+    Task<bool> FreeAsync(DateOnly date, DeliveryWindow window, Guid? zoneId, CancellationToken cancellationToken);
 }

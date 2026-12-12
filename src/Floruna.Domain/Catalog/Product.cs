@@ -1,3 +1,4 @@
+using Floruna.Domain.Integrations;
 using Floruna.SharedKernel;
 
 namespace Floruna.Domain.Catalog;
@@ -316,6 +317,7 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
 
         _categories.Clear();
         _categories.AddRange(draft.CategoryIds.Select(id => new ProductCategoryLink(id)));
+        AnnounceVariantChanges(_variants, variants.Value, now);
         _variants.Clear();
         _variants.AddRange(variants.Value);
         UpdatedAt = now;
@@ -327,6 +329,95 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
     /// do <c>prepareVariants</c> do Nest): pelo ID, ou pelo nome quando o ID não vem.
     /// Uma variação "M" renomeada para "Médio" mantém o mesmo ID se o ID for enviado.
     /// </summary>
+    /// <summary>
+    /// Produto apagado: cada variação publica <c>catalog.variant.disabled</c> e cada coleção que o continha,
+    /// <c>catalog.collection.membership-changed</c> com <c>removedProductId</c> (como no Nest).
+    /// </summary>
+    public void AnnounceDeleted(IReadOnlyCollection<CollectionId> collections, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(collections);
+        foreach (var variant in _variants)
+        {
+            Raise(VariantEvent("catalog.variant.disabled", variant, isActive: false, ["isActive"], now));
+        }
+
+        foreach (var collection in collections)
+        {
+            Raise(new IntegrationEvent("catalog.collection.membership-changed", TenantId, collection.ToString(), new Dictionary<string, object?>
+            {
+                ["collectionId"] = collection.ToString(),
+                ["removedProductId"] = Id.ToString(),
+            }, now));
+        }
+    }
+
+    /// <summary>Contrato do Nest: variação nova = <c>created</c>; desativada ou removida = <c>disabled</c>; outra mudança = <c>updated</c>.</summary>
+    private void AnnounceVariantChanges(IReadOnlyList<ProductVariant> before, IReadOnlyList<ProductVariant> after, DateTimeOffset now)
+    {
+        var previous = before.ToDictionary(v => v.Id.Value, StringComparer.Ordinal);
+        foreach (var variant in after)
+        {
+            if (!previous.Remove(variant.Id.Value, out var old))
+            {
+                Raise(VariantEvent("catalog.variant.created", variant, variant.IsActive, null, now));
+                continue;
+            }
+
+            var changed = new List<string>();
+            if (old.Sku != variant.Sku)
+            {
+                changed.Add("sku");
+            }
+
+            if (old.Label != variant.Label)
+            {
+                changed.Add("label");
+            }
+
+            if (old.PriceCents != variant.PriceCents)
+            {
+                changed.Add("price");
+            }
+
+            if (old.IsActive != variant.IsActive)
+            {
+                changed.Add("isActive");
+            }
+
+            if (changed.Count > 0)
+            {
+                var type = old.IsActive && !variant.IsActive ? "catalog.variant.disabled" : "catalog.variant.updated";
+                Raise(VariantEvent(type, variant, variant.IsActive, changed, now));
+            }
+        }
+
+        foreach (var removed in previous.Values)
+        {
+            Raise(VariantEvent("catalog.variant.disabled", removed, isActive: false, ["isActive"], now));
+        }
+    }
+
+    private IntegrationEvent VariantEvent(string type, ProductVariant variant, bool isActive, IReadOnlyList<string>? changedFields, DateTimeOffset now)
+    {
+        var data = new Dictionary<string, object?>
+        {
+            ["productId"] = Id.ToString(),
+            ["variantId"] = variant.Id.Value,
+            ["sku"] = variant.Sku,
+            ["label"] = variant.Label,
+            ["price"] = variant.PriceCents,
+            ["isActive"] = isActive,
+            ["inventoryPolicy"] = "shared_product",
+            ["productionPolicy"] = variant.ProductionPolicy,
+        };
+        if (changedFields is not null)
+        {
+            data["changedFields"] = changedFields;
+        }
+
+        return new IntegrationEvent(type, TenantId, Id.ToString(), data, now);
+    }
+
     private Result<List<ProductVariant>> ReconcileVariants(IReadOnlyList<VariantDraft> incoming)
     {
         if (incoming.Count > MaxVariants)

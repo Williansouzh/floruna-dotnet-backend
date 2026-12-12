@@ -61,7 +61,7 @@ public sealed class StockLot : Entity<Guid>, ITenantOwned, IFefoLot
 }
 
 /// <summary>Resultado de uma movimentação: o que mudou e de quais lotes saiu.</summary>
-public sealed record StockChange(StockMovementType Type, int Delta, int ResultingOnHand, IReadOnlyList<LotAllocation> Allocations);
+public sealed record StockChange(StockMovementType Type, int Delta, int ResultingOnHand, IReadOnlyList<LotAllocation> Allocations, int ResultingReserved = 0);
 
 /// <summary>
 /// Estoque de UM produto. Raiz de agregado que contém os lotes ativos.
@@ -114,7 +114,7 @@ public sealed class StockItem : AggregateRoot<ProductId>, ITenantOwned
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         _lots.Add(new StockLot(TenantId, Id, quantity, expiresAt, unitCostCents, note, by, now));
         Recalculate();
-        return new StockChange(type, quantity, OnHand, []);
+        return new StockChange(type, quantity, OnHand, [], Reserved);
     }
 
     /// <summary>Saída por perda/descarte: consome em FEFO, vencidos primeiro.</summary>
@@ -204,7 +204,7 @@ public sealed class StockItem : AggregateRoot<ProductId>, ITenantOwned
             Reserved = OnHand;
         }
 
-        return new StockChange(type, -quantity, OnHand, plan.Allocations);
+        return new StockChange(type, -quantity, OnHand, plan.Allocations, Reserved);
     }
 
     private void Recalculate() => OnHand = _lots.Sum(l => l.Remaining);

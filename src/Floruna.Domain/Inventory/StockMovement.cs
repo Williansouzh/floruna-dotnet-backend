@@ -1,4 +1,5 @@
 using Floruna.Domain.Catalog;
+using Floruna.Domain.Integrations;
 using Floruna.SharedKernel;
 
 namespace Floruna.Domain.Inventory;
@@ -21,7 +22,7 @@ public enum StockMovementType
 /// Corrigir um erro = registrar um movimento compensatório. O ledger explica
 /// CADA unidade que entrou ou saiu, com quem, quando e de quais lotes.
 /// </summary>
-public sealed class StockMovement : Entity<Guid>, ITenantOwned
+public sealed class StockMovement : AggregateRoot<Guid>, ITenantOwned
 {
     private readonly List<StockMovementLot> _lots = [];
 
@@ -77,10 +78,47 @@ public sealed class StockMovement : Entity<Guid>, ITenantOwned
     /// <summary>De quais lotes saiu (com o custo de cada um): base do custo da mercadoria vendida.</summary>
     public IReadOnlyList<StockMovementLot> Lots => _lots.AsReadOnly();
 
+    /// <summary>O .NET tem um local de estoque por loja; o contrato do Nest pede um id de local.</summary>
+    public const string DefaultLocation = "default";
+
     public static StockMovement Record(TenantId tenantId, ProductId productId, string productName, StockChange change, string note, string by, DateTimeOffset now, Guid? orderId = null, string? idempotencyKey = null)
     {
         ArgumentNullException.ThrowIfNull(change);
-        return new StockMovement(tenantId, productId, productName, change, note, by, orderId, idempotencyKey, now);
+        var movement = new StockMovement(tenantId, productId, productName, change, note, by, orderId, idempotencyKey, now);
+        movement.Publish(change, now);
+        return movement;
+    }
+
+    /// <summary>
+    /// Contrato do Nest: toda movimentação publica <c>inventory.balance.changed</c>; a saída que consumiu lotes (FEFO) publica
+    /// também <c>inventory.lot.consumed</c>. O item de inventário do produto é o próprio produto (o .NET tem um local só).
+    /// </summary>
+    private void Publish(StockChange change, DateTimeOffset now)
+    {
+        var item = ProductId.Value.ToString();
+        Raise(new IntegrationEvent("inventory.balance.changed", TenantId, item, new Dictionary<string, object?>
+        {
+            ["inventoryItemId"] = item,
+            ["locationId"] = DefaultLocation,
+            ["productId"] = item,
+            ["movementId"] = Id.ToString(),
+            ["delta"] = change.Delta,
+            ["onHand"] = change.ResultingOnHand,
+            ["reserved"] = change.ResultingReserved,
+            ["available"] = Math.Max(0, change.ResultingOnHand - change.ResultingReserved),
+        }, now));
+        if (change.Delta < 0 && change.Allocations.Count > 0)
+        {
+            Raise(new IntegrationEvent("inventory.lot.consumed", TenantId, item, new Dictionary<string, object?>
+            {
+                ["inventoryItemId"] = item,
+                ["locationId"] = DefaultLocation,
+                ["purpose"] = OrderId is null ? "adjustment" : "order",
+                ["ownerId"] = OrderId?.ToString() ?? Id.ToString(),
+                ["quantity"] = -change.Delta,
+                ["lots"] = change.Allocations.Count,
+            }, now));
+        }
     }
 }
 
