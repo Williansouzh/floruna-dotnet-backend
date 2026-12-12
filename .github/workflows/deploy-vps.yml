@@ -85,6 +85,15 @@ jobs:
             $COMPOSE --profile migrate run --rm migrate
 
             # 4. Troca e fumaça (a imagem do ASP.NET não tem curl: a checagem vem de um container na mesma rede).
+            # Recriar o container apaga os logs dele: arquiva antes (30 dias, só o usuário de deploy lê).
+            archive_logs() {
+              local id; id="$($COMPOSE ps -q floruna-api 2>/dev/null || true)"
+              [ -n "$id" ] || return 0
+              mkdir -p logs && chmod 700 logs
+              (umask 077; docker logs --timestamps "$id" 2>&1 | gzip > "logs/floruna-api-$(date -u +%Y%m%dT%H%M%SZ)-${1:-desconhecida}.log.gz") || true
+              find logs -name 'floruna-api-*.log.gz' -mtime +30 -delete || true
+            }
+            archive_logs "${PREVIOUS:-}"
             $COMPOSE up -d --remove-orphans floruna-api
             smoke() {
               for i in $(seq 1 30); do
@@ -100,6 +109,7 @@ jobs:
               if [ -n "$PREVIOUS" ]; then
                 echo "Voltando para $PREVIOUS (migrations são compatíveis com a versão anterior: expand/contract)."
                 set_tag "$PREVIOUS"
+                archive_logs "$SHA"
                 $COMPOSE up -d --remove-orphans floruna-api
               fi
               exit 1

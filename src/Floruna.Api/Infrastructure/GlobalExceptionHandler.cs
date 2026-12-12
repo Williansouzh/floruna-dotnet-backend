@@ -1,4 +1,6 @@
 using Floruna.Api.Contracts;
+using Floruna.Application.Abstractions;
+using Floruna.Domain.Platform;
 using Floruna.SharedKernel;
 using Microsoft.AspNetCore.Diagnostics;
 
@@ -13,6 +15,17 @@ internal sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHand
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(httpContext);
+
+        // Rota de loja chamada sem loja resolvida (sem x-tenant-host ou host desconhecido): erro do cliente,
+        // não 500. A persistência continua fail-closed; aqui só se responde como o Nest ("Loja não resolvida").
+        if (exception is TenantContextMissingException)
+        {
+            LogTenantMissing(logger, httpContext.Request.Method, httpContext.Request.Path);
+            var notResolved = TenantErrors.NotResolved;
+            httpContext.Response.StatusCode = ApiResponses.StatusCodeFor(notResolved.Type);
+            await httpContext.Response.WriteAsJsonAsync(ApiResponses.Error(httpContext, notResolved), cancellationToken).ConfigureAwait(false);
+            return true;
+        }
 
         // Erros do próprio Kestrel/ASP.NET (corpo grande, JSON malformado) trazem o status certo.
         var status = exception is BadHttpRequestException badRequest
@@ -32,4 +45,7 @@ internal sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHand
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Exceção não tratada em {Method} {Path}")]
     private static partial void LogUnhandled(ILogger logger, Exception exception, string method, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Rota de loja sem loja resolvida: {Method} {Path}")]
+    private static partial void LogTenantMissing(ILogger logger, string method, string path);
 }
