@@ -33,6 +33,7 @@ public sealed class StoreSettingsTests(FlorunaApiFactory factory)
         theme.GetProperty("primaryColor").GetString().ShouldBe("#5c1a2a");
         theme.GetProperty("accentColor").GetString().ShouldBe("#b8956a");
         theme.GetProperty("backgroundColor").GetString().ShouldBe("#f3ede4");
+        theme.GetProperty("headerBrand").GetString().ShouldBe("auto");
         theme.GetProperty("fontPreset").GetString().ShouldBe("romantico");
         theme.GetProperty("heroStyle").GetString().ShouldBe("imersivo");
         theme.GetProperty("productGridColumns").GetString().ShouldBe("3");

@@ -19,7 +19,7 @@ public sealed record LoyaltyQuote(DiscountBreakdown Breakdown, LoyaltyProgram Pr
 internal sealed class CheckoutLoyalty(ILoyaltyRepository loyalty, ITenantContext tenantContext, TimeProvider clock)
 {
     public async Task<LoyaltyQuote?> QuoteAsync(
-        string? buyerEmail, string? sessionEmail, long merchandiseTotal, long deliveryFee, long couponDiscount, bool couponFreeShipping,
+        string? buyerEmail, string? sessionEmail, long merchandiseTotal, long deliveryFee, long giftCardFee, long couponDiscount, bool couponFreeShipping,
         long requestedCashback, CancellationToken cancellationToken)
     {
         if (tenantContext.Tenant is not { } tenant || !PlanCatalog.For(tenant.EffectivePlan).Allows(PlanFeature.Loyalty))
@@ -47,7 +47,7 @@ internal sealed class CheckoutLoyalty(ILoyaltyRepository loyalty, ITenantContext
         }
 
         var breakdown = DiscountPolicy.Resolve(
-            new DiscountInput(merchandiseTotal, deliveryFee, 0, couponDiscount, couponFreeShipping,
+            new DiscountInput(merchandiseTotal, deliveryFee, giftCardFee, couponDiscount, couponFreeShipping,
                 tier?.DiscountPercent ?? 0, tier?.FreeShipping ?? false, redeemEmail is null ? 0 : requestedCashback, available),
             program.Rules);
         return new LoyaltyQuote(breakdown, program, redeemEmail);

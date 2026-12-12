@@ -18,4 +18,7 @@ public interface ITenantRepository
 
     /// <summary>Outra loja já tem este domínio VERIFICADO?</summary>
     Task<bool> IsDomainVerifiedByAnotherAsync(string domain, TenantId except, CancellationToken cancellationToken);
+
+    /// <summary>Loja dona do código de indicação (maiúsculas; <c>null</c> se não existe).</summary>
+    Task<TenantId?> FindIdByReferralCodeAsync(string referralCode, CancellationToken cancellationToken);
 }

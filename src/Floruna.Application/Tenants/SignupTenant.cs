@@ -1,14 +1,19 @@
 using Floruna.Application.Abstractions;
+using Floruna.Application.I18n;
 using Floruna.Application.Messaging;
 using Floruna.Domain.Identity;
 using Floruna.Domain.Platform;
 using Floruna.SharedKernel;
 using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace Floruna.Application.Tenants;
 
 /// <summary>Cadastro self-service de loja (<c>POST /tenants/signup</c>). RF-PLT-01.</summary>
-public sealed record SignupTenantCommand(string StoreName, string Slug, string AdminName, string Email, string Password)
+/// <param name="ReferralCode">Código de indicação de outra loja (opcional; código desconhecido é ignorado, como no Nest).</param>
+/// <param name="Personality">Personalidade escolhida no cadastro (opcional): já entra no perfil do onboarding.</param>
+public sealed record SignupTenantCommand(
+    string StoreName, string Slug, string AdminName, string Email, string Password, string? ReferralCode = null, string? Personality = null)
     : ICommand<SignupResponse>;
 
 internal sealed class SignupTenantValidator : AbstractValidator<SignupTenantCommand>
@@ -23,6 +28,10 @@ internal sealed class SignupTenantValidator : AbstractValidator<SignupTenantComm
         RuleFor(x => x.Email).NotEmpty().EmailAddress().WithMessage("E-mail inválido.");
         RuleFor(x => x.Password).MinimumLength(12).WithMessage("A senha deve ter no mínimo 12 caracteres.");
         RuleFor(x => x.Password).MaximumLength(72).WithMessage("A senha deve ter no máximo 72 caracteres.");
+        RuleFor(x => x.ReferralCode).Matches("^[A-Za-z0-9-]{4,24}$").When(x => x.ReferralCode is not null)
+            .WithMessage("referralCode inválido.");
+        RuleFor(x => x.Personality).Must(p => p is null || StoreProfileOptions.Personalities.Contains(p))
+            .WithMessage("personality inválida.");
     }
 }
 
@@ -44,6 +53,11 @@ internal sealed class SignupTenantHandler(
     IPasswordHasher passwordHasher,
     IUnitOfWork unitOfWork,
     ITenantResolver tenantResolver,
+    ISingleUseTokenRepository singleUseTokens,
+    ICredentialHasher credentialHasher,
+    IEmailSender mailer,
+    IMailTextFactory mailText,
+    IOptions<PlatformSettings> platform,
     TimeProvider clock) : ICommandHandler<SignupTenantCommand, SignupResponse>
 {
     public async Task<Result<SignupResponse>> Handle(SignupTenantCommand request, CancellationToken cancellationToken)
@@ -64,6 +78,15 @@ internal sealed class SignupTenantHandler(
 
         var tenant = created.Value;
         tenant.StartTrial(now);
+        if (request.ReferralCode is { } referral && await tenants.FindIdByReferralCodeAsync(referral.ToUpperInvariant(), cancellationToken) is { } referrer)
+        {
+            tenant.ReferredBy(referrer);
+        }
+
+        if (request.Personality is not null)
+        {
+            tenant.UpdateProfile(StoreProfile.Empty with { Personality = request.Personality });
+        }
 
         var master = StaffUser.Create(tenant.Id, request.AdminName, email.Value, passwordHasher.Hash(request.Password), Roles.Master, now);
         if (master.IsFailure)
@@ -71,10 +94,17 @@ internal sealed class SignupTenantHandler(
             return master.Error;
         }
 
+        // Login automático pós-cadastro: o cookie é por host, então o cadastro em floruna.com.br não loga em <loja>.floruna.com.br
+        // sem um grant. Mesmo grant e mesma troca do QR do app (2 min, uso único, só o hash fica salvo). Nasce na resposta de quem
+        // acabou de definir a senha: não dá poder novo. Vai na MESMA transação: loja, dono e grant existem juntos ou nenhum.
+        var loginCode = SecureRandom.HexToken();
         tenants.Add(tenant);
         using (tenantContext.Enter(new ResolvedTenant(tenant.Id, tenant.Slug.Value, tenant.Status, tenant.EffectivePlan(now))))
         {
             users.Add(master.Value);
+            singleUseTokens.Add(SingleUseToken.Issue(
+                tenant.Id, SingleUseTokenPurpose.AppPairing, master.Value.Id, credentialHasher.HashOpaque(loginCode), now,
+                master.Value.Id.Value, master.Value.SessionVersion));
             try
             {
                 await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -84,9 +114,24 @@ internal sealed class SignupTenantHandler(
                 // Índice único no slug: dois cadastros simultâneos com o mesmo endereço.
                 return TenantErrors.SlugTaken;
             }
+
+            // Boas-vindas no idioma da loja nova (catálogo de e-mails, com os overrides do superadmin), como o Nest.
+            var setupUrl = $"https://{tenant.Slug.Value}.{platform.Value.Domain}/admin/comecar";
+            var t = await mailText.CreateAsync(null, cancellationToken);
+            await mailer.SendAsync(
+                new EmailMessage(
+                    master.Value.Email.Value,
+                    t.T("billing.welcome.subject", ("store", tenant.Name)),
+                    $"{t.T("billing.greeting", ("name", master.Value.Name))}\n\n{PlainText(t.T("billing.welcome.intro", ("store", tenant.Name)))}\n\n" +
+                    $"{t.T("billing.welcome.steps")}\n\n{t.T("billing.welcome.cta")}: {setupUrl}"),
+                cancellationToken);
         }
 
         tenantResolver.Invalidate();
-        return new SignupResponse(TenantResponse.From(tenant, now));
+
+        return new SignupResponse(TenantResponse.From(tenant, now), loginCode);
     }
+
+    /// <summary>O catálogo traz o texto do e-mail HTML do Nest (<c>&lt;b&gt;</c>); o e-mail daqui é texto puro.</summary>
+    private static string PlainText(string html) => System.Text.RegularExpressions.Regex.Replace(html, "<[^>]+>", string.Empty);
 }

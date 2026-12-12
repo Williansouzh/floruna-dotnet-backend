@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace Floruna.Api.Controllers;
 
-public sealed record SignupTenantRequest(string? StoreName, string? Slug, string? AdminName, string? Email, string? Password);
+public sealed record SignupTenantRequest(string? StoreName, string? Slug, string? AdminName, string? Email, string? Password, string? ReferralCode, string? Personality);
 
 public sealed record RequestDomainRequest(string? Domain);
 
@@ -42,7 +42,9 @@ public sealed class TenantsController(ISender sender) : ApiController
                 body.Slug ?? string.Empty,
                 body.AdminName ?? string.Empty,
                 body.Email ?? string.Empty,
-                body.Password ?? string.Empty),
+                body.Password ?? string.Empty,
+                string.IsNullOrEmpty(body.ReferralCode) ? null : body.ReferralCode,
+                string.IsNullOrEmpty(body.Personality) ? null : body.Personality),
             cancellationToken);
         return FromResult(result, response => StatusCode(StatusCodes.Status201Created, response));
     }

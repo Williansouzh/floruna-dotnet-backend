@@ -16,11 +16,36 @@ public sealed class SignupTenantHandlerTests
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ITenantResolver _resolver = Substitute.For<ITenantResolver>();
+    private readonly ISingleUseTokenRepository _singleUseTokens = Substitute.For<ISingleUseTokenRepository>();
+    private readonly ICredentialHasher _credentialHasher = Substitute.For<ICredentialHasher>();
+    private readonly IEmailSender _mailer = Substitute.For<IEmailSender>();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 18, 12, 0, 0, TimeSpan.Zero));
 
-    public SignupTenantHandlerTests() => _hasher.Hash(Arg.Any<string>()).Returns("$hash");
+    public SignupTenantHandlerTests()
+    {
+        _hasher.Hash(Arg.Any<string>()).Returns("$hash");
+        _credentialHasher.HashOpaque(Arg.Any<string>()).Returns("sha256");
+    }
 
-    private SignupTenantHandler Handler() => new(_tenantContext, _tenants, _users, _hasher, _unitOfWork, _resolver, _clock);
+    private SignupTenantHandler Handler() => new(
+        _tenantContext, _tenants, _users, _hasher, _unitOfWork, _resolver, _singleUseTokens, _credentialHasher, _mailer, MailText(),
+        Microsoft.Extensions.Options.Options.Create(new PlatformSettings()), _clock);
+
+    private static Floruna.Application.I18n.MailTextFactory MailText()
+    {
+        var translations = Substitute.For<Floruna.Application.I18n.ITranslationStore>();
+        translations.MessagesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<string, string>());
+        var catalog = Substitute.For<Floruna.Application.I18n.IApiMessageCatalog>();
+        catalog.Baseline(Arg.Any<string>()).Returns(new Dictionary<string, string>
+        {
+            ["billing.welcome.subject"] = "Bem-vinda, {store}!",
+            ["billing.greeting"] = "Olá, {name}",
+            ["billing.welcome.intro"] = "<b>{store}</b> já está no ar!",
+            ["billing.welcome.steps"] = "Passo a passo.",
+            ["billing.welcome.cta"] = "Configurar minha loja",
+        });
+        return new Floruna.Application.I18n.MailTextFactory(translations, catalog, new TenantContext(), Substitute.For<ITenantRepository>());
+    }
 
     private static SignupTenantCommand Command(string slug = "jardim-secreto") =>
         new("Jardim Secreto", slug, "Maria Silva", "maria@jardim.com.br", "senha-bem-longa-123");
@@ -43,6 +68,12 @@ public sealed class SignupTenantHandlerTests
         savedUser.ShouldNotBeNull().Role.ShouldBe(Roles.Master);
         savedUser.TenantId.ToString().ShouldBe(result.Value.Tenant.Id);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        result.Value.LoginCode.ShouldNotBeNull().Length.ShouldBe(64);
+        _singleUseTokens.Received(1).Add(Arg.Is<SingleUseToken>(t => t.Purpose == SingleUseTokenPurpose.AppPairing && t.SecretHash == "sha256"));
+        await _mailer.Received(1).SendAsync(
+            Arg.Is<EmailMessage>(m => m.To == "maria@jardim.com.br" && m.Subject == "Bem-vinda, Jardim Secreto!"
+                && m.TextBody.Contains("Jardim Secreto já está no ar!") && m.TextBody.Contains("https://jardim-secreto.floruna.com.br/admin/comecar")),
+            Arg.Any<CancellationToken>());
         _resolver.Received(1).Invalidate();
     }
 

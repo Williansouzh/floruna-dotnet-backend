@@ -20,6 +20,8 @@ Decisões e porquês: [ADR 0016](adr/0016-migracao-por-loja.md). Quanto da API d
 | `products.stock` + `stocklots` | estoque | saldo = `product.stock`; lotes com validade e custo (**FEFO preservado**) |
 | `coupons`, `deliveryzones` | cupons, zonas | usos do cupom preservados |
 | `settings` (pagamento) | configuração de pagamento | PIX; token do Mercado Pago **recifrado** com a chave nova (precisa da chave do Nest) |
+| `cashsessions` | caixas do PDV | abertos continuam abertos (o operador fecha no painel novo); fechados com a conferência; vendas do PDV apontam para o caixa |
+| `loyaltyprograms` | programa de fidelidade | cashback, níveis e regras de desconto; pontos, cupons automáticos e cashback por categoria ainda não existem no .NET (o relatório avisa) |
 | `orders` | pedidos (histórico) | estado, totais, pagamento; **link de acompanhamento antigo continua valendo**; pedidos pagos ganham intenção de pagamento (reembolsáveis) |
 
 IDs são **determinísticos** (UUID v5 do ObjectId): o mesmo documento vira sempre o mesmo id, em todo ensaio.
@@ -27,7 +29,7 @@ IDs são **determinísticos** (UUID v5 do ObjectId): o mesmo documento vira semp
 ## Elegibilidade (o ETL recusa sozinho)
 
 - **Pedido pendente** (não pago): estoque "em trânsito" entre os dois sistemas. Espere pagar ou abandonar (3 h).
-- **Dado operacional de módulo não importado** (fidelidade, oficinas, orçamentos, caixa, campanhas, avaliações,
+- **Dado operacional de módulo não importado** (saldos de fidelidade, oficinas, orçamentos, campanhas, avaliações,
   montagem, expedição...): migrar perderia esse dado. `--force` migra mesmo assim e lista o que FICA PARA TRÁS.
 - **Registro recusado pelas regras atuais** (ex.: produto sem foto): sem `--force`, nada é gravado; a lista sai no
   relatório para corrigir na origem.
@@ -81,6 +83,6 @@ descobertas, não listadas à mão).
 
 ## O que fica de fora (por enquanto)
 
-Fidelidade, oficinas, orçamentos, caixa, substituições, regras de capacidade de entrega (a loja reconfigura),
+Saldos e extrato de fidelidade, oficinas, orçamentos, substituições, regras de capacidade de entrega (a loja reconfigura),
 histórico detalhado de transições de estado do pedido (vira "criado" + "estado migrado"), arquivos de imagem (as URLs
 são preservadas; o storage do Nest precisa continuar servindo, ou os arquivos vão para o S3/CloudFront antes).
