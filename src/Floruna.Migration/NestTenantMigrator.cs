@@ -7,9 +7,11 @@ using Floruna.Domain.Customers;
 using Floruna.Domain.Delivery;
 using Floruna.Domain.Identity;
 using Floruna.Domain.Inventory;
+using Floruna.Domain.Loyalty;
 using Floruna.Domain.Ordering;
 using Floruna.Domain.Payments;
 using Floruna.Domain.Platform;
+using Floruna.Domain.Pos;
 using Floruna.Domain.Promotions;
 using Floruna.Domain.Settings;
 using Floruna.Domain.Storefront;
@@ -76,7 +78,6 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
         ["registrations"] = "inscrições em oficinas",
         ["custom_order_requests"] = "pedidos personalizados",
         ["customquotes"] = "orçamentos",
-        ["cashsessions"] = "caixas do PDV",
         ["substitutionproposals"] = "propostas de substituição",
         ["campaigns"] = "campanhas",
         ["reviews"] = "avaliações",
@@ -93,7 +94,6 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
     /// <summary>Configuração que pode existir com valores padrão: aviso, não bloqueio.</summary>
     private static readonly IReadOnlyDictionary<string, string> WarningCollections = new Dictionary<string, string>
     {
-        ["loyaltyprograms"] = "programa de fidelidade",
         ["substitutionpolicies"] = "política de substituição",
         ["fiscalprofiles"] = "perfil fiscal",
         ["whatsappconfigs"] = "WhatsApp",
@@ -156,6 +156,8 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             await ImportCouponsAndZonesAsync(filter, tenantId, report, ct);
             await ImportPaymentSettingsAsync(filter, legacyTenant, tenantId, request.NestSettingsKey, report, ct);
             await ImportBillingAndStorageAsync(filter, tenantId, report, ct);
+            await ImportCashSessionsAsync(filter, tenantId, report, ct);
+            await ImportLoyaltyProgramAsync(filter, tenantId, report, ct);
             await ImportOrdersAsync(filter, tenantId, customers, report, ct);
             ClearDomainEvents(); // histórico importado não dispara e-mail, cashback nem nada
             await db.SaveChangesAsync(ct);
@@ -615,6 +617,123 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
 
     // ── Pedidos ──
 
+    // ── Caixas do PDV ──
+
+    /// <summary>
+    /// Sessões de caixa (abertas e fechadas), com fundo de troco, sangrias/suprimentos e a conferência do fechamento. Uma
+    /// sessão ABERTA continua aberta no painel novo: o operador fecha lá, com o esperado calculado das vendas em dinheiro.
+    /// </summary>
+    private async Task ImportCashSessionsAsync(BsonDocument filter, TenantId tenantId, MigrationReport report, CancellationToken ct)
+    {
+        foreach (var d in await Collection("cashsessions").Find(filter).ToListAsync(ct))
+        {
+            var operatorId = ObjectId.TryParse(d.Str("operatorId"), out var legacyOperator)
+                ? LegacyIds.For("adminuser", legacyOperator)
+                : LegacyIds.For("operator", d.Id());
+            var openedAt = d.Date("openedAt") ?? d.Date("createdAt") ?? clock.GetUtcNow();
+            var opened = CashSession.Open(tenantId, operatorId, d.Str("operatorName"), d.Long("openingFloat"), openedAt);
+            if (opened.IsFailure)
+            {
+                report.Rejected.Add($"caixa {d.Id()}: {opened.Error.Message}");
+                continue;
+            }
+
+            var session = opened.Value;
+            Restore.Set(session, "Id", LegacyIds.For("cashsession", d.Id()));
+            var movements = Restore.Get<List<CashMovement>>(session, "_movements");
+            foreach (var m in d.Docs("movements"))
+            {
+                movements.Add(new CashMovement(
+                    m.Str("type") == "sangria" ? CashMovementType.Sangria : CashMovementType.Suprimento,
+                    m.Long("amount"), m.Str("reason"), m.Date("at") ?? openedAt, m.Str("by")));
+            }
+
+            if (d.Str("status") == "closed")
+            {
+                Restore.Set(session, nameof(CashSession.Status), CashSessionStatus.Closed);
+                Restore.Set(session, nameof(CashSession.ClosedAt), d.Date("closedAt"));
+                Restore.Set(session, nameof(CashSession.CountedCash), d.NLong("countedCash"));
+                Restore.Set(session, nameof(CashSession.ExpectedCashAtClose), d.NLong("expectedCash"));
+                Restore.Set(session, nameof(CashSession.Difference), d.NLong("difference"));
+            }
+
+            db.CashSessions.Add(session);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    // ── Programa de fidelidade (configuração) ──
+
+    /// <summary>
+    /// Configuração do programa: cashback, níveis e regras de desconto. Pontos, automação de cupons e cashback por
+    /// categoria ainda não existem no .NET: se a loja os usa, o relatório avisa o que fica para trás.
+    /// </summary>
+    private async Task ImportLoyaltyProgramAsync(BsonDocument filter, TenantId tenantId, MigrationReport report, CancellationToken ct)
+    {
+        var d = await Collection("loyaltyprograms").Find(filter).FirstOrDefaultAsync(ct);
+        if (d is null)
+        {
+            return;
+        }
+
+        var program = LoyaltyProgram.DefaultFor(tenantId);
+        var tiers = d.Docs("tiers").Select(t => new LoyaltyTier(
+            t.Str("key"), t.Str("name"), (int)t.Long("minOrders"), (int)t.Long("minFlowerKinds"), t.Long("minSpent"),
+            (decimal)t.Double("discountPercent"), t.Bool("freeShipping"))).ToList();
+        var spec = new LoyaltyProgramSpec(
+            d.Bool("enabled", program.Enabled),
+            d.Contains("cashbackPercent") ? (decimal)d.Double("cashbackPercent") : program.CashbackPercent,
+            d.Contains("cashbackMinRedemption") ? d.Long("cashbackMinRedemption") : program.CashbackMinRedemption,
+            d.Contains("cashbackExpiryDays") ? (int)d.Long("cashbackExpiryDays") : program.CashbackExpiryDays,
+            d.Str("couponStackingMode") == "cumulative" ? StackingMode.Cumulative : StackingMode.BestOf,
+            d.Contains("maxTotalDiscountPercent") ? (int)d.Long("maxTotalDiscountPercent") : program.MaxTotalDiscountPercent,
+            d.Contains("maxCashbackPercentOfOrder") ? (int)d.Long("maxCashbackPercentOfOrder") : program.MaxCashbackPercentOfOrder,
+            d.Bool("allowCashbackWithCoupon", program.AllowCashbackWithCoupon),
+            tiers.Count > 0 ? tiers : program.Tiers);
+        var updated = program.Update(spec);
+        if (updated.IsFailure)
+        {
+            report.Rejected.Add($"programa de fidelidade: {updated.Error.Message}");
+            return;
+        }
+
+        Restore.Set(program, "Id", LegacyIds.For("loyaltyprogram", d.Id()));
+        db.LoyaltyPrograms.Add(program);
+        await db.SaveChangesAsync(ct);
+
+        var behind = new List<string>();
+        if (d.Double("pointsPerBrl") > 0)
+        {
+            behind.Add("pontos por real");
+        }
+
+        if (d.Docs("cashbackByCategory").Any())
+        {
+            behind.Add("cashback por categoria");
+        }
+
+        if (d.Doc("automation") is { } automation && new[] { "abandonedCartPercent", "winBackPercent", "occasionPercent" }.Any(f => automation.Double(f) > 0))
+        {
+            behind.Add("cupons automáticos");
+        }
+
+        if (d.Double("referralPoints") > 0 || d.Double("referralInviteePercent") > 0)
+        {
+            behind.Add("indicação com pontos");
+        }
+
+        if (behind.Count > 0)
+        {
+            report.Warnings.Add($"Fidelidade: {string.Join(", ", behind)} ainda não existem no .NET e não foram migrados (reconfigure quando existirem).");
+        }
+    }
+
+    private static ObjectId? CashSessionOf(BsonDocument order) =>
+        order.TryGetValue("cashSessionId", out var v) && (v.IsObjectId || (v.IsString && ObjectId.TryParse(v.AsString, out _)))
+            ? v.IsObjectId ? v.AsObjectId : ObjectId.Parse(v.AsString)
+            : null;
+
     private async Task ImportOrdersAsync(BsonDocument filter, TenantId tenantId, Dictionary<ObjectId, Guid> customers, MigrationReport report, CancellationToken ct)
     {
         foreach (var d in await Collection("orders").Find(filter).ToListAsync(ct))
@@ -668,6 +787,11 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             Restore.Set(order, nameof(Order.PaymentRail), d.NStr("paymentRail"));
             Restore.Set(order, nameof(Order.PixCode), d.Str("pixCode"));
             Restore.Set(order, nameof(Order.Origin), d.Str("origin", "online"));
+            if (CashSessionOf(d) is { } cashSession)
+            {
+                Restore.Set(order, nameof(Order.CashSessionId), (Guid?)LegacyIds.For("cashsession", cashSession));
+            }
+
             Restore.Set(order, nameof(Order.PaymentMethod), d.Str("paymentMethod", "pix"));
             Restore.Set(order, nameof(Order.RefundStatus), d.Str("refundStatus", "not_required"));
             Restore.Set(order, nameof(Order.RefundedAmountCents), d.Long("refundedAmount"));
@@ -714,6 +838,10 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
         report.Reconciliation.Add(("produtos", products.Count, await db.Products.CountAsync(ct)));
         report.Reconciliation.Add(("vídeos de produtos", products.Sum(p => p.Docs("videos").Count()), await db.Products.SelectMany(p => p.Videos).CountAsync(ct)));
         report.Reconciliation.Add(("pedidos", orders.Count, await db.Orders.CountAsync(ct)));
+        report.Reconciliation.Add((
+            "caixas do PDV",
+            await Collection("cashsessions").CountDocumentsAsync(filter, cancellationToken: ct) - report.Rejected.Count(r => r.StartsWith("caixa", StringComparison.Ordinal)),
+            await db.CashSessions.CountAsync(ct)));
         report.Reconciliation.Add(("clientes", await Collection("customers").CountDocumentsAsync(filter, cancellationToken: ct) - rejectedPeople, await db.Customers.CountAsync(ct)));
         report.Reconciliation.Add(("equipe", await Collection("adminusers").CountDocumentsAsync(filter, cancellationToken: ct) - rejectedStaff, await db.StaffUsers.CountAsync(ct)));
 
