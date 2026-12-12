@@ -5,6 +5,7 @@ using Floruna.Application.Payments;
 using Floruna.Domain.Catalog;
 using Floruna.Domain.Customers;
 using Floruna.Domain.Delivery;
+using Floruna.Domain.Fulfillments;
 using Floruna.Domain.Identity;
 using Floruna.Domain.Inventory;
 using Floruna.Domain.Loyalty;
@@ -72,19 +73,11 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
     /// <summary>Coleções com DADO OPERACIONAL de módulos que este ETL não importa: perder isso é perder dado do lojista.</summary>
     private static readonly IReadOnlyDictionary<string, string> BlockingCollections = new Dictionary<string, string>
     {
-        ["events"] = "oficinas",
-        ["registrations"] = "inscrições em oficinas",
-        ["custom_order_requests"] = "pedidos personalizados",
-        ["customquotes"] = "orçamentos",
         ["substitutionproposals"] = "propostas de substituição",
-        ["campaigns"] = "campanhas",
         ["reviews"] = "avaliações",
         ["assemblyjobs"] = "fila de montagem",
         ["compositiontemplates"] = "composições",
         ["goodsreceipts"] = "financeiro (entradas de mercadoria)",
-        ["fulfillments"] = "expedição",
-        ["deliverytasks"] = "entregas (rotas)",
-        ["pickuppoints"] = "pontos de retirada",
         ["flowersubscriptions"] = "assinaturas de flores",
         ["customerreminders"] = "CRM (lembretes)",
     };
@@ -152,12 +145,16 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             var customers = await ImportCustomersAsync(filter, tenantId, report, ct);
             await ImportCatalogAsync(filter, tenantId, report, ct);
             await ImportCouponsAndZonesAsync(filter, tenantId, report, ct);
+            await ImportStorefrontAsync(filter, tenantId, report, ct);
+            await ImportWorkshopsAsync(filter, tenantId, report, ct);
+            await ImportCustomOrdersAsync(filter, tenantId, report, ct);
             await ImportPaymentSettingsAsync(filter, legacyTenant, tenantId, request.NestSettingsKey, report, ct);
             await ImportBillingAndStorageAsync(filter, tenantId, report, ct);
             await ImportCashSessionsAsync(filter, tenantId, report, ct);
             await ImportLoyaltyProgramAsync(filter, tenantId, report, ct);
             await ImportLoyaltyAccountsAsync(filter, tenantId, report, ct);
             await ImportOrdersAsync(filter, tenantId, customers, report, ct);
+            await ImportFulfillmentsAsync(filter, tenantId, report, ct);
             ClearDomainEvents(); // histórico importado não dispara e-mail, cashback nem nada
             await db.SaveChangesAsync(ct);
             await ReconcileAsync(filter, report, ct);
@@ -200,7 +197,13 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
         var pending = await Collection("orders").CountDocumentsAsync(With(filter, new BsonDocument("status", "pendente")), cancellationToken: ct);
         if (pending > 0)
         {
-            report.Blockers.Add($"{pending} pedido(s) pendente(s): aguarde pagarem ou serem abandonados antes do corte.");
+            // O Nest nunca cancela sozinho, e o pendente já debitou o estoque: cancelar AQUI exigiria devolver as
+            // unidades por conta própria. Quem decide é o lojista, no painel antigo (que devolve o estoque certo).
+            var stale = await Collection("orders").CountDocumentsAsync(
+                With(filter, new BsonDocument { ["status"] = "pendente", ["createdAt"] = new BsonDocument("$lt", clock.GetUtcNow().AddDays(-1).UtcDateTime) }), cancellationToken: ct);
+            report.Blockers.Add(stale > 0
+                ? $"{pending} pedido(s) pendente(s), {stale} deles com mais de 24 h: cancele os abandonados no painel atual (o estoque volta) e aguarde os recentes pagarem antes do corte."
+                : $"{pending} pedido(s) pendente(s): aguarde pagarem ou serem abandonados antes do corte.");
         }
 
         foreach (var (collection, what) in BlockingCollections)
@@ -477,6 +480,268 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             }
         }
     }
+
+    /// <summary>
+    /// Pontos de retirada e campanhas da vitrine. Produto da campanha que foi recusado (ou id fora do formato
+    /// ObjectId) sai da lista curada com aviso: a campanha continua, só sem aquele item.
+    /// </summary>
+    private async Task ImportStorefrontAsync(BsonDocument filter, TenantId tenantId, MigrationReport report, CancellationToken ct)
+    {
+        foreach (var d in await Collection("pickuppoints").Find(filter).ToListAsync(ct))
+        {
+            var point = new PickupPoint(tenantId, new PickupPointSpec(
+                d.Str("name"), d.Str("street"), d.Str("number"), d.Str("complement"), d.Str("neighborhood"), d.Str("city"), d.Str("state"),
+                d.Str("zipCode"), d.Str("hours"), d.Bool("isActive", true)), d.Date("createdAt") ?? clock.GetUtcNow());
+            Restore.Set(point, "Id", LegacyIds.For("pickuppoint", d.Id()));
+            Restore.Set(point, nameof(PickupPoint.UpdatedAt), d.Date("updatedAt") ?? point.UpdatedAt);
+            db.PickupPoints.Add(point);
+            report.Count("pontos de retirada");
+        }
+
+        foreach (var d in await Collection("campaigns").Find(filter).ToListAsync(ct))
+        {
+            var legacyProducts = d.Strings("productIds").ToList();
+            var products = legacyProducts
+                .Where(id => ObjectId.TryParse(id, out var oid) && !report.RejectedProducts.Contains(oid))
+                .Select(id => LegacyIds.For("product", id)).ToList();
+            if (products.Count < legacyProducts.Count)
+            {
+                report.Warnings.Add($"Campanha {d.Str("name")}: {legacyProducts.Count - products.Count} produto(s) inválido(s) ou recusado(s) ficaram de fora.");
+            }
+
+            var now = clock.GetUtcNow();
+            var created = Campaign.Create(tenantId, new CampaignSpec(
+                d.Str("name"), d.NStr("slug"), d.Bool("published"), d.Date("startsAt") ?? now, d.Date("endsAt") ?? now,
+                d.Str("heroTitle"), d.Str("heroSubtitle"), d.Str("heroImage"), d.Str("ctaLabel"), d.Str("ctaHref"), d.Str("accentColor"),
+                d.Str("announcementText"), d.Bool("showCountdown"), d.Str("collectionTitle"), products), d.Date("createdAt") ?? now);
+            if (Skip(created, $"campanha {d.Str("name")}", report))
+            {
+                continue;
+            }
+
+            Restore.Set(created.Value, "Id", LegacyIds.For("campaign", d.Id()));
+            Restore.Set(created.Value, nameof(Campaign.UpdatedAt), d.Date("updatedAt") ?? created.Value.UpdatedAt);
+            db.Campaigns.Add(created.Value);
+            report.Count("campanhas");
+        }
+    }
+
+    /// <summary>
+    /// Oficinas (<c>events</c>) e inscrições. O contador <c>registered</c> do Nest é a verdade das vagas ocupadas
+    /// (o Nest incrementava junto com a inscrição); acima da capacidade, o CHECK da tabela recusaria: vira recusa.
+    /// </summary>
+    private async Task ImportWorkshopsAsync(BsonDocument filter, TenantId tenantId, MigrationReport report, CancellationToken ct)
+    {
+        var imported = new HashSet<ObjectId>();
+        foreach (var d in await Collection("events").Find(filter).ToListAsync(ct))
+        {
+            var created = Domain.Workshops.Workshop.Create(tenantId, new Domain.Workshops.WorkshopSpec(
+                d.Str("title"), d.NStr("slug"), d.Str("shortDescription"), d.Str("description"), d.Str("date"), d.Str("location"), d.Str("image"),
+                d.Long("price"), d.Int("capacity"), d.Bool("isActive", true)), d.Date("createdAt") ?? clock.GetUtcNow());
+            if (Skip(created, $"oficina {d.Str("title")}", report))
+            {
+                continue;
+            }
+
+            var registered = d.Int("registered");
+            if (registered > created.Value.Capacity)
+            {
+                report.Rejected.Add($"oficina {d.Str("title")}: {registered} inscritos acima da capacidade ({created.Value.Capacity}).");
+                continue;
+            }
+
+            Restore.Set(created.Value, "Id", LegacyIds.For("event", d.Id()));
+            Restore.Set(created.Value, nameof(Domain.Workshops.Workshop.Registered), Math.Max(0, registered));
+            Restore.Set(created.Value, nameof(Domain.Workshops.Workshop.UpdatedAt), d.Date("updatedAt") ?? created.Value.UpdatedAt);
+            db.Workshops.Add(created.Value);
+            imported.Add(d.Id());
+            report.Count("oficinas");
+        }
+
+        foreach (var d in await Collection("registrations").Find(filter).ToListAsync(ct))
+        {
+            if (d.Oid("eventId") is not { } eventId || !imported.Contains(eventId))
+            {
+                report.Rejected.Add($"inscrição de {d.Str("name")}: a oficina não existe ou foi recusada.");
+                continue;
+            }
+
+            var registration = new Domain.Workshops.WorkshopRegistration(
+                tenantId, LegacyIds.For("event", eventId), d.Str("name"), d.Str("phone"), d.NStr("email"), d.Date("createdAt") ?? clock.GetUtcNow());
+            Restore.Set(registration, "Id", LegacyIds.For("registration", d.Id()));
+            db.WorkshopRegistrations.Add(registration);
+            report.Count("inscrições em oficinas");
+        }
+    }
+
+    /// <summary>
+    /// Pedidos personalizados e seus orçamentos versionados. O hash do token de resposta é o mesmo nos dois
+    /// sistemas (SHA-256 em hex), então o link já enviado ao cliente continua respondendo o orçamento.
+    /// </summary>
+    private async Task ImportCustomOrdersAsync(BsonDocument filter, TenantId tenantId, MigrationReport report, CancellationToken ct)
+    {
+        var requests = new HashSet<ObjectId>();
+        foreach (var d in await Collection("custom_order_requests").Find(filter).ToListAsync(ct))
+        {
+            var created = d.Date("createdAt") ?? clock.GetUtcNow();
+            var request = Domain.CustomOrders.CustomOrderRequest.Submit(tenantId, new Domain.CustomOrders.CustomOrderSpec(
+                d.Str("customerName"), d.Str("customerPhone"), d.NStr("customerEmail"), d.NStr("occasion"), d.Str("containerType"), d.Str("size"),
+                [.. d.Strings("colorPalette")], [.. d.Strings("flowerPreferences")], d.NStr("ribbon"), d.NStr("cardMessage"),
+                d.NStr("budgetRange"), d.Date("desiredDate"), d.NStr("notes")), created);
+            Restore.Set(request, "Id", LegacyIds.For("customorder", d.Id()));
+            Restore.Set(request, nameof(Domain.CustomOrders.CustomOrderRequest.Status), d.Str("status", "pending"));
+            Restore.Set(request, nameof(Domain.CustomOrders.CustomOrderRequest.QuotedPrice), d.NLong("quotedPrice"));
+            Restore.Set(request, nameof(Domain.CustomOrders.CustomOrderRequest.AdminNotes), d.Str("adminNotes"));
+            Restore.Set(request, nameof(Domain.CustomOrders.CustomOrderRequest.UpdatedAt), d.Date("updatedAt") ?? created);
+            db.CustomOrderRequests.Add(request);
+            requests.Add(d.Id());
+            report.Count("pedidos personalizados");
+        }
+
+        foreach (var d in await Collection("customquotes").Find(filter).ToListAsync(ct))
+        {
+            if (d.Oid("requestId") is not { } requestId || !requests.Contains(requestId))
+            {
+                report.Rejected.Add($"orçamento {d.Id()}: a solicitação de origem não existe.");
+                continue;
+            }
+
+            var created = d.Date("createdAt") ?? clock.GetUtcNow();
+            var lines = d.Docs("lines").Select(l => new Domain.CustomOrders.QuoteLine(l.Str("description"), l.Int("quantity"), l.Long("unitPrice"))).ToList();
+            // Rascunho sem itens existe no Nest; a fábrica de hoje exige um item: cria com um e esvazia (é fato passado).
+            var draft = Domain.CustomOrders.CustomQuote.Draft(
+                tenantId, LegacyIds.For("customorder", requestId), d.Int("version", 1), lines.Count > 0 ? lines : [new("-", 1, 0)], d.NStr("notes"), created);
+            if (Skip(draft, $"orçamento {d.Id()}", report))
+            {
+                continue;
+            }
+
+            var quote = draft.Value;
+            if (lines.Count == 0)
+            {
+                Restore.Get<List<Domain.CustomOrders.QuoteLine>>(quote, "_lines").Clear();
+            }
+
+            if (!Enum.TryParse<Domain.CustomOrders.QuoteState>(d.Str("state", "draft"), ignoreCase: true, out var state))
+            {
+                report.Rejected.Add($"orçamento {d.Id()}: estado desconhecido \"{d.Str("state")}\".");
+                continue;
+            }
+
+            Restore.Set(quote, "Id", LegacyIds.For("customquote", d.Id()));
+            Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.Total), d.Long("total"));
+            Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.State), state);
+            Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.ValidUntil), d.Date("validUntil"));
+            Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.ResponseTokenHash), d.Str("responseTokenHash"));
+            Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.PublishedAt), d.Date("publishedAt"));
+            Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.DecidedAt), d.Date("decidedAt"));
+            Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.DecisionReason), d.Str("decisionReason"));
+            Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.UpdatedAt), d.Date("updatedAt") ?? created);
+            if (d.Oid("convertedOrderId") is { } orderId)
+            {
+                Restore.Set(quote, nameof(Domain.CustomOrders.CustomQuote.ConvertedOrderId), (Guid?)LegacyIds.For("order", orderId));
+            }
+
+            db.CustomQuotes.Add(quote);
+            report.Count("orçamentos");
+        }
+    }
+
+    /// <summary>
+    /// Execução dos pedidos (expedição), tarefas de última milha e o histórico de transições. Ids do Nest viram os
+    /// ids determinísticos daqui (pedido, produto, execução), inclusive dentro do histórico, para a linha do tempo
+    /// continuar apontando para o registro certo. Pedido recusado leva junto a execução dele (recusa, não sumiço).
+    /// </summary>
+    private async Task ImportFulfillmentsAsync(BsonDocument filter, TenantId tenantId, MigrationReport report, CancellationToken ct)
+    {
+        var fulfillments = new HashSet<ObjectId>();
+        foreach (var d in await Collection("fulfillments").Find(filter).ToListAsync(ct))
+        {
+            if (d.Oid("orderId") is not { } orderId || report.RejectedOrders.Contains(orderId))
+            {
+                report.Rejected.Add($"execução {d.Id()}: o pedido não existe ou foi recusado.");
+                continue;
+            }
+
+            var method = d.Str("method");
+            var state = d.Str("state", FulfillmentStates.Unassigned);
+            if (!FulfillmentMethods.All.Contains(method) || !FulfillmentStates.All.Contains(state))
+            {
+                report.Rejected.Add($"execução {d.Id()}: método \"{method}\" ou estado \"{state}\" desconhecido.");
+                continue;
+            }
+
+            var created = d.Date("createdAt") ?? clock.GetUtcNow();
+            var promise = d.Doc("promise") is { } p ? new FulfillmentPromise(p.NStr("date"), p.NStr("window"), p.NStr("zoneName"), p.Long("fee")) : null;
+            var fulfillment = Fulfillment.CreateForOrder(
+                tenantId, LegacyIds.For("order", orderId), method,
+                d.Docs("lines").Select(l => new FulfillmentLine(LegacyProductRef(l.Str("productId")), l.Str("name"), l.Int("quantity"))), promise, created);
+            Restore.Set(fulfillment, "Id", LegacyIds.For("fulfillment", d.Id()));
+            Restore.Set(fulfillment, nameof(Fulfillment.State), state);
+            Restore.Set(fulfillment, nameof(Fulfillment.Version), d.Int("version"));
+            Restore.Set(fulfillment, nameof(Fulfillment.ScheduledFor), d.Date("scheduledFor"));
+            Restore.Set(fulfillment, nameof(Fulfillment.DispatchedAt), d.Date("dispatchedAt"));
+            Restore.Set(fulfillment, nameof(Fulfillment.DeliveredAt), d.Date("deliveredAt"));
+            Restore.Set(fulfillment, nameof(Fulfillment.FailureReason), d.Str("failureReason"));
+            Restore.Set(fulfillment, nameof(Fulfillment.UpdatedAt), d.Date("updatedAt") ?? created);
+            db.Fulfillments.Add(fulfillment);
+            fulfillments.Add(d.Id());
+            report.Count("execuções (expedição)");
+        }
+
+        foreach (var d in await Collection("deliverytasks").Find(filter).ToListAsync(ct))
+        {
+            if (d.Oid("fulfillmentId") is not { } fulfillmentId || !fulfillments.Contains(fulfillmentId) || d.Oid("orderId") is not { } orderId)
+            {
+                report.Rejected.Add($"tarefa de entrega {d.Id()}: a execução não existe ou foi recusada.");
+                continue;
+            }
+
+            var created = d.Date("createdAt") ?? clock.GetUtcNow();
+            var task = (DeliveryTask)Activator.CreateInstance(typeof(DeliveryTask), nonPublic: true)!;
+            Restore.Set(task, "Id", LegacyIds.For("deliverytask", d.Id()));
+            Restore.Set(task, nameof(DeliveryTask.TenantId), tenantId);
+            Restore.Set(task, nameof(DeliveryTask.FulfillmentId), LegacyIds.For("fulfillment", fulfillmentId));
+            Restore.Set(task, nameof(DeliveryTask.OrderId), LegacyIds.For("order", orderId));
+            Restore.Set(task, nameof(DeliveryTask.State), d.Str("state", DeliveryTaskStates.Open));
+            Restore.Set(task, nameof(DeliveryTask.Courier), d.Str("courier"));
+            Restore.Set(task, nameof(DeliveryTask.TrackingCode), d.Str("trackingCode"));
+            Restore.Set(task, nameof(DeliveryTask.Attempts), d.Int("attempts"));
+            Restore.Set(task, nameof(DeliveryTask.LastAttemptAt), d.Date("lastAttemptAt"));
+            Restore.Set(task, nameof(DeliveryTask.FailureReason), d.Str("failureReason"));
+            Restore.Set(task, nameof(DeliveryTask.CreatedAt), created);
+            Restore.Set(task, nameof(DeliveryTask.UpdatedAt), d.Date("updatedAt") ?? created);
+            db.DeliveryTasks.Add(task);
+            report.Count("tarefas de entrega");
+        }
+
+        foreach (var d in await Collection("statetransitions").Find(filter).ToListAsync(ct))
+        {
+            var type = d.Str("aggregateType");
+            var transition = (StateTransition)Activator.CreateInstance(typeof(StateTransition), nonPublic: true)!;
+            Restore.Set(transition, "Id", LegacyIds.For("statetransition", d.Id()));
+            Restore.Set(transition, nameof(StateTransition.TenantId), tenantId);
+            Restore.Set(transition, nameof(StateTransition.AggregateType), type);
+            Restore.Set(transition, nameof(StateTransition.AggregateId), ObjectId.TryParse(d.Str("aggregateId"), out var aggregate) ? LegacyIds.For(type, aggregate).ToString() : d.Str("aggregateId"));
+            Restore.Set(transition, nameof(StateTransition.FromState), d.Str("fromState"));
+            Restore.Set(transition, nameof(StateTransition.ToState), d.Str("toState"));
+            Restore.Set(transition, nameof(StateTransition.ExpectedState), d.NStr("expectedState"));
+            Restore.Set(transition, nameof(StateTransition.IdempotencyKey), d.Str("idempotencyKey"));
+            Restore.Set(transition, nameof(StateTransition.ContractVersion), d.Str("commandVersion", StateTransition.CommandVersion));
+            Restore.Set(transition, nameof(StateTransition.ActorType), d.Str("actorType"));
+            Restore.Set(transition, nameof(StateTransition.ActorId), d.Str("actorId"));
+            Restore.Set(transition, nameof(StateTransition.ActorRole), d.Str("actorRole"));
+            Restore.Set(transition, nameof(StateTransition.Reason), d.Str("reason"));
+            Restore.Set(transition, nameof(StateTransition.CorrelationId), d.Str("correlationId"));
+            Restore.Set(transition, nameof(StateTransition.CreatedAt), d.Date("createdAt") ?? clock.GetUtcNow());
+            db.StateTransitions.Add(transition);
+            report.Count("histórico de transições");
+        }
+    }
+
+    /// <summary>Produto referenciado por texto (ObjectId do Nest) vira o id daqui; texto fora do formato fica como está.</summary>
+    private static string LegacyProductRef(string value) =>
+        ObjectId.TryParse(value, out var oid) ? LegacyIds.For("product", oid).ToString() : value;
 
     private async Task ImportPaymentSettingsAsync(BsonDocument filter, ObjectId legacyTenant, TenantId tenantId, byte[]? nestKey, MigrationReport report, CancellationToken ct)
     {
@@ -987,6 +1252,37 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             await db.CashSessions.CountAsync(ct)));
         report.Reconciliation.Add(("clientes", await Collection("customers").CountDocumentsAsync(filter, cancellationToken: ct) - rejectedPeople, await db.Customers.CountAsync(ct)));
         report.Reconciliation.Add(("equipe", await Collection("adminusers").CountDocumentsAsync(filter, cancellationToken: ct) - rejectedStaff, await db.StaffUsers.CountAsync(ct)));
+
+        report.Reconciliation.Add(("pontos de retirada", await Collection("pickuppoints").CountDocumentsAsync(filter, cancellationToken: ct), await db.PickupPoints.CountAsync(ct)));
+        report.Reconciliation.Add((
+            "campanhas",
+            await Collection("campaigns").CountDocumentsAsync(filter, cancellationToken: ct) - report.Rejected.Count(r => r.StartsWith("campanha", StringComparison.Ordinal)),
+            await db.Campaigns.CountAsync(ct)));
+
+        report.Reconciliation.Add((
+            "oficinas",
+            await Collection("events").CountDocumentsAsync(filter, cancellationToken: ct) - report.Rejected.Count(r => r.StartsWith("oficina", StringComparison.Ordinal)),
+            await db.Workshops.CountAsync(ct)));
+        report.Reconciliation.Add((
+            "inscrições em oficinas",
+            await Collection("registrations").CountDocumentsAsync(filter, cancellationToken: ct) - report.Rejected.Count(r => r.StartsWith("inscrição", StringComparison.Ordinal)),
+            await db.WorkshopRegistrations.CountAsync(ct)));
+
+        report.Reconciliation.Add(("pedidos personalizados", await Collection("custom_order_requests").CountDocumentsAsync(filter, cancellationToken: ct), await db.CustomOrderRequests.CountAsync(ct)));
+        report.Reconciliation.Add((
+            "orçamentos",
+            await Collection("customquotes").CountDocumentsAsync(filter, cancellationToken: ct) - report.Rejected.Count(r => r.StartsWith("orçamento", StringComparison.Ordinal)),
+            await db.CustomQuotes.CountAsync(ct)));
+
+        report.Reconciliation.Add((
+            "execuções (expedição)",
+            await Collection("fulfillments").CountDocumentsAsync(filter, cancellationToken: ct) - report.Rejected.Count(r => r.StartsWith("execução", StringComparison.Ordinal)),
+            await db.Fulfillments.CountAsync(ct)));
+        report.Reconciliation.Add((
+            "tarefas de entrega",
+            await Collection("deliverytasks").CountDocumentsAsync(filter, cancellationToken: ct) - report.Rejected.Count(r => r.StartsWith("tarefa de entrega", StringComparison.Ordinal)),
+            await db.DeliveryTasks.CountAsync(ct)));
+        report.Reconciliation.Add(("histórico de transições", await Collection("statetransitions").CountDocumentsAsync(filter, cancellationToken: ct), await db.StateTransitions.CountAsync(ct)));
 
         // Unidades em estoque: a soma de product.stock no Nest = soma do saldo dos lotes aqui.
         report.Reconciliation.Add(("unidades em estoque", products.Sum(p => (long)Math.Max(0, p.Int("stock"))), await db.StockItems.SumAsync(s => (long)s.OnHand, ct)));

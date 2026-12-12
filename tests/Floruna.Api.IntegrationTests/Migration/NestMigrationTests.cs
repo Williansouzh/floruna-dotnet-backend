@@ -387,6 +387,188 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Storefront_workshops_custom_orders_and_fulfillment_come_along_and_keep_working()
+    {
+        var seed = await SeedStoreAsync();
+        var db = Db();
+        var now = DateTime.UtcNow;
+        await db.GetCollection<BsonDocument>("pickuppoints").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = seed.Tenant,
+            ["name"] = "Loja Centro",
+            ["street"] = "Rua A",
+            ["number"] = "10",
+            ["complement"] = "",
+            ["neighborhood"] = "Centro",
+            ["city"] = "Curitiba",
+            ["state"] = "PR",
+            ["zipCode"] = "80000000",
+            ["hours"] = "Seg–Sex 9h–18h",
+            ["isActive"] = true,
+            ["createdAt"] = now.AddDays(-9),
+        });
+        await db.GetCollection<BsonDocument>("campaigns").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = seed.Tenant,
+            ["name"] = "Dia das Mães",
+            ["slug"] = "dia-das-maes",
+            ["published"] = true,
+            ["startsAt"] = now.AddDays(-1),
+            ["endsAt"] = now.AddDays(5),
+            ["heroTitle"] = "Para ela",
+            ["announcementText"] = "Entrega garantida",
+            ["showCountdown"] = true,
+            ["productIds"] = new BsonArray { seed.Roses.ToString(), "nao-e-um-id" },
+            ["createdAt"] = now.AddDays(-3),
+        });
+        var workshop = ObjectId.GenerateNewId();
+        await db.GetCollection<BsonDocument>("events").InsertOneAsync(new BsonDocument
+        {
+            ["_id"] = workshop,
+            ["tenantId"] = seed.Tenant,
+            ["slug"] = "oficina-de-arranjos",
+            ["title"] = "Oficina de arranjos",
+            ["shortDescription"] = "Aprenda",
+            ["description"] = "Três horas de prática",
+            ["date"] = "2027-01-20",
+            ["location"] = "Loja Centro",
+            ["image"] = "https://cdn.exemplo/oficina.jpg",
+            ["price"] = 15000,
+            ["capacity"] = 10,
+            ["registered"] = 1,
+            ["isActive"] = true,
+            ["createdAt"] = now.AddDays(-5),
+        });
+        await db.GetCollection<BsonDocument>("registrations").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = seed.Tenant,
+            ["eventId"] = workshop,
+            ["name"] = "Ana",
+            ["phone"] = "41999990000",
+            ["email"] = "ana@exemplo.com",
+            ["createdAt"] = now.AddDays(-4),
+        });
+        var request = ObjectId.GenerateNewId();
+        var quote = ObjectId.GenerateNewId();
+        await db.GetCollection<BsonDocument>("custom_order_requests").InsertOneAsync(new BsonDocument
+        {
+            ["_id"] = request,
+            ["tenantId"] = seed.Tenant,
+            ["customerName"] = "Bia",
+            ["customerPhone"] = "41988887777",
+            ["customerEmail"] = "bia@exemplo.com",
+            ["occasion"] = "aniversario",
+            ["containerType"] = "cesta_vime",
+            ["size"] = "medio",
+            ["colorPalette"] = new BsonArray { "rosa_pastel" },
+            ["flowerPreferences"] = new BsonArray { "rosas" },
+            ["status"] = "quoted",
+            ["quotedPrice"] = 25000,
+            ["adminNotes"] = "cliente antiga",
+            ["createdAt"] = now.AddDays(-2),
+        });
+        await db.GetCollection<BsonDocument>("customquotes").InsertManyAsync(
+        [
+            new BsonDocument
+            {
+                ["_id"] = quote, ["tenantId"] = seed.Tenant, ["requestId"] = request, ["version"] = 1,
+                ["lines"] = new BsonArray { new BsonDocument { ["description"] = "Cesta média", ["quantity"] = 1, ["unitPrice"] = 25000 } },
+                ["total"] = 25000, ["notes"] = "", ["state"] = "published", ["validUntil"] = now.AddDays(5), ["publishedAt"] = now.AddDays(-1),
+                ["responseTokenHash"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("token-do-link-enviado"))), ["createdAt"] = now.AddDays(-1),
+            },
+            new BsonDocument
+            {
+                ["tenantId"] = seed.Tenant, ["requestId"] = request, ["version"] = 2, ["lines"] = new BsonArray(), ["total"] = 0, ["state"] = "draft", ["createdAt"] = now,
+            },
+        ]);
+        var fulfillment = ObjectId.GenerateNewId();
+        await db.GetCollection<BsonDocument>("fulfillments").InsertOneAsync(new BsonDocument
+        {
+            ["_id"] = fulfillment,
+            ["tenantId"] = seed.Tenant,
+            ["orderId"] = seed.PaidOrder,
+            ["method"] = "entrega",
+            ["state"] = "out_for_delivery",
+            ["version"] = 2,
+            ["lines"] = new BsonArray { new BsonDocument { ["productId"] = seed.Roses.ToString(), ["name"] = "Buquê de Rosas", ["quantity"] = 1 } },
+            ["promise"] = new BsonDocument { ["date"] = "2026-12-20", ["window"] = "manha", ["zoneName"] = "Centro", ["fee"] = 1500 },
+            ["scheduledFor"] = now.AddDays(1),
+            ["dispatchedAt"] = now,
+            ["failureReason"] = "",
+            ["createdAt"] = now.AddDays(-1),
+        });
+        await db.GetCollection<BsonDocument>("deliverytasks").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = seed.Tenant,
+            ["fulfillmentId"] = fulfillment,
+            ["orderId"] = seed.PaidOrder,
+            ["state"] = "open",
+            ["courier"] = "Zé",
+            ["trackingCode"] = "",
+            ["attempts"] = 0,
+            ["createdAt"] = now,
+        });
+        await db.GetCollection<BsonDocument>("statetransitions").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = seed.Tenant,
+            ["aggregateType"] = "fulfillment",
+            ["aggregateId"] = fulfillment.ToString(),
+            ["fromState"] = "scheduled",
+            ["toState"] = "out_for_delivery",
+            ["expectedState"] = "scheduled",
+            ["idempotencyKey"] = "k-1",
+            ["commandVersion"] = "state-transition/v1",
+            ["actorType"] = "staff",
+            ["actorId"] = "x",
+            ["actorRole"] = "admin",
+            ["reason"] = "",
+            ["correlationId"] = "k-1",
+            ["createdAt"] = now,
+        });
+
+        var report = await MigrateAsync(new MigrationRequest(seed.Slug, NestSettingsKey: NestKey));
+
+        report.Committed.ShouldBeTrue(ReportFormatter.Format(report));
+        foreach (var check in new[] { "pontos de retirada", "campanhas", "oficinas", "inscrições em oficinas", "pedidos personalizados", "orçamentos", "execuções (expedição)", "tarefas de entrega", "histórico de transições" })
+        {
+            report.Reconciliation.ShouldContain(r => r.Item1 == check && r.Item2 > 0 && r.Item2 == r.Item3, check);
+        }
+
+        report.Warnings.ShouldContain(w => w.StartsWith("Campanha Dia das Mães", StringComparison.Ordinal)); // o id inválido sai com aviso
+
+        var store = factory.ForStore(seed.Slug);
+        using (var points = await (await store.GetAsync("/api/v1/pickup-points")).ReadJsonAsync())
+        {
+            points.Data().GetProperty("pickupPoints").EnumerateArray().ShouldHaveSingleItem().GetProperty("hours").GetString().ShouldBe("Seg–Sex 9h–18h");
+        }
+
+        using (var campaign = await (await store.GetAsync("/api/v1/campaigns/slug/dia-das-maes")).ReadJsonAsync())
+        {
+            campaign.Data().GetProperty("campaign").GetProperty("isActiveNow").GetBoolean().ShouldBeTrue();
+            campaign.Data().GetProperty("campaign").GetProperty("productIds").EnumerateArray().ShouldHaveSingleItem().GetString().ShouldBe(LegacyIds.For("product", seed.Roses).ToString());
+        }
+
+        using (var oficina = await (await store.GetAsync("/api/v1/events/oficina-de-arranjos")).ReadJsonAsync())
+        {
+            oficina.Data().GetProperty("event").GetProperty("registered").GetInt32().ShouldBe(1);
+        }
+
+        // O link de resposta que o cliente recebeu do Nest continua respondendo o orçamento.
+        var decision = await store.PostAsJsonAsync(
+            $"/api/v1/custom-quotes/{LegacyIds.For("customquote", quote)}/decision", new { token = "token-do-link-enviado", accept = true });
+        decision.StatusCode.ShouldBe(HttpStatusCode.OK, await decision.Content.ReadAsStringAsync());
+
+        using var scope = factory.Services.CreateScope();
+        var pg = scope.ServiceProvider.GetRequiredService<FlorunaDbContext>();
+        var migrated = await pg.Fulfillments.IgnoreQueryFilters().SingleAsync(f => f.Id == LegacyIds.For("fulfillment", fulfillment));
+        migrated.OrderId.ShouldBe(LegacyIds.For("order", seed.PaidOrder));
+        migrated.State.ShouldBe("out_for_delivery");
+        migrated.Lines.ShouldHaveSingleItem().ProductId.ShouldBe(LegacyIds.For("product", seed.Roses).ToString());
+        (await pg.DeliveryTasks.IgnoreQueryFilters().SingleAsync(t => t.FulfillmentId == migrated.Id)).Courier.ShouldBe("Zé");
+        (await pg.StateTransitions.IgnoreQueryFilters().AnyAsync(t => t.AggregateId == migrated.Id.ToString() && t.ToState == "out_for_delivery")).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Store_with_pending_orders_or_unported_data_is_not_eligible()
     {
         var pending = await SeedStoreAsync(pendingOrder: true);
