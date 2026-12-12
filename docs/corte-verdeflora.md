@@ -4,16 +4,21 @@ Específico da primeira loja. O procedimento geral e os porquês estão em [migr
 [ADR 0016](adr/0016-migracao-por-loja.md). Nada deste checklist foi executado em produção: só o ensaio
 (`--dry-run`) rodou na VPS.
 
-## O que o ensaio na VPS mostrou (11/12/2026, imagem `bc3677f`)
+## O que o ensaio na VPS mostrou
 
-| Item | Resultado |
-|---|---|
-| Elegibilidade | elegível: sem pedido pendente, sem dado de módulo não importado |
-| Importado | 1 loja, 1 usuário da equipe, 3 produtos (exemplo), 3 estoques, 1 configuração de pagamento |
-| Conferência | produtos 3/3, pedidos 0/0, clientes 0/0, equipe 1/1, unidades 12/12, faturamento 0/0 |
-| Avisos | `loyaltyprograms`: configuração de fidelidade não migra (reconfigurar no painel); cortesia do plano Completo detectada |
+| Quando | Imagem | Resultado |
+|---|---|---|
+| 11/12/2026 (manhã) | `bc3677f` | elegível; 3 produtos de exemplo, 0 pedidos |
+| 11/12/2026 (noite) | `9538940` | **bloqueado por 1 caixa do PDV aberto** (aberto às 11:16, sem movimentos). Conferência toda OK: 32 produtos, 14 vídeos, 2794 unidades em estoque, 1 usuário, 0 pedidos e 0 clientes |
 
-A loja tem 0 pedidos e 0 clientes: o risco de perda de dados é baixo e o corte é curto.
+Depois do ensaio da noite: o ETL passou a importar caixas (abertos continuam abertos) e a configuração de
+fidelidade; o BFF passou a aceitar o id UUID da loja migrada no upload de foto e vídeo (flora-lis-site #43, já em
+produção). Sem domínio próprio, o único host é `verdeflora-buques.floruna.com.br`. A loja não usa Mercado Pago
+(`paymentGateway: none`, PIX manual), então o passo 8 não se aplica.
+
+Os 29 produtos importados da mídia têm fotos e vídeos em `/uploads/6b1b5449c14141b41a69af98/...` (prefixo do
+ObjectId). Esses caminhos continuam servidos pelo site; os uploads novos, depois do corte, vão para o prefixo do
+UUID da loja.
 
 ## Decisões que dependem do dono (antes do corte)
 

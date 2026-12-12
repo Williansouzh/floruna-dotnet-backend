@@ -253,8 +253,15 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
         ]);
         await Db().GetCollection<BsonDocument>("loyaltyprograms").InsertOneAsync(new BsonDocument
         {
-            ["tenantId"] = seed.Tenant, ["enabled"] = true, ["cashbackPercent"] = 7.5, ["cashbackMinRedemption"] = 1_500, ["cashbackExpiryDays"] = 90,
-            ["couponStackingMode"] = "best_of", ["maxTotalDiscountPercent"] = 30, ["maxCashbackPercentOfOrder"] = 20, ["allowCashbackWithCoupon"] = false,
+            ["tenantId"] = seed.Tenant,
+            ["enabled"] = true,
+            ["cashbackPercent"] = 7.5,
+            ["cashbackMinRedemption"] = 1_500,
+            ["cashbackExpiryDays"] = 90,
+            ["couponStackingMode"] = "best_of",
+            ["maxTotalDiscountPercent"] = 30,
+            ["maxCashbackPercentOfOrder"] = 20,
+            ["allowCashbackWithCoupon"] = false,
             ["pointsPerBrl"] = 1,
             ["tiers"] = new BsonArray
             {
