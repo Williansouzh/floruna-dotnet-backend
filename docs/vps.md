@@ -87,6 +87,7 @@ ssh deploy@2.24.31.169
 cd ~/floruna-dotnet
 docker compose -f docker-compose.prod.yml ps
 docker compose -f docker-compose.prod.yml logs -f --tail 100 floruna-api      # logs em JSON
+zcat logs/floruna-api-*.log.gz | grep '"LogLevel":"Error"'      # logs de versões anteriores (arquivados pelo deploy, 30 dias)
 docker compose -f docker-compose.prod.yml exec db psql -U floruna       # banco
 ```
 

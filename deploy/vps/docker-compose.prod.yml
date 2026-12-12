@@ -63,6 +63,12 @@ services:
   floruna-api:
     image: ${IMAGE:?defina IMAGE no .env}:${TAG:?defina TAG no .env}
     restart: unless-stopped
+    # Logs com teto (100 MB). O deploy arquiva os do container anterior em ~/floruna-dotnet/logs antes de trocá-lo.
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '5'
     environment:
       <<: *database
       ASPNETCORE_ENVIRONMENT: Production

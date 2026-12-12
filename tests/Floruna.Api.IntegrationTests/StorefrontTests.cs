@@ -680,6 +680,21 @@ public sealed class StorefrontTests(FlorunaApiFactory factory)
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData("/api/v1/daily-pick")]
+    [InlineData("/api/v1/reviews/featured")]
+    public async Task Store_route_without_a_resolved_store_is_a_client_error_not_a_500(string path)
+    {
+        // Host desconhecido: nenhuma loja no contexto. Antes virava 500 ("exceção não tratada").
+        var stranger = factory.ForStore("loja-que-nao-existe-" + Guid.NewGuid().ToString("N")[..8]);
+
+        using var response = await stranger.GetAsync(path);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var body = await response.ReadJsonAsync();
+        body.RootElement.GetProperty("error").GetProperty("code").GetString().ShouldBe("AUTHENTICATION_REQUIRED");
+    }
+
     private static object Review(string productId, string orderId, string token, int rating = 5, string? text = null, string? occasion = null) =>
         new { productId, orderId, accessToken = token, rating, text, occasion };
 }
