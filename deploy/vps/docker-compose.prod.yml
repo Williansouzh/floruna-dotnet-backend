@@ -16,6 +16,9 @@
 #   ENCRYPTION_KEY          chave dos segredos das lojas (aleatória, 64 caracteres)
 #   PLATFORM_DOMAIN         ex.: floruna.com.br (loja = subdomínio)
 #   BACKUP_S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, S3_REGION, S3_ENDPOINT   (cópia externa do backup)
+#   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM   e-mail (MESMOS nomes e valores do flora-lis);
+#                           sem SMTP_HOST o e-mail fica desligado, e o 2FA do painel também
+#   TWO_FACTOR_ENABLED      false desliga o código por e-mail no login da equipe (padrão: ligado se houver SMTP)
 name: floruna-dotnet
 
 x-database: &database
@@ -71,6 +74,13 @@ services:
       Billing__PlatformAccessToken: ${PLATFORM_MP_ACCESS_TOKEN:-}
       Billing__FrontendUrl: ${FRONTEND_URL:-}
       Ai__AnthropicApiKey: ${ANTHROPIC_API_KEY:-}
+      # E-mail transacional: mesmas variáveis do flora-lis, para as lojas no Nest e no .NET usarem o mesmo remetente.
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__Username: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASS:-}
+      Smtp__From: ${SMTP_FROM:-Floruna <nao-responda@floruna.com.br>}
+      Authentication__TwoFactorEnabled: ${TWO_FACTOR_ENABLED:-true}
       # Um processo só faz HTTP e jobs (outbox, expirações): a VPS é pequena para separar papéis.
       BackgroundJobs__Enabled: "true"
       # O IP real vem do BFF (x-forwarded-for); só é aceito de dentro das redes do docker.
