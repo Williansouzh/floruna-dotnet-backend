@@ -1,4 +1,5 @@
 using Floruna.Application.Abstractions;
+using Floruna.Application.I18n;
 using Floruna.Application.Messaging;
 using Floruna.Domain.Identity;
 using Floruna.Domain.Platform;
@@ -34,6 +35,7 @@ internal sealed class LoginStaffHandler(
     ISingleUseTokenRepository singleUseTokens,
     ICredentialHasher credentialHasher,
     IEmailSender email,
+    IMailTextFactory mailText,
     IUnitOfWork unitOfWork,
     IOptions<AuthenticationSettings> settings,
     TimeProvider clock) : ICommandHandler<LoginStaffCommand, IStaffLoginOutcome>
@@ -75,12 +77,13 @@ internal sealed class LoginStaffHandler(
             tenant.Id, SingleUseTokenPurpose.TwoFactorCode, user.Id, credentialHasher.HashOneTimeCode(user.Id, code), clock.GetUtcNow()));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        // Idioma de quem vai ler: o do usuário (se escolheu), senão o padrão da loja.
+        var t = await mailText.CreateAsync(user.Locale, cancellationToken);
         await email.SendAsync(
             new EmailMessage(
                 user.Email.Value,
-                "Seu código de acesso",
-                $"Olá, {user.Name}.\n\nSeu código de acesso ao painel da loja {tenant.Slug} é: {code}\n\n" +
-                "Ele vale por 10 minutos. Se não foi você que tentou entrar, troque sua senha."),
+                t.T("otp.subject", ("store", t.StoreName)),
+                $"{t.T("otp.greeting", ("name", user.Name))}\n\n{t.T("otp.intro")}\n\n{code}\n\n{t.T("otp.expiry")}"),
             cancellationToken);
 
         return new PendingTwoFactorResult(tokens.IssueTwoFactorPending(user));

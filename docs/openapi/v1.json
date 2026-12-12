@@ -428,6 +428,48 @@
         ],
         "type": "object"
       },
+      "CampaignCopy": {
+        "description": "Textos sugeridos para uma campanha sazonal (j\u00E1 aparados nos tamanhos do Nest).",
+        "properties": {
+          "announcementText": {
+            "type": "string"
+          },
+          "collectionTitle": {
+            "type": "string"
+          },
+          "ctaLabel": {
+            "type": "string"
+          },
+          "heroSubtitle": {
+            "type": "string"
+          },
+          "heroTitle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "heroTitle",
+          "heroSubtitle",
+          "ctaLabel",
+          "announcementText",
+          "collectionTitle"
+        ],
+        "type": "object"
+      },
+      "CampaignCopyRequest": {
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "CampaignRequest": {
         "properties": {
           "accentColor": {
@@ -8722,6 +8764,46 @@
           }
         },
         "summary": "Chamada a cada visita \u00E0 home: a campanha que veste a vitrine agora (ou \u0060{campaign:null, products:[]}\u0060).",
+        "tags": [
+          "Campaigns"
+        ]
+      }
+    },
+    "/api/v1/campaigns/copy": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCopyRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCopyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignCopy"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Gera hero, faixa e t\u00EDtulo da cole\u00E7\u00E3o por IA a partir do nome da campanha (503 sem credencial).",
         "tags": [
           "Campaigns"
         ]

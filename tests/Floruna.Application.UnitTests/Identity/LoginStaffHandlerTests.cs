@@ -1,4 +1,5 @@
 using Floruna.Application.Abstractions;
+using Floruna.Application.I18n;
 using Floruna.Application.Identity;
 using Floruna.Domain.Identity;
 using Floruna.Domain.Platform;
@@ -35,8 +36,17 @@ public sealed class LoginStaffHandlerTests
         _credentials.HashOneTimeCode(Arg.Any<StaffUserId>(), Arg.Any<string>()).Returns("code-hash");
     }
 
+    private static MailTextFactory MailText()
+    {
+        var translations = Substitute.For<Floruna.Application.I18n.ITranslationStore>();
+        translations.MessagesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<string, string>());
+        var catalog = Substitute.For<Floruna.Application.I18n.IApiMessageCatalog>();
+        catalog.Baseline(Arg.Any<string>()).Returns(new Dictionary<string, string> { ["otp.subject"] = "Código — {store}", ["otp.greeting"] = "Olá, {name}", ["otp.intro"] = "Use:", ["otp.expiry"] = "Vale <b>10 minutos</b>." });
+        return new MailTextFactory(translations, catalog, new TenantContext(), Substitute.For<Floruna.Domain.Platform.ITenantRepository>());
+    }
+
     private LoginStaffHandler Handler(ITenantContext? context = null) => new(
-        context ?? _tenantContext, _users, _hasher, _tokens, _attempts, _singleUse, _credentials, _email, _unitOfWork,
+        context ?? _tenantContext, _users, _hasher, _tokens, _attempts, _singleUse, _credentials, _email, MailText(), _unitOfWork,
         Options.Create(_settings), new FakeTimeProvider(DateTimeOffset.UnixEpoch));
 
     [Fact]

@@ -1,5 +1,7 @@
 using Floruna.Api.Security;
 using Floruna.Application.Fiscal;
+using Floruna.Application.Integrations;
+using Floruna.Application.Storefront;
 using Floruna.SharedKernel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -51,7 +53,12 @@ public sealed class FlorunaApiFactory : WebApplicationFactory<Program>, IAsyncLi
             services.AddControllers().AddApplicationPart(typeof(ContractProbeController).Assembly));
 
         // Nenhuma chamada externa de verdade nos testes: o provedor fiscal é um falso, observável pelo teste.
-        builder.ConfigureTestServices(services => services.AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>()));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>());
+            services.AddSingleton<FakeWebhookTransport>().AddSingleton<IWebhookTransport>(sp => sp.GetRequiredService<FakeWebhookTransport>());
+            services.AddSingleton<FakeCampaignCopyGenerator>().AddSingleton<ICampaignCopyGenerator>(sp => sp.GetRequiredService<FakeCampaignCopyGenerator>());
+        });
     }
 }
 
@@ -72,9 +79,66 @@ public sealed class FakeFiscalProvider : IFiscalProvider
 
     public bool Fail { get; set; }
 
+    public List<FiscalEmitRequest> Emissions { get; } = [];
+
+    /// <summary>O que o provedor responde à emissão (padrão: autorizada).</summary>
+    public Func<FiscalEmitRequest, Result<FiscalEmitResult>> OnEmit { get; set; } = _ =>
+        new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
+
+    public Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest request, CancellationToken cancellationToken)
+    {
+        Emissions.Add(request);
+        return Task.FromResult(OnEmit(request));
+    }
+
     public Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken)
     {
         Cancellations.Add((providerId, reason));
         return Task.FromResult(Fail ? Result.Failure(Error.Upstream("FISCAL_PROVIDER_ERROR", "Provedor recusou.")) : Result.Success());
     }
 }
+
+/// <summary>IA falsa de textos de campanha: guarda o que recebeu e pode simular a plataforma sem credencial.</summary>
+public sealed class FakeCampaignCopyGenerator : ICampaignCopyGenerator
+{
+    public List<CampaignCopyInput> Calls { get; } = [];
+
+    public bool Unavailable { get; set; }
+
+    public Task<Result<CampaignCopy>> GenerateAsync(CampaignCopyInput input, CancellationToken cancellationToken)
+    {
+        Calls.Add(input);
+        return Task.FromResult<Result<CampaignCopy>>(Unavailable
+            ? Error.Unavailable("INTERNAL_ERROR", "Geração de textos por IA não está disponível.")
+            : new CampaignCopy("Título", "Subtítulo", "Ver presentes", "Faixa", "Coleção"));
+    }
+}
+
+/// <summary>Transporte de webhooks falso: guarda cada requisição e responde pelo <see cref="Responder"/> (padrão 200). Nenhuma chamada de rede.</summary>
+public sealed class FakeWebhookTransport : IWebhookTransport
+{
+    private readonly object _lock = new();
+    private readonly List<SentWebhook> _requests = [];
+
+    public Func<Uri, WebhookTransportResponse> Responder { get; set; } = _ => new WebhookTransportResponse(200, "ok");
+
+    public IReadOnlyList<SentWebhook> To(string url)
+    {
+        lock (_lock)
+        {
+            return [.. _requests.Where(r => r.Url.ToString() == url)];
+        }
+    }
+
+    public Task<WebhookTransportResponse> PostAsync(Uri url, string body, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            _requests.Add(new SentWebhook(url, body, headers));
+        }
+
+        return Task.FromResult(Responder(url));
+    }
+}
+
+public sealed record SentWebhook(Uri Url, string Body, IReadOnlyDictionary<string, string> Headers);

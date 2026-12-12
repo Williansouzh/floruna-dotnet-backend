@@ -37,6 +37,7 @@ internal static class RateLimitingSetup
     public const string FunnelPolicy = "funnel";
     public const string PrivacyPolicy = "privacy";
     public const string RealtimeTicketPolicy = "realtime-ticket";
+    public const string CampaignCopyPolicy = "campaign-copy";
 
     public static IServiceCollection AddFlorunaRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
@@ -94,6 +95,11 @@ internal static class RateLimitingSetup
             options.AddPolicy(RealtimeTicketPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
                 $"rt|{http.Request.Headers["x-tenant-host"]}|{http.Connection.RemoteIpAddress}",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+            // IA gasta crédito da plataforma (Nest: 10 por minuto).
+            options.AddPolicy(CampaignCopyPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+                $"campaign-copy|{http.Request.Headers["x-tenant-host"]}|{http.Connection.RemoteIpAddress}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
 
         return services;

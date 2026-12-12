@@ -309,6 +309,30 @@ public sealed class WebhookSubscription : Entity<Guid>, ITenantOwned
 
     public static WebhookSubscription Create(TenantId tenantId, string url, DateTimeOffset now) => new(tenantId, url, now);
 
+    /// <summary>Falhas seguidas a partir das quais o endpoint é marcado instável (sem ser desativado).</summary>
+    public const int FailingAfter = 3;
+
+    public void RecordSuccess(DateTimeOffset now)
+    {
+        LastDeliveryAt = now;
+        LastDeliveryError = string.Empty;
+        ConsecutiveFailures = 0;
+        State = SubscriptionStates.Healthy;
+        UpdatedAt = now;
+    }
+
+    public void RecordFailure(string error, DateTimeOffset now)
+    {
+        LastDeliveryError = error.Length > MaxError ? error[..MaxError] : error;
+        ConsecutiveFailures++;
+        if (Active && ConsecutiveFailures >= FailingAfter)
+        {
+            State = SubscriptionStates.Failing;
+        }
+
+        UpdatedAt = now;
+    }
+
     /// <summary>Espelha a configuração. Desativar marca <c>disabled</c>; reativar volta a <c>healthy</c> (o Nest só voltava na primeira entrega).</summary>
     public void Mirror(IReadOnlyList<string> events, bool active, string? secretEncrypted, DateTimeOffset now)
     {

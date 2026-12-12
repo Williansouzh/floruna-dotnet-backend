@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Floruna.Api.IntegrationTests.Support;
+using Floruna.Domain.Loyalty;
+using Microsoft.EntityFrameworkCore;
 
 namespace Floruna.Api.IntegrationTests;
 
@@ -215,5 +217,71 @@ public sealed class PrivacyTests(FlorunaApiFactory factory)
 
         statuses.Count(s => s == HttpStatusCode.OK).ShouldBe(5);
         statuses.Count(s => s == HttpStatusCode.TooManyRequests).ShouldBe(2);
+    }
+
+    private static Task SeedWalletAsync(StoreKit store, string email) =>
+        store.SeedAsync(async (db, tenant) =>
+        {
+            var wallet = LoyaltyAccount.Open(tenant, email, DateTimeOffset.UtcNow);
+            wallet.OptIn(DateTimeOffset.UtcNow);
+            wallet.Earn(2_500, DateTimeOffset.UtcNow.AddDays(60), $"seed:{Guid.NewGuid():N}", "Cashback", DateTimeOffset.UtcNow);
+            wallet.RecordPurchase(12_000, ["buques"], []);
+            db.LoyaltyAccounts.Add(wallet);
+            await db.SaveChangesAsync();
+        });
+
+    private static async Task<(string Email, long Balance, long Spent, int Remaining)?> WalletAsync(StoreKit store, string email)
+    {
+        (string, long, long, int)? found = null;
+        await store.SeedAsync(async (db, _) =>
+        {
+            var wallet = await db.LoyaltyAccounts.AsNoTracking().Include(a => a.ActiveCredits).FirstOrDefaultAsync(a => a.Email == email);
+            found = wallet is null ? null : (wallet.Email, wallet.CashbackBalance, wallet.TotalSpentCents, wallet.ActiveCredits.Count(c => c.Remaining > 0));
+        });
+        return found;
+    }
+
+    [Fact]
+    public async Task Erasing_a_guest_subject_anonymizes_their_loyalty_wallet_and_keeps_others()
+    {
+        var store = await StoreKit.CreateAsync(factory);
+        var other = await StoreKit.CreateAsync(factory);
+        var product = await store.ProductAsync(stock: 10);
+        var email = $"fiel{Guid.NewGuid():N}@x.com.br";
+        var neighbour = $"vizinho{Guid.NewGuid():N}@x.com.br";
+        var order = await PlaceAsync(store.Shopper, product, "Fiel", "11977776666", email);
+        await SettleAsync(store, order);
+        await SeedWalletAsync(store, email);
+        await SeedWalletAsync(store, neighbour);
+        await SeedWalletAsync(other, email); // mesma pessoa em OUTRA loja: fora do alcance desta eliminação
+
+        (await store.Admin.PostAsJsonAsync("/api/v1/privacy/subjects/erase", new { email })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await WalletAsync(store, email)).ShouldBeNull(); // o e-mail original sumiu da carteira
+        (await WalletAsync(store, neighbour)).ShouldBe((neighbour, 2_500, 12_000, 1));
+        (await WalletAsync(other, email)).ShouldBe((email, 2_500, 12_000, 1));
+        var anonymized = new List<(string Email, long Balance, long Spent, int Remaining)>();
+        await store.SeedAsync(async (db, _) =>
+        {
+            foreach (var w in await db.LoyaltyAccounts.AsNoTracking().Include(a => a.ActiveCredits).Where(a => a.Email.EndsWith("@anonimizado.invalid")).ToListAsync())
+            {
+                anonymized.Add((w.Email, w.CashbackBalance, w.TotalSpentCents, w.ActiveCredits.Count(c => c.Remaining > 0)));
+            }
+        });
+        anonymized.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+            a => a.Balance.ShouldBe(0), a => a.Spent.ShouldBe(0), a => a.Remaining.ShouldBe(0));
+    }
+
+    [Fact]
+    public async Task Customer_erasing_their_account_also_zeroes_the_wallet_under_the_account_email()
+    {
+        var store = await StoreKit.CreateAsync(factory);
+        var (customer, email) = await RegisterCustomerAsync(factory, store);
+        await SeedWalletAsync(store, email);
+
+        var erased = await customer.PostAsJsonAsync("/api/v1/privacy/me/erase", new { password = "senha1234" });
+        erased.StatusCode.ShouldBe(HttpStatusCode.OK, await erased.Content.ReadAsStringAsync());
+
+        (await WalletAsync(store, email)).ShouldBeNull();
     }
 }

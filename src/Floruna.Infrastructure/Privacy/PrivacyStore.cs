@@ -47,6 +47,24 @@ internal sealed class PrivacyStore(FlorunaDbContext db) : IPrivacyStore
         return await query.Take(limit).ToListAsync(cancellationToken);
     }
 
+    public async Task<int> AnonymizeLoyaltyAsync(IReadOnlyCollection<string> emails, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(emails);
+        if (emails.Count == 0)
+        {
+            return 0;
+        }
+
+        var accounts = await db.LoyaltyAccounts.Include(a => a.ActiveCredits.Where(e => e.Remaining > 0))
+            .Where(a => emails.Contains(a.Email)).ToListAsync(cancellationToken);
+        foreach (var account in accounts)
+        {
+            account.Anonymize();
+        }
+
+        return accounts.Count;
+    }
+
     public void Remove(Customer customer) => db.Customers.Remove(customer);
 
     public void Remove(IEnumerable<WorkshopRegistration> registrations) => db.WorkshopRegistrations.RemoveRange(registrations);

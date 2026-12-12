@@ -354,6 +354,25 @@ public sealed class LoyaltyAccount : AggregateRoot<Guid>, ITenantOwned
         Recalculate();
     }
 
+    /// <summary>
+    /// Eliminação LGPD do titular: troca o e-mail (a identidade da carteira) por um marcador único e ZERA saldo, histórico de compra, nível e
+    /// aceite. As linhas do razão ficam (append-only, sem dado pessoal: só valores e chaves de pedido), com o restante baixado pelo repositório.
+    /// </summary>
+    public void Anonymize()
+    {
+        Email = $"anonimizado-{Id:N}@anonimizado.invalid";
+        CashbackBalance = 0;
+        TotalSpentCents = 0;
+        OrdersCount = 0;
+        FlowerKinds = [];
+        TierKey = string.Empty;
+        OptInAt = null;
+        foreach (var credit in _activeCredits)
+        {
+            credit.Consume(credit.Remaining);
+        }
+    }
+
     /// <summary>Compra entregue: atualiza histórico e nível.</summary>
     public void RecordPurchase(long spentCents, IEnumerable<string> categories, IReadOnlyList<LoyaltyTier> tiers)
     {

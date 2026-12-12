@@ -208,7 +208,7 @@ public sealed class FiscalProfile : Entity<Guid>, ITenantOwned
 /// Situação fiscal de UM pedido (documento no provedor). Fica à parte do pedido, que não carrega dado fiscal. A emissão em
 /// si (envio ao provedor) é feita por quem consome a fila; aqui mora o estado e as regras de repetir e cancelar.
 /// </summary>
-public sealed class FiscalDocument : Entity<Guid>, ITenantOwned
+public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
 {
     /// <summary>Depois disso o cancelamento direto no provedor não vale mais: é com o contador.</summary>
     public static readonly TimeSpan CancelWindow = TimeSpan.FromMinutes(30);
@@ -289,7 +289,30 @@ public sealed class FiscalDocument : Entity<Guid>, ITenantOwned
         RequestedAt = now;
         LastError = string.Empty;
         UpdatedAt = now;
+        Raise(new FiscalEmitRequested(Id, OrderId, TenantId, docType, now));
         return true;
+    }
+
+    public const int MaxError = 500;
+
+    /// <summary>Ainda falta emitir: pendente (na fila ou aguardando o provedor) ou rejeitada (a fila tenta de novo).</summary>
+    public bool NeedsEmission => Status is FiscalStatuses.Pendente or FiscalStatuses.Rejeitada;
+
+    /// <summary>A emissão falhou ou o provedor recusou: guarda o motivo (a tela mostra) e marca rejeitada.</summary>
+    public void Reject(string error, DateTimeOffset now)
+    {
+        Status = FiscalStatuses.Rejeitada;
+        LastError = error.Length > MaxError ? error[..MaxError] : error;
+        UpdatedAt = now;
+    }
+
+    /// <summary>O provedor aceitou e ainda processa: fica pendente com o id dele, e a fila volta a perguntar.</summary>
+    public void AwaitProvider(string providerId, DateTimeOffset now)
+    {
+        Status = FiscalStatuses.Pendente;
+        ProviderId = providerId;
+        LastError = "Aguardando autorização do provedor.";
+        UpdatedAt = now;
     }
 
     /// <summary>Autorização devolvida pelo provedor (usada por quem consome a fila de emissão).</summary>
@@ -326,3 +349,6 @@ public sealed class FiscalDocument : Entity<Guid>, ITenantOwned
         UpdatedAt = now;
     }
 }
+
+/// <summary>A emissão foi pedida (pedido pago, perfil operacional): quem consome a fila chama o provedor.</summary>
+public sealed record FiscalEmitRequested(Guid DocumentId, Guid OrderId, TenantId TenantId, string DocType, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);

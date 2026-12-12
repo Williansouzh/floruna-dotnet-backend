@@ -1,0 +1,376 @@
+using System.Net;
+using System.Net.Http.Json;
+using Floruna.Api.IntegrationTests.Support;
+using Floruna.Application.Fiscal;
+using Floruna.Domain.Fiscal;
+using Floruna.Domain.Ordering;
+using Floruna.Domain.Platform;
+using Floruna.Infrastructure.Fiscal;
+using Floruna.Infrastructure.Outbox;
+using Floruna.SharedKernel;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+
+namespace Floruna.Api.IntegrationTests;
+
+/// <summary>Worker de emissão fiscal: consome a fila, chama o provedor (falso) e leva o documento de pendente a autorizado ou rejeitado.</summary>
+[Collection(ApiCollection.Name)]
+public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
+{
+    private readonly List<StoreKit> _stores = [];
+
+    /// <summary>
+    /// Outras classes olham a outbox inteira (contam pendentes e mortas): o que este teste deixa na fila é dado como processado ao
+    /// final, e o provedor falso volta ao padrão.
+    /// </summary>
+    public void Dispose()
+    {
+        Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Floruna.Infrastructure.Persistence.FlorunaDbContext>();
+        foreach (var store in _stores)
+        {
+            db.Database.ExecuteSqlRaw("UPDATE outbox_messages SET state = 'Processed', locked_until = NULL WHERE tenant_id = {0} AND state <> 'Processed'", store.TenantId);
+        }
+    }
+
+    private FakeFiscalProvider Provider => factory.Services.GetRequiredService<FakeFiscalProvider>();
+
+    private static object Profile(bool draft = false) => new
+    {
+        enabled = true,
+        draftMode = draft,
+        environment = "homologacao",
+        cnpj = "12345678000199",
+        razaoSocial = "Flores Reais LTDA",
+        inscricaoEstadual = "123456789",
+        regime = "simples",
+        certificateA1 = "CERT-BASE64",
+        certificatePassword = "senha-do-cert",
+        csc = "CSC-123",
+        cscId = "1",
+        docTypeDefault = "nfce",
+        pdvFiscalDefault = false,
+        street = "Rua das Flores",
+        number = "100",
+        neighborhood = "Centro",
+        city = "São Paulo",
+        state = "SP",
+        zipCode = "01001000",
+    };
+
+    private async Task<(StoreKit Store, string OrderId)> QueuedAsync()
+    {
+        var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
+        _stores.Add(store);
+        (await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", Profile())).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var (orderId, _) = await store.PlaceAsync(await store.ProductAsync(price: 12_500));
+        await store.SeedAsync(async (db, _) =>
+        {
+            var order = await db.Orders.SingleAsync(o => o.Id == new OrderId(Guid.Parse(orderId)));
+            order.PaymentStatusChanged("approved", DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync();
+        });
+        using var retry = await (await store.Admin.PostAsync($"/api/v1/fiscal/orders/{orderId}/retry", null)).ReadJsonAsync();
+        retry.Data().GetProperty("queued").GetBoolean().ShouldBeTrue();
+        return (store, orderId);
+    }
+
+    private async Task DrainOutboxAsync()
+    {
+        var processor = factory.Services.GetRequiredService<OutboxProcessor>();
+        for (var i = 0; i < 100 && await processor.ProcessOnceAsync(CancellationToken.None) > 0; i++)
+        {
+        }
+    }
+
+    private static async Task<FiscalDocument> DocumentAsync(StoreKit store)
+    {
+        FiscalDocument? document = null;
+        await store.SeedAsync(async (db, _) => document = await db.FiscalDocuments.AsNoTracking().SingleAsync());
+        return document!;
+    }
+
+    private static Task MakeOutboxDueAsync(StoreKit store) =>
+        store.SeedAsync((db, _) => db.Database.ExecuteSqlRawAsync(
+            "UPDATE outbox_messages SET next_attempt_at = now() - interval '1 second' WHERE state = 'Pending' AND tenant_id = {0} AND type LIKE '%FiscalEmitRequested'", store.TenantId));
+
+    [Fact]
+    public async Task The_queued_document_is_emitted_with_the_decrypted_profile_and_becomes_authorized()
+    {
+        var (store, orderId) = await QueuedAsync();
+        Provider.Emissions.Clear();
+        Provider.OnEmit = _ => new FiscalEmitResult("prov-77", "authorized", "35260112345678000199650010000000101000000019", "10", "1", "proto-1", "https://danfe/1", "https://xml/1", string.Empty);
+        (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Pendente);
+
+        await DrainOutboxAsync();
+
+        var sent = Provider.Emissions.ShouldHaveSingleItem();
+        sent.IdempotencyKey.ShouldBe($"order:{orderId}");
+        sent.DocType.ShouldBe("nfce");
+        sent.Environment.ShouldBe("homologacao");
+        sent.Issuer.Cnpj.ShouldBe("12345678000199");
+        sent.Issuer.CertificateA1.ShouldBe("CERT-BASE64");
+        sent.Issuer.CertificatePassword.ShouldBe("senha-do-cert");
+        sent.Issuer.Csc.ShouldBe("CSC-123");
+        sent.Issuer.Address.ZipCode.ShouldBe("01001000");
+        sent.Order.Id.ShouldBe(orderId);
+        sent.Order.Subtotal.ShouldBe(12_500);
+        sent.Order.Items.ShouldHaveSingleItem().UnitPrice.ShouldBe(12_500);
+
+        var document = await DocumentAsync(store);
+        document.Status.ShouldBe(FiscalStatuses.Autorizada);
+        document.ProviderId.ShouldBe("prov-77");
+        document.Chave.ShouldBe("35260112345678000199650010000000101000000019");
+        document.Protocolo.ShouldBe("proto-1");
+        document.DanfeUrl.ShouldBe("https://danfe/1");
+        document.AuthorizedAt.ShouldNotBeNull();
+        document.LastError.ShouldBeEmpty();
+
+        // Reprocessar não emite de novo.
+        await DrainOutboxAsync();
+        Provider.Emissions.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_rejection_keeps_the_reason_and_the_queue_retries_until_it_works()
+    {
+        var (store, _) = await QueuedAsync();
+        Provider.Emissions.Clear();
+        Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "rejected", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, "NCM inválido");
+
+        await DrainOutboxAsync();
+
+        var rejected = await DocumentAsync(store);
+        rejected.Status.ShouldBe(FiscalStatuses.Rejeitada);
+        rejected.LastError.ShouldBe("NCM inválido");
+        await store.SeedAsync(async (db, _) =>
+        {
+            var message = await db.OutboxMessages.AsNoTracking().SingleAsync(m => m.TenantId == store.TenantId && m.Type.EndsWith("FiscalEmitRequested"));
+            message.State.ShouldBe(OutboxState.Pending);
+            message.Attempts.ShouldBe(1);
+            message.NextAttemptAt.ShouldBeGreaterThan(DateTimeOffset.UtcNow.AddSeconds(20));
+        });
+
+        Provider.OnEmit = _ => new FiscalEmitResult("prov-2", "authorized", "chave", "11", "1", "proto", "https://d", "https://x", string.Empty);
+        await MakeOutboxDueAsync(store);
+        await DrainOutboxAsync();
+
+        var authorized = await DocumentAsync(store);
+        authorized.Status.ShouldBe(FiscalStatuses.Autorizada);
+        authorized.LastError.ShouldBeEmpty();
+        Provider.Emissions.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_document_still_processing_stays_pending_with_the_provider_id_until_authorized()
+    {
+        var (store, _) = await QueuedAsync();
+        Provider.Emissions.Clear();
+        Provider.OnEmit = _ => new FiscalEmitResult("prov-9", "processing", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
+
+        await DrainOutboxAsync();
+
+        var waiting = await DocumentAsync(store);
+        waiting.Status.ShouldBe(FiscalStatuses.Pendente);
+        waiting.ProviderId.ShouldBe("prov-9");
+        waiting.LastError.ShouldBe("Aguardando autorização do provedor.");
+
+        Provider.OnEmit = _ => new FiscalEmitResult("prov-9", "authorized", "chave", "12", "1", "proto", "https://d", "https://x", string.Empty);
+        await MakeOutboxDueAsync(store);
+        await DrainOutboxAsync();
+        (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Autorizada);
+    }
+
+    [Fact]
+    public async Task A_provider_failure_never_invents_success_and_the_exhausted_queue_leaves_the_document_rejected()
+    {
+        var (store, _) = await QueuedAsync();
+        Provider.Emissions.Clear();
+        Provider.OnEmit = _ => Error.Unavailable("FISCAL_PROVIDER_UNAVAILABLE", "Provedor fiscal não configurado na plataforma.");
+        try
+        {
+            await DrainOutboxAsync();
+            var failed = await DocumentAsync(store);
+            failed.Status.ShouldBe(FiscalStatuses.Rejeitada);
+            failed.LastError.ShouldBe("Provedor fiscal não configurado na plataforma.");
+
+            await store.SeedAsync((db, _) => db.Database.ExecuteSqlRawAsync(
+                $"UPDATE outbox_messages SET attempts = {OutboxProcessor.MaxAttempts - 1}, next_attempt_at = now() - interval '1 second' WHERE state = 'Pending' AND tenant_id = {{0}} AND type LIKE '%FiscalEmitRequested'", store.TenantId));
+            await DrainOutboxAsync();
+
+            await store.SeedAsync(async (db, _) =>
+                (await db.OutboxMessages.AsNoTracking().SingleAsync(m => m.TenantId == store.TenantId && m.Type.EndsWith("FiscalEmitRequested"))).State.ShouldBe(OutboxState.Dead));
+            (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Rejeitada);
+
+            // O retry manual abre uma nova fila e dá certo quando o provedor volta.
+            Provider.OnEmit = _ => new FiscalEmitResult("prov-3", "authorized", "chave", "13", "1", "proto", "https://d", "https://x", string.Empty);
+            var orderId = (await DocumentAsync(store)).OrderId;
+            (await store.Admin.PostAsync($"/api/v1/fiscal/orders/{orderId}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+            await DrainOutboxAsync();
+            (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Autorizada);
+        }
+        finally
+        {
+            Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
+        }
+    }
+
+    [Fact]
+    public async Task An_unknown_provider_status_is_treated_as_a_rejection()
+    {
+        var (store, _) = await QueuedAsync();
+        Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "banana", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
+        try
+        {
+            await DrainOutboxAsync();
+            var document = await DocumentAsync(store);
+            document.Status.ShouldBe(FiscalStatuses.Rejeitada);
+            document.LastError.ShouldContain("banana");
+        }
+        finally
+        {
+            Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
+        }
+    }
+
+    [Fact]
+    public async Task One_stores_emission_does_not_touch_another_stores_document()
+    {
+        var (store, _) = await QueuedAsync();
+        var (other, _) = await QueuedAsync();
+        Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "authorized", "chave", "1", "1", "proto", "https://d", "https://x", string.Empty);
+
+        // A fila da outra loja fica para daqui a uma hora: só o documento desta loja anda.
+        await other.SeedAsync((db, _) => db.Database.ExecuteSqlRawAsync("UPDATE outbox_messages SET next_attempt_at = now() + interval '1 hour' WHERE tenant_id = {0} AND type LIKE '%FiscalEmitRequested'", other.TenantId));
+        await DrainOutboxAsync();
+
+        (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Autorizada);
+        (await DocumentAsync(other)).Status.ShouldBe(FiscalStatuses.Pendente);
+        await other.SeedAsync((db, _) => db.Database.ExecuteSqlRawAsync("UPDATE outbox_messages SET next_attempt_at = now() WHERE tenant_id = {0} AND type LIKE '%FiscalEmitRequested'", other.TenantId));
+        await DrainOutboxAsync();
+        (await DocumentAsync(other)).Status.ShouldBe(FiscalStatuses.Autorizada);
+    }
+
+    [Fact]
+    public async Task Confirming_the_payment_requests_the_emission_on_its_own_for_an_operational_store()
+    {
+        var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
+        _stores.Add(store);
+        (await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", Profile())).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await store.Admin.PutAsJsonAsync("/api/v1/settings/payments", new { pixKey = "pix@loja.com.br", pixReceiverName = "Flora e Lis", pixCity = "Sao Paulo" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var (orderId, _) = await store.PlaceAsync(await store.ProductAsync(price: 20_000));
+        using var intent = await store.GetJsonAsync($"/api/v1/payments/intents?orderId={orderId}");
+        var intentId = intent.Data().GetProperty("paymentIntent").GetProperty("id").GetString();
+        Provider.Emissions.Clear();
+
+        var confirm = await store.Admin.PostAsJsonAsync($"/api/v1/payments/intents/{intentId}/confirm-manual", new
+        {
+            amount = 20_000,
+            externalId = "E1",
+            evidence = new { type = "pix_receipt", reference = "E1", note = "conferido" },
+            idempotencyKey = "k1",
+        });
+        confirm.StatusCode.ShouldBe(HttpStatusCode.OK, await confirm.Content.ReadAsStringAsync());
+        await DrainOutboxAsync();
+
+        var document = await DocumentAsync(store);
+        document.OrderId.ToString().ShouldBe(orderId);
+        document.Status.ShouldBe(FiscalStatuses.Autorizada);
+        Provider.Emissions.Count(e => e.Order.Id == orderId).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_store_without_an_operational_profile_gets_no_automatic_emission()
+    {
+        var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
+        _stores.Add(store);
+        (await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", Profile(draft: true))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await store.Admin.PutAsJsonAsync("/api/v1/settings/payments", new { pixKey = "pix@loja.com.br", pixReceiverName = "Flora e Lis", pixCity = "Sao Paulo" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var (orderId, _) = await store.PlaceAsync(await store.ProductAsync(price: 20_000));
+        using var intent = await store.GetJsonAsync($"/api/v1/payments/intents?orderId={orderId}");
+        var intentId = intent.Data().GetProperty("paymentIntent").GetProperty("id").GetString();
+        (await store.Admin.PostAsJsonAsync($"/api/v1/payments/intents/{intentId}/confirm-manual", new
+        {
+            amount = 20_000,
+            externalId = "E2",
+            evidence = new { type = "pix_receipt", reference = "E2", note = "conferido" },
+            idempotencyKey = "k2",
+        })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await DrainOutboxAsync();
+
+        await store.SeedAsync(async (db, _) => (await db.FiscalDocuments.CountAsync()).ShouldBe(0));
+    }
+
+    [Fact]
+    public async Task The_real_provider_without_platform_configuration_answers_unavailable_and_never_calls_out()
+    {
+        var provider = new HttpFiscalProvider(new HttpClient(new ThrowingHandler()), Options.Create(new FiscalProviderOptions()), new TestEnvironment());
+        var request = new FiscalEmitRequest("order:1", "homologacao", "nfce", new FiscalIssuer("1", "r", "ie", "simples", new FiscalAddress("a", "1", string.Empty, "b", "c", "SP", "01001000"), "c", "p", "s", "1"), new FiscalOrderPayload("1", 1, 0, 1, string.Empty, []));
+
+        var result = await provider.EmitAsync(request, default);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Type.ShouldBe(ErrorType.Unavailable);
+        result.Error.Message.ShouldBe("Provedor fiscal não configurado na plataforma.");
+    }
+
+    [Fact]
+    public async Task The_real_provider_posts_the_document_with_the_token_and_reads_the_answer()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, "{\"id\":\"p1\",\"status\":\"authorized\",\"chave\":\"c\",\"numero\":\"7\"}");
+        var provider = new HttpFiscalProvider(new HttpClient(handler), Options.Create(new FiscalProviderOptions { ProviderUrl = "https://fiscal.test/api/", ProviderToken = "tok" }), new TestEnvironment());
+        var request = new FiscalEmitRequest("order:9", "homologacao", "nfce", new FiscalIssuer("1", "r", "ie", "simples", new FiscalAddress("a", "1", string.Empty, "b", "c", "SP", "01001000"), "c", "p", "s", "1"), new FiscalOrderPayload("9", 1, 0, 1, string.Empty, []));
+
+        var result = await provider.EmitAsync(request, default);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Status.ShouldBe("authorized");
+        result.Value.Numero.ShouldBe("7");
+        handler.Url.ShouldBe("https://fiscal.test/api/documents");
+        handler.Authorization.ShouldBe("Bearer tok");
+        handler.Body.ShouldContain("\"idempotencyKey\":\"order:9\"");
+
+        var failing = new HttpFiscalProvider(new HttpClient(new RecordingHandler(HttpStatusCode.BadRequest, "{\"message\":\"CNPJ inválido\"}")), Options.Create(new FiscalProviderOptions { ProviderUrl = "https://fiscal.test", ProviderToken = "tok" }), new TestEnvironment());
+        var refused = await failing.EmitAsync(request, default);
+        refused.IsFailure.ShouldBeTrue();
+        refused.Error.Message.ShouldBe("CNPJ inválido");
+        refused.Error.Type.ShouldBe(ErrorType.Upstream);
+    }
+
+    private sealed class ThrowingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("não deveria chamar a rede");
+    }
+
+    private sealed class RecordingHandler(HttpStatusCode status, string body) : HttpMessageHandler
+    {
+        public string? Url { get; private set; }
+
+        public string? Authorization { get; private set; }
+
+        public string Body { get; private set; } = string.Empty;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Url = request.RequestUri!.ToString();
+            Authorization = request.Headers.Authorization!.ToString();
+            Body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(status) { Content = new StringContent(body) };
+        }
+    }
+
+    private sealed class TestEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Development";
+
+        public string ApplicationName { get; set; } = "tests";
+
+        public string ContentRootPath { get; set; } = ".";
+
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
+    }
+}

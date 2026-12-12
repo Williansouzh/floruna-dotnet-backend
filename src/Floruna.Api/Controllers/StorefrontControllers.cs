@@ -18,6 +18,8 @@ public sealed record CampaignRequest(
         AccentColor, AnnouncementText, ShowCountdown, CollectionTitle, ProductIds);
 }
 
+public sealed record CampaignCopyRequest(string? Name);
+
 /// <summary>Campanhas sazonais (<c>/campaigns</c>); a ativa e a landing por slug são públicas.</summary>
 [Route(Contracts.ApiVersion.RoutePrefix + "/campaigns")]
 public sealed class CampaignsController(ISender sender) : ApiController
@@ -32,6 +34,17 @@ public sealed class CampaignsController(ISender sender) : ApiController
     [AllowAnonymous]
     public async Task<IActionResult> BySlug(string slug, CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new GetCampaignBySlugQuery(slug), cancellationToken), Ok);
+
+    /// <summary>Gera hero, faixa e título da coleção por IA a partir do nome da campanha (503 sem credencial).</summary>
+    [HttpPost("copy")]
+    [Authorize(Roles = Roles.Admins)]
+    [EnableRateLimiting(RateLimitingSetup.CampaignCopyPolicy)]
+    [ProducesResponseType<CampaignCopy>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Copy(CampaignCopyRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return FromResult(await sender.Send(new GenerateCampaignCopyCommand(body.Name), cancellationToken), Ok);
+    }
 
     [HttpGet]
     [Authorize(Roles = Roles.Admins)]

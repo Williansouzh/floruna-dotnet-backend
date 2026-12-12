@@ -32,6 +32,7 @@ public static class PlatformModule
             });
         services.AddOptions<AiOptions>().BindConfiguration(AiOptions.SectionName);
         services.AddHttpClient<Application.Tenants.IStoreCopyGenerator, AnthropicStoreCopyGenerator>(http => http.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient<Application.Storefront.ICampaignCopyGenerator, Storefront.AnthropicCampaignCopyGenerator>(http => http.Timeout = TimeSpan.FromSeconds(30));
         return services;
     }
 }

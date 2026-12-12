@@ -78,6 +78,26 @@ public sealed class LoyaltyAccountTests
         program.Update(new LoyaltyProgramSpec(true, 5, 500, 365, StackingMode.BestOf, 30, 100, false, LoyaltyTiers.Defaults))
             .IsFailure.ShouldBeTrue();
     }
+    [Fact]
+    public void Anonymizing_replaces_the_email_and_zeroes_balance_history_tier_and_consent()
+    {
+        var account = Account();
+        account.OptIn(Now);
+        account.Earn(1_000, Now.AddDays(30), "a", "", Now);
+        account.RecordPurchase(5_000, ["buques"], []);
+
+        account.Anonymize();
+
+        account.Email.ShouldNotContain("ana");
+        account.Email.ShouldEndWith("@anonimizado.invalid");
+        account.CashbackBalance.ShouldBe(0);
+        account.TotalSpentCents.ShouldBe(0);
+        account.OrdersCount.ShouldBe(0);
+        account.FlowerKinds.ShouldBeEmpty();
+        account.TierKey.ShouldBeEmpty();
+        account.OptInAt.ShouldBeNull();
+        account.ActiveCredits.ShouldAllBe(c => c.Remaining == 0);
+    }
 }
 
 public sealed class LoyaltyTiersTests

@@ -48,7 +48,26 @@ public interface IFiscalRepository
 public interface IFiscalProvider
 {
     Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken);
+
+    /// <summary>Pede a emissão. Falha do provedor (fora do ar, não configurado, HTTP de erro) volta como <c>Error</c>; recusa de negócio vem em <see cref="FiscalEmitResult"/>.</summary>
+    Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest request, CancellationToken cancellationToken);
 }
+
+public sealed record FiscalAddress(string Street, string Number, string Complement, string Neighborhood, string City, string State, string ZipCode);
+
+/// <summary>Emitente com os segredos já decifrados (só existem em memória, na hora da chamada).</summary>
+public sealed record FiscalIssuer(
+    string Cnpj, string RazaoSocial, string InscricaoEstadual, string Regime, FiscalAddress Address, string CertificateA1, string CertificatePassword, string Csc, string CscId);
+
+/// <summary>Item do documento. O <c>Product</c> do .NET não tem campos fiscais (NCM, CFOP...): vão só código, descrição, quantidade e preço.</summary>
+public sealed record FiscalLine(string Code, string Description, int Quantity, long UnitPrice);
+
+public sealed record FiscalOrderPayload(string Id, long Subtotal, long Discount, long Total, string BuyerCnpj, IReadOnlyList<FiscalLine> Items);
+
+public sealed record FiscalEmitRequest(string IdempotencyKey, string Environment, string DocType, FiscalIssuer Issuer, FiscalOrderPayload Order);
+
+/// <summary><c>Status</c>: <c>authorized</c>, <c>rejected</c> ou <c>processing</c> (qualquer outro valor é tratado como recusa).</summary>
+public sealed record FiscalEmitResult(string Id, string Status, string Chave, string Numero, string Serie, string Protocolo, string DanfeUrl, string XmlUrl, string Message);
 
 public static class FiscalSecretContexts
 {
