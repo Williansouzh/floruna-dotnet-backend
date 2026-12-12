@@ -50,6 +50,9 @@ public sealed class CustomerReminder : Entity<Guid>, ITenantOwned
 
     public bool Active { get; private set; }
 
+    /// <summary>A ocorrência (data) para a qual o lembrete por e-mail já foi tratado: um e-mail por data (marcado pela régua com UPDATE condicional).</summary>
+    public DateTimeOffset? RemindedFor { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }

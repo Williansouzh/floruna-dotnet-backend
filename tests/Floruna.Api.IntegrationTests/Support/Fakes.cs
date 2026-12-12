@@ -42,6 +42,8 @@ public sealed partial class CapturingEmailTransport : IEmailTransport
 
     public int CountTo(string to) => _sent.Count(m => m.To == to);
 
+    public int CountTo(string to, Func<EmailMessage, bool> match) => _sent.Count(m => m.To == to && match(m));
+
     public static string CodeIn(EmailMessage message) => SixDigits().Match(message.TextBody).Value;
 
     public static string ResetTokenIn(EmailMessage message) => ResetToken().Match(message.TextBody).Groups[1].Value;

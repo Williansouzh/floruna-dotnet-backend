@@ -16,7 +16,9 @@ internal sealed class CouponConfiguration : IEntityTypeConfiguration<Coupon>
         builder.Property(c => c.Id).ValueGeneratedNever();
         builder.Property(c => c.Code).HasMaxLength(40).IsRequired();
         builder.Property(c => c.TargetEmail).HasMaxLength(254).IsRequired();
+        builder.Property(c => c.RuleType).HasMaxLength(32).IsRequired().HasDefaultValue(Coupon.ManualRule).ValueGeneratedNever();
         builder.HasIndex(c => new { c.TenantId, c.Code }).IsUnique();
+        builder.HasIndex(c => new { c.TenantId, c.TargetEmail, c.RuleType }).HasFilter("auto_generated");
         builder.HasOne<Tenant>().WithMany().HasForeignKey(c => c.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -99,6 +101,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.IdempotencyKey).HasMaxLength(120);
         builder.Property(o => o.CouponCode).HasMaxLength(40);
         builder.Property(o => o.AccessTokenHash).HasMaxLength(64).IsRequired();
+        builder.Property(o => o.LinkTokenHash).HasMaxLength(64).IsRequired().HasDefaultValue(string.Empty).ValueGeneratedNever();
+
+        // Varreduras das réguas: convite para avaliar (entregue há 7 dias) e lembrete de pagamento.
+        builder.HasIndex(o => o.DeliveredAt).HasFilter("review_invite_sent_at IS NULL AND status = 'Entregue'");
+        builder.HasIndex(o => o.CreatedAt).HasFilter("recovery_email_sent_at IS NULL AND status = 'Pendente'").HasDatabaseName("ix_orders_pending_recovery");
 
         // Snapshots são DOCUMENTOS imutáveis do pedido: jsonb, lidos e gravados junto com ele.
         builder.OwnsOne(o => o.Customer, c => c.ToJson("customer"));

@@ -95,7 +95,7 @@ public sealed class ObservabilityTests(FlorunaApiFactory factory)
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FlorunaDbContext>();
-            var message = await db.OutboxMessages.OrderByDescending(m => m.OccurredAt).FirstAsync();
+            var message = await db.OutboxMessages.Where(m => m.State == OutboxState.Pending).OrderByDescending(m => m.OccurredAt).FirstAsync();
             await db.Database.ExecuteSqlAsync($"UPDATE outbox_messages SET occurred_at = now() - interval '10 minutes' WHERE id = {message.Id}");
         }
 
