@@ -564,6 +564,9 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
         migrated.OrderId.ShouldBe(LegacyIds.For("order", seed.PaidOrder));
         migrated.State.ShouldBe("out_for_delivery");
         migrated.Lines.ShouldHaveSingleItem().ProductId.ShouldBe(LegacyIds.For("product", seed.Roses).ToString());
+        var roses = await pg.Products.IgnoreQueryFilters().SingleAsync(p => p.Id == new Floruna.Domain.Catalog.ProductId(LegacyIds.For("product", seed.Roses)));
+        roses.Fiscal.IsComplete.ShouldBeTrue(); // a tributação conferida pelo contador vem junto
+        roses.Fiscal.Ncm.ShouldBe("06031900");
         (await pg.DeliveryTasks.IgnoreQueryFilters().SingleAsync(t => t.FulfillmentId == migrated.Id)).Courier.ShouldBe("Zé");
         (await pg.StateTransitions.IgnoreQueryFilters().AnyAsync(t => t.AggregateId == migrated.Id.ToString() && t.ToState == "out_for_delivery")).ShouldBeTrue();
     }
@@ -791,6 +794,11 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
         ["tenantId"] = tenant,
         ["sku"] = "",
         ["barcode"] = "",
+        ["ncm"] = "06031900",
+        ["origem"] = "0",
+        ["cfop"] = "5102",
+        ["csosn"] = "102",
+        ["unidade"] = "UN",
         ["slug"] = slug,
         ["name"] = name,
         ["shortDescription"] = "Flores frescas do dia",

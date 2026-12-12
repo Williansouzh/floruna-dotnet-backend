@@ -199,5 +199,6 @@ internal sealed class CatalogQueries(FlorunaDbContext db, TimeProvider clock) : 
         [.. p.Variants.Select(v => new VariantResponse(v.Id.Value, v.Sku, v.Label, v.PriceCents, v.IsActive, "shared_product", v.ProductionPolicy))],
         CatalogMapping.Iso(p.CreatedAt),
         CatalogMapping.Iso(p.UpdatedAt),
-        availability);
+        availability,
+        p.Fiscal);
 }

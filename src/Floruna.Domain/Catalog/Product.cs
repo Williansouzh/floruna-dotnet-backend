@@ -30,7 +30,24 @@ public sealed record ProductDraft(
     string? Sku,
     string? Barcode,
     IReadOnlyList<VariantDraft> Variants,
-    IReadOnlyList<ProductVideo>? Videos = null);
+    IReadOnlyList<ProductVideo>? Videos = null,
+    ProductFiscal? Fiscal = null);
+
+/// <summary>
+/// Classificação tributária do produto, conferida pelo contador da loja (contrato do Nest: <c>ncm</c>, <c>cest</c>,
+/// <c>origem</c>, <c>cfop</c>, <c>csosn</c>, <c>cst</c>, <c>unidade</c>). Vazio = não informado.
+/// </summary>
+public sealed record ProductFiscal(string Ncm, string Cest, string Origem, string Cfop, string Csosn, string Cst, string Unidade)
+{
+    public static readonly ProductFiscal Empty = new(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, "UN");
+
+    /// <summary>Como no Nest: NCM, CFOP, origem e unidade, e ao menos um de CSOSN (Simples) ou CST.</summary>
+    public bool IsComplete =>
+        !string.IsNullOrWhiteSpace(Ncm) && !string.IsNullOrWhiteSpace(Cfop) && !string.IsNullOrWhiteSpace(Origem) && !string.IsNullOrWhiteSpace(Unidade)
+        && (!string.IsNullOrWhiteSpace(Csosn) || !string.IsNullOrWhiteSpace(Cst));
+
+    public ProductFiscal Normalized() => new(Ncm.Trim(), Cest.Trim(), Origem.Trim(), Cfop.Trim(), Csosn.Trim(), Cst.Trim(), Unidade.Trim());
+}
 
 /// <param name="Id">Ausente = variação nova (ou casamento pelo nome com uma existente).</param>
 /// <param name="PriceCents">Preço FINAL da variação.</param>
@@ -141,6 +158,9 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
     public string Sku { get; private set; }
 
     public string Barcode { get; private set; }
+
+    /// <summary>Tributação do produto; usada na emissão de NFC-e/NF-e.</summary>
+    public ProductFiscal Fiscal { get; private set; } = ProductFiscal.Empty;
 
     public CatalogSlug Slug { get; private set; }
 
@@ -289,6 +309,10 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
         IsFeatured = draft.IsFeatured;
         Sku = draft.Sku?.Trim().ToUpperInvariant() ?? string.Empty;
         Barcode = draft.Barcode?.Trim() ?? string.Empty;
+        if (draft.Fiscal is { } fiscal)
+        {
+            Fiscal = fiscal.Normalized();
+        }
 
         _categories.Clear();
         _categories.AddRange(draft.CategoryIds.Select(id => new ProductCategoryLink(id)));

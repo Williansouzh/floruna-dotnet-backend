@@ -38,7 +38,7 @@ internal sealed class FiscalEmitHandler(
             return;
         }
 
-        var readiness = profile.Readiness();
+        var readiness = profile.Readiness(await repository.CountIncompleteActiveProductsAsync(cancellationToken));
         if (readiness.Count > 0)
         {
             await FailAsync(document, $"Perfil fiscal inválido: {string.Join("; ", readiness)}", cancellationToken);
@@ -49,6 +49,14 @@ internal sealed class FiscalEmitHandler(
         if (order is null)
         {
             await FailAsync(document, "Pedido referenciado pela outbox não existe.", cancellationToken);
+            return;
+        }
+
+        var fiscalOf = await repository.ProductFiscalAsync([.. order.Items.Select(i => i.ProductId.Value).Distinct()], cancellationToken);
+        var missing = order.Items.FirstOrDefault(i => !fiscalOf.ContainsKey(i.ProductId.Value));
+        if (missing is not null)
+        {
+            await FailAsync(document, $"Produto fiscal não encontrado: {missing.Name}.", cancellationToken);
             return;
         }
 
@@ -73,7 +81,7 @@ internal sealed class FiscalEmitHandler(
                 certificate, password, csc, profile.CscId),
             new FiscalOrderPayload(
                 order.Id.Value.ToString(), order.SubtotalCents, order.DiscountCents, order.TotalCents, document.BuyerCnpj,
-                [.. order.Items.Select(i => new FiscalLine(i.ProductId.Value.ToString(), i.Name, i.Quantity, i.UnitPriceCents))]));
+                [.. order.Items.Select(i => Line(i, fiscalOf[i.ProductId.Value]))]));
 
         var emitted = await provider.EmitAsync(request, cancellationToken);
         if (emitted.IsFailure)
@@ -104,6 +112,10 @@ internal sealed class FiscalEmitHandler(
         }
     }
 
+    private static FiscalLine Line(OrderItem item, Domain.Catalog.ProductFiscal fiscal) => new(
+        item.ProductId.Value.ToString(), item.Name, item.Quantity, item.UnitPriceCents,
+        fiscal.Ncm, fiscal.Cest, fiscal.Origem, fiscal.Cfop, fiscal.Csosn, fiscal.Cst, fiscal.Unidade);
+
     private async Task FailAsync(FiscalDocument document, string message, CancellationToken cancellationToken)
     {
         document.Reject(message, clock.GetUtcNow());
@@ -114,7 +126,7 @@ internal sealed class FiscalEmitHandler(
 
 /// <summary>
 /// Pedido pago, loja com perfil operacional: pede a emissão sozinho (como o Nest faz ao aprovar o pagamento). Sem perfil, nada acontece.
-/// A venda no balcão com "emitir nota" (<c>pdvFiscalDefault</c>) não está portada.
+/// A venda no balcão pede a emissão na própria venda (<c>fiscal</c>/<c>pdvFiscalDefault</c>, ver <c>PlacePosSaleHandler</c>).
 /// </summary>
 internal sealed class FiscalAutoRequestHandler(
     IFiscalRepository repository, IOrderRepository orders, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)

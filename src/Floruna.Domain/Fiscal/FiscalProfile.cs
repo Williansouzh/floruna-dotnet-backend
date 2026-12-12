@@ -188,8 +188,11 @@ public sealed class FiscalProfile : Entity<Guid>, ITenantOwned
         UpdatedAt = now;
     }
 
-    /// <summary>O que falta para emitir (rótulos em pt-BR, no formato do Nest). Vazio = pronto.</summary>
-    public IReadOnlyList<string> Readiness()
+    /// <summary>
+    /// O que falta para emitir (rótulos em pt-BR, no formato do Nest). Vazio = pronto. <paramref name="incompleteProducts"/>:
+    /// produtos ATIVOS sem tributação completa (ver <c>ProductFiscal.IsComplete</c>); a nota sairia sem NCM/CFOP.
+    /// </summary>
+    public IReadOnlyList<string> Readiness(int incompleteProducts = 0)
     {
         var checks = new (string Label, string Value)[]
         {
@@ -197,7 +200,8 @@ public sealed class FiscalProfile : Entity<Guid>, ITenantOwned
             ("logradouro", Street), ("número", Number), ("bairro", Neighborhood), ("cidade", City), ("UF", State), ("CEP", ZipCode),
             ("certificado A1", CertificateA1), ("senha do certificado", CertificatePassword), ("CSC", Csc), ("ID do CSC", CscId),
         };
-        return [.. checks.Where(c => string.IsNullOrWhiteSpace(c.Value)).Select(c => $"{c.Label} ausente")];
+        IReadOnlyList<string> missing = [.. checks.Where(c => string.IsNullOrWhiteSpace(c.Value)).Select(c => $"{c.Label} ausente")];
+        return incompleteProducts > 0 ? [.. missing, $"{incompleteProducts} produto(s) ativo(s) sem tributação completa"] : missing;
     }
 
     /// <summary>Resposta de quem nunca configurou nada.</summary>

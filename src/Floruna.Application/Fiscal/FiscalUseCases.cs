@@ -42,6 +42,12 @@ public interface IFiscalRepository
     Task<FiscalDocument?> GetDocumentAsync(Guid orderId, CancellationToken cancellationToken);
 
     void Add(FiscalDocument document);
+
+    /// <summary>Produtos ATIVOS da loja sem tributação completa (entram na prontidão, como no Nest).</summary>
+    Task<int> CountIncompleteActiveProductsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Tributação dos produtos do pedido; produto apagado não aparece no dicionário.</summary>
+    Task<IReadOnlyDictionary<Guid, Domain.Catalog.ProductFiscal>> ProductFiscalAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken);
 }
 
 /// <summary>Provedor fiscal da PLATAFORMA (um adaptador neutro; o endpoint configurado traduz para Focus, PlugNotas etc.).</summary>
@@ -59,8 +65,9 @@ public sealed record FiscalAddress(string Street, string Number, string Compleme
 public sealed record FiscalIssuer(
     string Cnpj, string RazaoSocial, string InscricaoEstadual, string Regime, FiscalAddress Address, string CertificateA1, string CertificatePassword, string Csc, string CscId);
 
-/// <summary>Item do documento. O <c>Product</c> do .NET não tem campos fiscais (NCM, CFOP...): vão só código, descrição, quantidade e preço.</summary>
-public sealed record FiscalLine(string Code, string Description, int Quantity, long UnitPrice);
+/// <summary>Item do documento, com a tributação do produto (mesmos campos do Nest).</summary>
+public sealed record FiscalLine(
+    string Code, string Description, int Quantity, long UnitPrice, string Ncm, string Cest, string Origem, string Cfop, string Csosn, string Cst, string Unidade);
 
 public sealed record FiscalOrderPayload(string Id, long Subtotal, long Discount, long Total, string BuyerCnpj, IReadOnlyList<FiscalLine> Items);
 
@@ -132,7 +139,7 @@ internal sealed class FiscalHandlers(
         var profile = await repository.GetProfileAsync(cancellationToken);
         return profile is null
             ? new FiscalProfileResponse(null, Allowed, FiscalProfile.NotConfigured)
-            : new FiscalProfileResponse(FiscalProfileView.From(profile), Allowed, profile.Readiness());
+            : new FiscalProfileResponse(FiscalProfileView.From(profile), Allowed, profile.Readiness(await repository.CountIncompleteActiveProductsAsync(cancellationToken)));
     }
 
     public async Task<Result<FiscalProfileResponse>> Handle(SaveFiscalProfileCommand request, CancellationToken cancellationToken)
@@ -163,7 +170,7 @@ internal sealed class FiscalHandlers(
             return applied.Error;
         }
 
-        var readiness = profile.Readiness();
+        var readiness = profile.Readiness(await repository.CountIncompleteActiveProductsAsync(cancellationToken));
         var incomplete = profile.Enabled && readiness.Count > 0;
         if (incomplete)
         {

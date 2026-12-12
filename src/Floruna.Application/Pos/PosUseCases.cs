@@ -17,7 +17,7 @@ public sealed record PosPaymentInput(string? Method, long Amount);
 
 public sealed record PlacePosSaleCommand(
     IReadOnlyList<OrderItemInput>? Items, IReadOnlyList<PosPaymentInput>? Payments, long? Discount, string? CustomerName, string? CustomerPhone,
-    string? IdempotencyKey, AuditActor Operator) : ICommand<OrderEnvelope>;
+    string? IdempotencyKey, AuditActor Operator, bool? Fiscal = null, string? BuyerCnpj = null) : ICommand<OrderEnvelope>;
 
 internal sealed class PlacePosSaleValidator : AbstractValidator<PlacePosSaleCommand>
 {
@@ -40,6 +40,7 @@ internal sealed class PlacePosSaleValidator : AbstractValidator<PlacePosSaleComm
         RuleFor(x => x.CustomerName).MaximumLength(120);
         RuleFor(x => x.CustomerPhone).MaximumLength(40);
         RuleFor(x => x.IdempotencyKey).MaximumLength(120);
+        RuleFor(x => x.BuyerCnpj).Matches(@"^\d{14}$").When(x => !string.IsNullOrEmpty(x.BuyerCnpj)).WithMessage("CNPJ do comprador deve ter 14 dígitos.");
     }
 }
 
@@ -57,6 +58,7 @@ internal sealed class PlacePosSaleHandler(
     IAuditRepository audit,
     IUnitOfWork unitOfWork,
     ICatalogCache cache,
+    Fiscal.IFiscalRepository fiscal,
     Telemetry.FlorunaMetrics metrics,
     TimeProvider clock) : ICommandHandler<PlacePosSaleCommand, OrderEnvelope>
 {
@@ -109,6 +111,7 @@ internal sealed class PlacePosSaleHandler(
                 orders.Add(order);
                 audit.Add(AuditEntry.Record(order.TenantId, "pos.sale", request.Operator, "order", order.Id.ToString(),
                     $"Venda no balcão: {order.Items.Count} item(ns), total {order.TotalCents} centavos ({order.PaymentMethod}).", now));
+                await RequestFiscalAsync(request, order, now, ct);
                 await unitOfWork.SaveChangesAsync(ct);
                 return Result.Success(order);
             }, cancellationToken);
@@ -127,6 +130,31 @@ internal sealed class PlacePosSaleHandler(
         await cache.InvalidateAsync(cancellationToken);
         metrics.OrderPlaced("pdv", written.Value.TotalCents);
         return new OrderEnvelope(OrderResponse.From(written.Value, internalView: true));
+    }
+
+    /// <summary>
+    /// "Emitir nota" no balcão (como o Nest): o pedido da venda (<c>fiscal</c>) ou, sem pedido, o padrão do perfil
+    /// (<c>pdvFiscalDefault</c>). CNPJ do comprador = NF-e; sem ele, NFC-e. Sem perfil operacional ou fora do plano, não emite.
+    /// A emissão entra na outbox NA MESMA transação da venda: venda desfeita não deixa nota pedida.
+    /// </summary>
+    private async Task RequestFiscalAsync(PlacePosSaleCommand request, Order order, DateTimeOffset now, CancellationToken ct)
+    {
+        var allowed = Domain.Platform.PlanCatalog.For(tenantContext.Tenant?.EffectivePlan ?? Domain.Platform.TenantPlan.Free).Allows(Domain.Platform.PlanFeature.Fiscal);
+        if (!allowed)
+        {
+            return;
+        }
+
+        var profile = await fiscal.GetProfileAsync(ct);
+        if (!(request.Fiscal ?? profile?.PdvFiscalDefault ?? false) || profile is not { IsOperational: true })
+        {
+            return;
+        }
+
+        var buyerCnpj = request.BuyerCnpj?.Trim() ?? string.Empty;
+        var document = Domain.Fiscal.FiscalDocument.CreateFor(order.TenantId, order.Id.Value, now);
+        fiscal.Add(document);
+        document.Request(buyerCnpj.Length > 0 ? Domain.Fiscal.FiscalDocTypes.Nfe : Domain.Fiscal.FiscalDocTypes.Nfce, buyerCnpj, now);
     }
 }
 

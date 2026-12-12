@@ -41,22 +41,23 @@ public sealed record ProductResponse(
     IReadOnlyList<VariantResponse> Variants,
     string CreatedAt,
     string UpdatedAt,
-    AvailabilityResponse Availability)
+    AvailabilityResponse Availability,
+    [property: JsonIgnore] Floruna.Domain.Catalog.ProductFiscal? FiscalData = null)
 {
-    // Campos fiscais do contrato: ficam vazios até o módulo fiscal (backlog).
-    public string Ncm => string.Empty;
+    // Campos fiscais do contrato do Nest, planos no produto.
+    public string Ncm => FiscalData?.Ncm ?? string.Empty;
 
-    public string Cest => string.Empty;
+    public string Cest => FiscalData?.Cest ?? string.Empty;
 
-    public string Origem => string.Empty;
+    public string Origem => FiscalData?.Origem ?? string.Empty;
 
-    public string Cfop => string.Empty;
+    public string Cfop => FiscalData?.Cfop ?? string.Empty;
 
-    public string Csosn => string.Empty;
+    public string Csosn => FiscalData?.Csosn ?? string.Empty;
 
-    public string Cst => string.Empty;
+    public string Cst => FiscalData?.Cst ?? string.Empty;
 
-    public string Unidade => "UN";
+    public string Unidade => FiscalData?.Unidade ?? "UN";
 }
 
 public sealed record ProductPage(IReadOnlyList<ProductResponse> Products, int Total, int Page, int Limit, int Pages);

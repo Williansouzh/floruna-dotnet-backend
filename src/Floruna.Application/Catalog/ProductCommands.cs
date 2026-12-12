@@ -27,7 +27,17 @@ public sealed record ProductInput(
     string? Sku,
     string? Barcode,
     IReadOnlyList<VariantDraft>? Variants,
-    IReadOnlyList<ProductVideoInput>? Videos = null);
+    IReadOnlyList<ProductVideoInput>? Videos = null,
+    ProductFiscalInput? Fiscal = null);
+
+/// <summary>Campos fiscais vindos do formulário (planos, como no Nest). Null = "não alterar"; vazio = limpar.</summary>
+public sealed record ProductFiscalInput(string? Ncm, string? Cest, string? Origem, string? Cfop, string? Csosn, string? Cst, string? Unidade)
+{
+    public bool Any => Ncm is not null || Cest is not null || Origem is not null || Cfop is not null || Csosn is not null || Cst is not null || Unidade is not null;
+
+    public ProductFiscal Over(ProductFiscal current) => new(
+        Ncm ?? current.Ncm, Cest ?? current.Cest, Origem ?? current.Origem, Cfop ?? current.Cfop, Csosn ?? current.Csosn, Cst ?? current.Cst, Unidade ?? current.Unidade);
+}
 
 /// <summary>Vídeo curto enviado pelo painel (já gravado no storage; aqui só o registro).</summary>
 public sealed record ProductVideoInput(string? Url, string? PosterUrl, double? DurationSec);
@@ -85,6 +95,13 @@ internal sealed class ProductInputValidator : AbstractValidator<ProductInput>
         RuleFor(x => x.IsActive).NotNull().When(_ => creating).WithMessage("Informe se o produto está ativo.");
         RuleFor(x => x.IsFeatured).NotNull().When(_ => creating).WithMessage("Informe se o produto é destaque.");
         RuleFor(x => x.Sku).MaximumLength(40).Matches("^[A-Za-z0-9._-]*$").When(x => x.Sku is not null).WithMessage("SKU inválido.");
+        RuleFor(x => x.Fiscal!.Ncm).Matches(@"^\d{8}$").When(x => !string.IsNullOrEmpty(x.Fiscal?.Ncm)).WithMessage("NCM deve ter 8 dígitos.");
+        RuleFor(x => x.Fiscal!.Cest).Matches(@"^\d{7}$").When(x => !string.IsNullOrEmpty(x.Fiscal?.Cest)).WithMessage("CEST deve ter 7 dígitos.");
+        RuleFor(x => x.Fiscal!.Origem).Matches("^[0-8]$").When(x => !string.IsNullOrEmpty(x.Fiscal?.Origem)).WithMessage("Origem deve ser um dígito de 0 a 8.");
+        RuleFor(x => x.Fiscal!.Cfop).Matches(@"^\d{4}$").When(x => !string.IsNullOrEmpty(x.Fiscal?.Cfop)).WithMessage("CFOP deve ter 4 dígitos.");
+        RuleFor(x => x.Fiscal!.Csosn).Matches(@"^\d{3}$").When(x => !string.IsNullOrEmpty(x.Fiscal?.Csosn)).WithMessage("CSOSN deve ter 3 dígitos.");
+        RuleFor(x => x.Fiscal!.Cst).Matches(@"^\d{2,3}$").When(x => !string.IsNullOrEmpty(x.Fiscal?.Cst)).WithMessage("CST deve ter 2 ou 3 dígitos.");
+        RuleFor(x => x.Fiscal!.Unidade).MaximumLength(6).When(x => x.Fiscal?.Unidade is not null).WithMessage("Unidade com até 6 caracteres.");
         RuleFor(x => x.Barcode).Matches(@"^\d{8,14}$").When(x => !string.IsNullOrEmpty(x.Barcode))
             .WithMessage("Código de barras deve ter de 8 a 14 dígitos.");
         RuleFor(x => x.CategoryIds).Must(ids => ids!.Count <= Product.MaxCategories).When(x => x.CategoryIds is not null)
@@ -318,7 +335,8 @@ internal sealed class ProductCommandHandlers(
             input.Barcode ?? current?.Barcode,
             variants,
             input.Videos?.Select(v => new ProductVideo(v.Url!, v.PosterUrl!, (int)Math.Round(v.DurationSec!.Value * 1000))).ToList()
-                ?? (current is null ? null : [.. current.Videos]));
+                ?? (current is null ? null : [.. current.Videos]),
+            input.Fiscal is { Any: true } fiscal ? fiscal.Over(current?.Fiscal ?? ProductFiscal.Empty) : null);
     }
 
     private async Task<Result<ProductEnvelope>> SaveAndReadAsync(Product product, CancellationToken cancellationToken)
