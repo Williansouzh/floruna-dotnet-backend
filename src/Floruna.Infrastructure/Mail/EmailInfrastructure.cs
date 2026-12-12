@@ -48,7 +48,9 @@ internal sealed class SmtpEmailTransport(IOptions<SmtpSettings> settings) : IEma
         mime.Body = new TextPart("plain") { Text = message.TextBody };
 
         using var client = new SmtpClient();
-        await client.ConnectAsync(smtp.Host ?? string.Empty, smtp.Port, SecureSocketOptions.StartTlsWhenAvailable, cancellationToken);
+        // 465 é TLS desde a conexão (SMTPS); 587 e o resto sobem para TLS com STARTTLS.
+        var security = smtp.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable;
+        await client.ConnectAsync(smtp.Host ?? string.Empty, smtp.Port, security, cancellationToken);
         if (!string.IsNullOrEmpty(smtp.Username))
         {
             await client.AuthenticateAsync(smtp.Username, smtp.Password ?? string.Empty, cancellationToken);
