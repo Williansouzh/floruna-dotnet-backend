@@ -5726,12 +5726,20 @@
       },
       "SignupResponse": {
         "properties": {
+          "loginCode": {
+            "description": "Grant de uso \u00FAnico (2 min) do login autom\u00E1tico: o site troca em \u0060/auth/admin/app-pairing/exchange\u0060\n            no endere\u00E7o da loja. \u0060null\u0060 = o site cai na tela de \u0022entre no painel\u0022.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "tenant": {
             "$ref": "#/components/schemas/TenantResponse"
           }
         },
         "required": [
-          "tenant"
+          "tenant",
+          "loginCode"
         ],
         "type": "object"
       },
@@ -5755,6 +5763,18 @@
               "string"
             ]
           },
+          "personality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "referralCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "slug": {
             "type": [
               "null",
@@ -5773,7 +5793,9 @@
           "slug",
           "adminName",
           "email",
-          "password"
+          "password",
+          "referralCode",
+          "personality"
         ],
         "type": "object"
       },

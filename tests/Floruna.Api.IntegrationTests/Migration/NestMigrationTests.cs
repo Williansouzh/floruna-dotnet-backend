@@ -232,6 +232,67 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Open_cash_session_and_loyalty_program_come_along_and_the_operator_closes_the_till_in_the_new_panel()
+    {
+        var seed = await SeedStoreAsync();
+        var staff = (await Db().GetCollection<BsonDocument>("adminusers").Find(new BsonDocument("email", seed.StaffEmail)).FirstAsync())["_id"].AsObjectId;
+        await Db().GetCollection<BsonDocument>("cashsessions").InsertManyAsync(
+        [
+            new BsonDocument
+            {
+                ["tenantId"] = seed.Tenant, ["operatorId"] = staff.ToString(), ["operatorName"] = "Dona", ["openingFloat"] = 10_000,
+                ["status"] = "open", ["openedAt"] = DateTime.UtcNow.AddHours(-2), ["closedAt"] = BsonNull.Value,
+                ["movements"] = new BsonArray { new BsonDocument { ["type"] = "suprimento", ["amount"] = 2_000, ["reason"] = "troco", ["at"] = DateTime.UtcNow.AddHours(-1), ["by"] = "Dona" } },
+            },
+            new BsonDocument
+            {
+                ["tenantId"] = seed.Tenant, ["operatorId"] = staff.ToString(), ["operatorName"] = "Dona", ["openingFloat"] = 5_000,
+                ["status"] = "closed", ["openedAt"] = DateTime.UtcNow.AddDays(-1), ["closedAt"] = DateTime.UtcNow.AddDays(-1).AddHours(8),
+                ["countedCash"] = 5_000, ["expectedCash"] = 5_000, ["difference"] = 0, ["movements"] = new BsonArray(),
+            },
+        ]);
+        await Db().GetCollection<BsonDocument>("loyaltyprograms").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = seed.Tenant,
+            ["enabled"] = true,
+            ["cashbackPercent"] = 7.5,
+            ["cashbackMinRedemption"] = 1_500,
+            ["cashbackExpiryDays"] = 90,
+            ["couponStackingMode"] = "best_of",
+            ["maxTotalDiscountPercent"] = 30,
+            ["maxCashbackPercentOfOrder"] = 20,
+            ["allowCashbackWithCoupon"] = false,
+            ["pointsPerBrl"] = 1,
+            ["tiers"] = new BsonArray
+            {
+                new BsonDocument { ["key"] = "broto", ["name"] = "Broto", ["minOrders"] = 0, ["minFlowerKinds"] = 0, ["minSpent"] = 0, ["discountPercent"] = 0, ["freeShipping"] = false },
+                new BsonDocument { ["key"] = "jardim", ["name"] = "Jardim", ["minOrders"] = 5, ["minFlowerKinds"] = 3, ["minSpent"] = 50_000, ["discountPercent"] = 5, ["freeShipping"] = true },
+            },
+        });
+
+        var report = await MigrateAsync(new MigrationRequest(seed.Slug, NestSettingsKey: NestKey));
+
+        report.Committed.ShouldBeTrue(ReportFormatter.Format(report));
+        report.Reconciliation.ShouldContain(r => r.Item1 == "caixas do PDV" && r.Item2 == 2 && r.Item3 == 2);
+        report.Warnings.ShouldContain(w => w.Contains("pontos por real", StringComparison.Ordinal));
+        var login = await factory.ForStore(seed.Slug).PostAsJsonAsync("/api/v1/auth/admin/login", new { email = seed.StaffEmail, password = OldPassword });
+        using var session = await login.ReadJsonAsync();
+        var admin = factory.ForStore(seed.Slug, session.Data().GetProperty("accessToken").GetString());
+
+        using (var current = await (await admin.GetAsync("/api/v1/cash-sessions/current")).ReadJsonAsync())
+        {
+            current.Data().ToString().ShouldContain("12000"); // fundo de troco + suprimento: o esperado continua certo
+        }
+
+        (await admin.PostAsJsonAsync("/api/v1/cash-sessions/close", new { countedCash = 12_000 })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var program = await (await admin.GetAsync("/api/v1/loyalty/program")).ReadJsonAsync();
+        var text = program.Data().ToString();
+        text.ShouldContain("\"cashbackPercent\":7.5");
+        text.ShouldContain("Jardim");
+    }
+
+    [Fact]
     public async Task Store_with_pending_orders_or_unported_data_is_not_eligible()
     {
         var pending = await SeedStoreAsync(pendingOrder: true);

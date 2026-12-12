@@ -106,6 +106,10 @@ internal sealed class PlaceOrderHandler(
             return resolved.Error;
         }
 
+        // Cartão: o preço é o da loja, como no Nest.
+        var settings = await storeSettings.GetAsync(cancellationToken);
+        var giftCardFee = input.GiftCard is null ? 0 : settings?.GiftCardPriceCents ?? StoreSettings.DefaultGiftCardPriceCents;
+
         // 3. Cupom (pré-checagem; o consumo real é condicional, dentro da transação).
         var now = clock.GetUtcNow();
         Coupon? coupon = null;
@@ -131,12 +135,12 @@ internal sealed class PlaceOrderHandler(
         }
 
         // 4. Fidelidade: desconto do nível, frete grátis e cashback, pela política da loja (RN-34, RN-35).
-        var quote = await loyalty.QuoteAsync(input.CustomerEmail, request.SessionEmail, subtotal, resolved.Value.FeeCents,
+        var quote = await loyalty.QuoteAsync(input.CustomerEmail, request.SessionEmail, subtotal, resolved.Value.FeeCents, giftCardFee,
             benefit.DiscountCents, benefit.FreeShipping, input.UseCashback ?? 0, cancellationToken);
         OrderTotals totals;
         if (quote is null)
         {
-            totals = new OrderTotals(subtotal, benefit.DiscountCents, benefit.FreeShipping ? 0 : resolved.Value.FeeCents, 0);
+            totals = new OrderTotals(subtotal, benefit.DiscountCents, benefit.FreeShipping ? 0 : resolved.Value.FeeCents, giftCardFee);
         }
         else
         {
@@ -146,7 +150,7 @@ internal sealed class PlaceOrderHandler(
                 coupon = null; // o cliente não recebeu nada pelo cupom: não consome uso
             }
 
-            totals = new OrderTotals(subtotal, b.MerchandiseDiscount, b.DeliveryFee, 0, b.CashbackUsed, b.TierDiscount);
+            totals = new OrderTotals(subtotal, b.MerchandiseDiscount, b.DeliveryFee, giftCardFee, b.CashbackUsed, b.TierDiscount);
         }
 
         var orderId = OrderId.New();
@@ -163,7 +167,7 @@ internal sealed class PlaceOrderHandler(
         var (order, accessToken) = placed.Value;
 
         // Fila de montagem (D-014): cada item composto vira um trabalho de bancada, com a receita congelada da compra.
-        var plans = await storeSettings.GetAsync(cancellationToken) is { AssemblyQueueEnabled: true }
+        var plans = settings is { AssemblyQueueEnabled: true }
             ? await compositions.ResolveAsync(order.Items, cancellationToken)
             : [];
 
