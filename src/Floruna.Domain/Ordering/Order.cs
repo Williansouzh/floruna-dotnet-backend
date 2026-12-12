@@ -314,6 +314,22 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
     public IReadOnlyList<StatusChange> History => _history.AsReadOnly();
 
     /// <summary>Hash do token de leitura pública (RN-47). O token em si só existe na resposta da criação.</summary>
+    /// <summary>Quando chegou a <c>entregue</c>: o convite para avaliar sai 7 dias depois.</summary>
+    public DateTimeOffset? DeliveredAt { get; private set; }
+
+    /// <summary>Lembrete de pagamento enviado (um por pedido).</summary>
+    public DateTimeOffset? RecoveryEmailSentAt { get; private set; }
+
+    /// <summary>Convite para avaliar enviado (um por pedido, para sempre).</summary>
+    public DateTimeOffset? ReviewInviteSentAt { get; private set; }
+
+    /// <summary>
+    /// Hash do token dos links enviados por e-mail (lembrete de pagamento, convite para avaliar). O token de
+    /// acompanhamento só existe em hash e não dá para reenviar: o e-mail leva um token próprio, com o MESMO
+    /// alcance (ler o pedido e avaliá-lo), como o link do Nest. Um novo envio substitui o anterior.
+    /// </summary>
+    public string LinkTokenHash { get; private set; } = string.Empty;
+
     public string AccessTokenHash { get; private set; }
 
     public DateTimeOffset PaymentDeadline { get; private set; }
@@ -438,15 +454,58 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         order.PaymentStatus = "approved";
         order.PaymentInitializationStatus = "ready";
         order.Status = OrderStatus.Entregue;
+        order.DeliveredAt = now;
         order._history.Clear();
         order._history.Add(new StatusChange(null, OrderStatus.Entregue, now, p.OperatorId, "pdv", "Venda no balcão", null));
         return placed;
     }
 
+    /// <summary>Marca o lembrete de pagamento. False se já foi enviado (outra réplica).</summary>
+    public bool MarkRecoverySent(DateTimeOffset now)
+    {
+        if (RecoveryEmailSentAt is not null)
+        {
+            return false;
+        }
+
+        RecoveryEmailSentAt = now;
+        Raise(new OrderPaymentReminderDue(Id, TenantId, now));
+        return true;
+    }
+
+    /// <summary>Marca o convite para avaliar. False se já saiu.</summary>
+    public bool MarkReviewInviteSent(DateTimeOffset now)
+    {
+        if (ReviewInviteSentAt is not null)
+        {
+            return false;
+        }
+
+        ReviewInviteSentAt = now;
+        Raise(new OrderReviewInviteDue(Id, TenantId, now));
+        return true;
+    }
+
+    /// <summary>Gera o token do link de e-mail (o anterior deixa de valer).</summary>
+    public string IssueLinkToken()
+    {
+        var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
+        LinkTokenHash = HashToken(token);
+        return token;
+    }
+
     /// <summary>Comparação em tempo constante: o tempo de resposta não ajuda a adivinhar o token.</summary>
-    public bool CanBeReadWith(string? token) =>
-        !string.IsNullOrEmpty(token) &&
-        CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(HashToken(token)), Encoding.ASCII.GetBytes(AccessTokenHash));
+    public bool CanBeReadWith(string? token)
+    {
+        if (string.IsNullOrEmpty(token))
+        {
+            return false;
+        }
+
+        var hash = Encoding.ASCII.GetBytes(HashToken(token));
+        return CryptographicOperations.FixedTimeEquals(hash, Encoding.ASCII.GetBytes(AccessTokenHash))
+            || (LinkTokenHash.Length > 0 && CryptographicOperations.FixedTimeEquals(hash, Encoding.ASCII.GetBytes(LinkTokenHash)));
+    }
 
     /// <summary>
     /// Transição de estado (RN-45, RN-46). Com <paramref name="idempotencyKey"/> repetida,
@@ -476,6 +535,11 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         _history.Add(change);
         Status = target;
         UpdatedAt = now;
+        if (target == OrderStatus.Entregue)
+        {
+            DeliveredAt = now;
+        }
+
         Raise(new OrderStatusChanged(Id, TenantId, change.From!.Value, target, now));
         return change;
     }
@@ -496,6 +560,7 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         Address = null;
         GiftCard = null;
         CustomerId = null;
+        LinkTokenHash = string.Empty;
         PrivacyErasedAt = now;
         UpdatedAt = now;
     }
@@ -706,6 +771,12 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
 public sealed record OrderPlaced(OrderId OrderId, TenantId TenantId, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
 
 public sealed record OrderStatusChanged(OrderId OrderId, TenantId TenantId, OrderStatus From, OrderStatus To, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>Pedido pendente há tempo demais: hora do lembrete de pagamento (sai pela outbox).</summary>
+public sealed record OrderPaymentReminderDue(OrderId OrderId, TenantId TenantId, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>Entregue há uma semana: hora do convite para avaliar (sai pela outbox).</summary>
+public sealed record OrderReviewInviteDue(OrderId OrderId, TenantId TenantId, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
 
 public static class OrderStatusContract
 {

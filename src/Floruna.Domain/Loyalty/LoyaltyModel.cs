@@ -387,6 +387,11 @@ public sealed class LoyaltyEntry : Entity<Guid>, ITenantOwned
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>Aviso de "seu saldo vence em N dias" já enviado para este lote.</summary>
+    public DateTimeOffset? ExpiryWarnedAt { get; private set; }
+
+    internal void MarkExpiryWarned(DateTimeOffset now) => ExpiryWarnedAt ??= now;
+
     internal void Consume(long amount) => Remaining -= amount;
 }
 
@@ -433,6 +438,64 @@ public sealed class LoyaltyAccount : AggregateRoot<Guid>, ITenantOwned
 
     /// <summary>Última compra entregue: a régua de reativação mira quem cruzou N dias sem comprar.</summary>
     public DateTimeOffset? LastActivityAt { get; private set; }
+
+    /// <summary>Último e-mail de reativação: um por período de inatividade (nova compra reabre).</summary>
+    public DateTimeOffset? WinBackSentAt { get; private set; }
+
+    /// <summary>
+    /// Entra na régua de reativação: participa, já comprou, está parado desde antes de <paramref name="dormantSince"/>
+    /// e ainda não recebeu o e-mail neste período de inatividade (uma compra nova reabre). Diferente do Nest (janela de
+    /// um dia), o marcador não deixa ninguém de fora se o job ficar parado.
+    /// </summary>
+    public bool QueueWinBack(DateTimeOffset dormantSince, DateTimeOffset now)
+    {
+        if (OptInAt is null || OrdersCount == 0 || LastActivityAt is not { } last || last > dormantSince
+            || (WinBackSentAt is { } sent && sent >= last))
+        {
+            return false;
+        }
+
+        WinBackSentAt = now;
+        Raise(new LoyaltyWinBackDue(Id, TenantId, now));
+        return true;
+    }
+
+    /// <summary>
+    /// Aviso de cashback a vencer até <paramref name="until"/>: soma os lotes ainda não avisados; abaixo do mínimo de
+    /// resgate não avisa (não há o que usar). Cada lote é avisado uma vez.
+    /// </summary>
+    public long QueueExpiryWarning(DateTimeOffset until, long minimum, DateTimeOffset now)
+    {
+        if (OptInAt is null)
+        {
+            return 0;
+        }
+
+        var lots = _activeCredits
+            .Where(c => c.Currency == LoyaltyCurrency.Cashback && c.Remaining > 0 && c.ExpiresAt is { } at && at > now && at <= until && c.ExpiryWarnedAt is null)
+            .ToList();
+        var amount = lots.Sum(c => c.Remaining);
+        if (amount <= 0 || amount < minimum)
+        {
+            return 0;
+        }
+
+        lots.ForEach(c => c.MarkExpiryWarned(now));
+        Raise(new LoyaltyCashbackExpiring(Id, TenantId, amount, lots.Min(c => c.ExpiresAt!.Value), now));
+        return amount;
+    }
+
+    /// <summary>Lembrete de data do CRM: só para quem aderiu (régua de marketing).</summary>
+    public bool QueueOccasionReminder(Guid reminderId, DateTimeOffset now)
+    {
+        if (OptInAt is null)
+        {
+            return false;
+        }
+
+        Raise(new LoyaltyOccasionDue(Id, TenantId, reminderId, now));
+        return true;
+    }
 
     public long TotalSpentCents { get; private set; }
 
@@ -717,6 +780,15 @@ public sealed class LoyaltyAccount : AggregateRoot<Guid>, ITenantOwned
 
 /// <summary>O cliente SUBIU de nível (uma vez por subida): gatilho do e-mail, pela outbox.</summary>
 public sealed record LoyaltyTierReached(Guid AccountId, TenantId TenantId, string TierKey, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>Saldo de cashback perto de vencer: o aviso sai pela outbox.</summary>
+public sealed record LoyaltyCashbackExpiring(Guid AccountId, TenantId TenantId, long AmountCents, DateTimeOffset ExpiresAt, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>Cliente que cruzou N dias sem comprar: o e-mail de reativação (com cupom) sai pela outbox.</summary>
+public sealed record LoyaltyWinBackDue(Guid AccountId, TenantId TenantId, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>Data cadastrada no CRM chegando: o lembrete sai pela outbox.</summary>
+public sealed record LoyaltyOccasionDue(Guid AccountId, TenantId TenantId, Guid ReminderId, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
 
 /// <summary>Chaves de deduplicação derivadas do FATO de origem: retry converge para a mesma linha.</summary>
 public static class LoyaltyKeys

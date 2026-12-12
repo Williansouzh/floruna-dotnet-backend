@@ -175,7 +175,7 @@ internal sealed class CouponHandlers(
 
         // Só existem cupons manuais no .NET (as regras automáticas do Nest ainda não foram portadas).
         return new CouponPerformanceResponse(
-            new CouponPerformanceCoupon(coupon.Id.ToString(), coupon.Code, "manual"),
+            new CouponPerformanceCoupon(coupon.Id.ToString(), coupon.Code, coupon.RuleType),
             totals.Uses, totals.Revenue, totals.DiscountGiven, totals.UniqueCustomers);
     }
 

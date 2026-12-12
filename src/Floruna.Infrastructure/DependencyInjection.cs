@@ -174,6 +174,8 @@ public static class DependencyInjection
         services.AddScoped<ILoyaltyRepository, Loyalty.LoyaltyRepository>();
         services.AddScoped<ILoyaltyQueries, Loyalty.LoyaltyQueries>();
         services.AddSingleton<Loyalty.LoyaltyExpiryJob>();
+        services.AddSingleton<Loyalty.LoyaltyOutreachJob>();
+        services.AddScoped<Application.Loyalty.IOutreachQueries, Loyalty.OutreachQueries>();
         services.AddParityModules(); // permissões, conferência de estoque, privacidade, operação (ver ParityModules.cs)
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddHttpClient<IPaymentGateway, MercadoPagoGateway>((sp, http) =>
@@ -200,6 +202,7 @@ public static class DependencyInjection
         services.AddHostedService(sp => sp.GetRequiredService<OutboxProcessor>());
         services.AddHostedService(sp => sp.GetRequiredService<AbandonedOrdersJob>());
         services.AddHostedService(sp => sp.GetRequiredService<Loyalty.LoyaltyExpiryJob>());
+        services.AddHostedService(sp => sp.GetRequiredService<Loyalty.LoyaltyOutreachJob>());
         services.AddHostedService(sp => sp.GetRequiredService<RefundRetryJob>());
         services.AddHostedService(sp => sp.GetRequiredService<CustomOrders.CustomQuoteExpiryJob>());
         services.AddHostedService(sp => sp.GetRequiredService<Substitutions.SubstitutionExpiryJob>());
