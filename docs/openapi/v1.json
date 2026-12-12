@@ -526,6 +526,12 @@
               "string"
             ]
           },
+          "layout": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "name": {
             "type": [
               "null",

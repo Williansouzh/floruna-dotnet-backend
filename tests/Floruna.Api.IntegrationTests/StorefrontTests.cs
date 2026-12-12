@@ -132,6 +132,45 @@ public sealed class StorefrontTests(FlorunaApiFactory factory)
         (await factory.ForStore(slugA).GetAsync("/api/v1/campaigns")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task Campaign_layout_defaults_to_padrao_can_be_switched_to_em_flor_and_rejects_unknown_values()
+    {
+        var (slug, admin) = await AdminAsync();
+
+        // Sem layout no pedido (como todo cliente que já existia): continua o banner de sempre.
+        var created = await CreateCampaignAsync(admin, "Dia das Mães", published: true);
+        created.GetProperty("layout").GetString().ShouldBe("padrao");
+        var id = created.GetProperty("id").GetString();
+
+        var toFlower = await admin.PutAsJsonAsync($"/api/v1/campaigns/{id}", new { layout = "em_flor" });
+        toFlower.StatusCode.ShouldBe(HttpStatusCode.OK, await toFlower.Content.ReadAsStringAsync());
+        using (var body = await toFlower.ReadJsonAsync())
+        {
+            body.Data().GetProperty("campaign").GetProperty("layout").GetString().ShouldBe("em_flor");
+        }
+
+        // A vitrine pública recebe o layout junto da campanha ativa.
+        using (var active = await (await factory.ForStore(slug).GetAsync("/api/v1/campaigns/active")).ReadJsonAsync())
+        {
+            active.Data().GetProperty("campaign").GetProperty("layout").GetString().ShouldBe("em_flor");
+        }
+
+        // Editar outro campo não derruba o layout escolhido.
+        var retitled = await admin.PutAsJsonAsync($"/api/v1/campaigns/{id}", new { heroTitle = "Para quem floresce o mundo" });
+        using (var body = await retitled.ReadJsonAsync())
+        {
+            body.Data().GetProperty("campaign").GetProperty("layout").GetString().ShouldBe("em_flor");
+        }
+
+        (await admin.PutAsJsonAsync($"/api/v1/campaigns/{id}", new { layout = "imersivo" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await admin.PutAsJsonAsync($"/api/v1/campaigns/{id}", new { layout = "EM_FLOR" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await admin.PostAsJsonAsync("/api/v1/campaigns", new { name = "Natal", startsAt = DateTimeOffset.UtcNow.ToString("O"), endsAt = DateTimeOffset.UtcNow.AddDays(3).ToString("O"), layout = "nope" }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        using var after = await (await admin.GetAsync($"/api/v1/campaigns/{id}")).ReadJsonAsync();
+        after.Data().GetProperty("campaign").GetProperty("layout").GetString().ShouldBe("em_flor"); // recusa não altera nada
+    }
+
     // ── Avaliações ───────────────────────────────────────────────────────
 
     [Fact]
