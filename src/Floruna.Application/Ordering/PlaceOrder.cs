@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Floruna.Application.Abstractions;
 using Floruna.Application.Catalog;
@@ -106,9 +108,16 @@ internal sealed class PlaceOrderHandler(
             return resolved.Error;
         }
 
-        // Cartão: o preço é o da loja, como no Nest.
+        // Cartão: o preço e o modelo vêm da loja, como no Nest.
         var settings = await storeSettings.GetAsync(cancellationToken);
-        var giftCardFee = input.GiftCard is null ? 0 : settings?.GiftCardPriceCents ?? StoreSettings.DefaultGiftCardPriceCents;
+        var giftCardResult = ResolveGiftCard(input.GiftCard, settings);
+        if (giftCardResult.IsFailure)
+        {
+            return giftCardResult.Error;
+        }
+
+        var giftCard = giftCardResult.Value;
+        var giftCardFee = giftCard is null ? 0 : settings?.GiftCardPriceCents ?? StoreSettings.DefaultGiftCardPriceCents;
 
         // 3. Cupom (pré-checagem; o consumo real é condicional, dentro da transação).
         var now = clock.GetUtcNow();
@@ -157,7 +166,7 @@ internal sealed class PlaceOrderHandler(
         var placed = Order.Place(orderId, new OrderPlacement(
             tenant.Id, input.IdempotencyKey, new CustomerContact(input.CustomerName!.Trim(), input.CustomerPhone!.Trim(), input.CustomerEmail?.Trim().ToLowerInvariant()),
             request.CustomerId, items.Value, totals, method, method == DeliveryMethod.Entrega ? input.Address : null,
-            resolved.Value.Date, resolved.Value.Window, resolved.Value.ZoneId, resolved.Value.Slot?.ScopeZoneId, input.GiftCard, coupon?.Id, coupon?.Code,
+            resolved.Value.Date, resolved.Value.Window, resolved.Value.ZoneId, resolved.Value.Slot?.ScopeZoneId, giftCard, coupon?.Id, coupon?.Code,
             ParseSubstitution(input.SubstitutionMode)), now);
         if (placed.IsFailure)
         {
@@ -276,6 +285,93 @@ internal sealed class PlaceOrderHandler(
         }
 
         return true;
+    }
+
+    private static Result<GiftCard?> ResolveGiftCard(GiftCardInput? input, StoreSettings? settings)
+    {
+        if (input is null)
+        {
+            return (GiftCard?)null;
+        }
+
+        var message = input.Message;
+        var from = input.From ?? string.Empty;
+        var to = input.To ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(input.TemplateId))
+        {
+            return new GiftCard(message, from, to);
+        }
+
+        if (settings is not null)
+        {
+            try
+            {
+                if (JsonNode.Parse(settings.GiftCardTemplatesJson) is JsonArray templates)
+                {
+                    foreach (var node in templates)
+                    {
+                        if (node is not JsonObject obj)
+                        {
+                            continue;
+                        }
+
+                        var id = obj["id"]?.GetValue<string>();
+                        var active = obj["active"]?.GetValue<bool>() ?? false;
+                        if (!active || !string.Equals(id, input.TemplateId, StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        var box = obj["textBox"] as JsonObject;
+                        if (box is null)
+                        {
+                            break;
+                        }
+
+                        var snapshot = new GiftCardTemplateSnapshot(
+                            id!,
+                            obj["name"]?.GetValue<string>() ?? string.Empty,
+                            obj["frontImage"]?.GetValue<string>() ?? string.Empty,
+                            obj["backImage"]?.GetValue<string>() ?? string.Empty,
+                            obj["finish"]?.GetValue<string>() ?? "printed",
+                            new GiftCardTextBox(
+                                ReadDecimal(box["x"]),
+                                ReadDecimal(box["y"]),
+                                ReadDecimal(box["w"]),
+                                ReadDecimal(box["h"])),
+                            obj["inkColor"]?.GetValue<string>() ?? "#3b2a24",
+                            ReadDecimal(obj["widthMm"], 100m),
+                            ReadDecimal(obj["heightMm"], 140m));
+                        return new GiftCard(message, from, to, snapshot);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+            }
+        }
+
+        return Error.Validation("VALIDATION_ERROR", "O modelo de cartão escolhido não está mais disponível. Escolha outro modelo.");
+    }
+
+    private static decimal ReadDecimal(JsonNode? node, decimal fallback = 0m)
+    {
+        if (node is not JsonValue v)
+        {
+            return fallback;
+        }
+
+        if (v.TryGetValue<decimal>(out var d))
+        {
+            return d;
+        }
+
+        if (v.TryGetValue<double>(out var f) && double.IsFinite(f))
+        {
+            return (decimal)f;
+        }
+
+        return fallback;
     }
 
     private static SubstitutionMode ParseSubstitution(string? value) => value switch

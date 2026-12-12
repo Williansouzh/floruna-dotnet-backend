@@ -320,6 +320,105 @@ public sealed class StoreSettingsTests(FlorunaApiFactory factory)
         slugA.ShouldNotBe(slugB);
     }
 
+    [Fact]
+    public async Task Gift_card_templates_are_validated_normalized_and_returned_in_settings()
+    {
+        var (slug, _, owner, _) = await factory.NewStoreAsync();
+        var shopper = factory.ForStore(slug);
+
+        using (var initial = await (await shopper.GetAsync("/api/v1/settings")).ReadJsonAsync())
+        {
+            initial.Data().GetProperty("settings").GetProperty("giftCardTemplates").GetArrayLength().ShouldBe(0);
+        }
+
+        var put = await owner.PutAsJsonAsync("/api/v1/settings", new
+        {
+            giftCardTemplates = new[]
+            {
+                new
+                {
+                    id = "redoute-peonias",
+                    name = "Peônias",
+                    frontImage = "/cartoes/redoute-peonias.jpg",
+                    backImage = "",
+                    finish = "handwritten",
+                    textBox = new { x = 20, y = 30, w = 95, h = 90 },
+                    inkColor = "#26304F",
+                    widthMm = 100,
+                    heightMm = 140,
+                    active = true,
+                },
+            },
+        });
+        put.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var after = await (await shopper.GetAsync("/api/v1/settings")).ReadJsonAsync();
+        var list = after.Data().GetProperty("settings").GetProperty("giftCardTemplates");
+        list.GetArrayLength().ShouldBe(1);
+        var tpl = list[0];
+        tpl.GetProperty("id").GetString().ShouldBe("redoute-peonias");
+        tpl.GetProperty("inkColor").GetString().ShouldBe("#26304f");
+        tpl.GetProperty("textBox").GetProperty("w").GetDouble().ShouldBe(80); // clampado em 100 - x
+        tpl.GetProperty("textBox").GetProperty("h").GetDouble().ShouldBe(70); // clampado em 100 - y
+
+        var duplicate = await owner.PutAsJsonAsync("/api/v1/settings", new
+        {
+            giftCardTemplates = new[]
+            {
+                new { id = "dup", name = "A", frontImage = "/a.jpg", backImage = "", finish = "printed", textBox = new { x = 10, y = 10, w = 50, h = 50 }, inkColor = "#111111", widthMm = 100, heightMm = 140, active = true },
+                new { id = "dup", name = "B", frontImage = "/b.jpg", backImage = "", finish = "printed", textBox = new { x = 10, y = 10, w = 50, h = 50 }, inkColor = "#111111", widthMm = 100, heightMm = 140, active = true },
+            },
+        });
+        duplicate.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Checkout_freezes_active_gift_card_template_snapshot_and_rejects_unavailable_template()
+    {
+        var (slug, _, owner, _) = await factory.NewStoreAsync();
+        var shopper = factory.ForStore(slug);
+
+        var productId = await owner.CreateProductAsync("Buquê Cartão 3D");
+
+        (await owner.PutAsJsonAsync("/api/v1/settings", new
+        {
+            giftCardPrice = 750,
+            giftCardTemplates = new[]
+            {
+                new { id = "rosas-brancas", name = "Rosas brancas", frontImage = "/cartoes/redoute-rosas-brancas.jpg", backImage = "", finish = "printed", textBox = new { x = 12, y = 16, w = 76, h = 70 }, inkColor = "#3b2a24", widthMm = 100, heightMm = 140, active = true },
+                new { id = "desligado", name = "Desligado", frontImage = "/cartoes/off.jpg", backImage = "", finish = "printed", textBox = new { x = 12, y = 16, w = 76, h = 70 }, inkColor = "#3b2a24", widthMm = 100, heightMm = 140, active = false },
+            },
+        })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var badOrder = await shopper.PostAsJsonAsync("/api/v1/orders", new
+        {
+            customerName = "Ana Silva",
+            customerPhone = "(11) 99999-8888",
+            deliveryMethod = "retirada",
+            items = new[] { new { productId, quantity = 1 } },
+            giftCard = new { message = "Com carinho", to = "Maria", from = "Ana", templateId = "desligado" },
+        });
+        badOrder.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var goodOrder = await shopper.PostAsJsonAsync("/api/v1/orders", new
+        {
+            customerName = "Ana Silva",
+            customerPhone = "(11) 99999-8888",
+            deliveryMethod = "retirada",
+            items = new[] { new { productId, quantity = 1 } },
+            giftCard = new { message = "Com carinho", to = "Maria", from = "Ana", templateId = "rosas-brancas" },
+        });
+        goodOrder.StatusCode.ShouldBe(HttpStatusCode.Created);
+        using var orderJson = await goodOrder.ReadJsonAsync();
+        var order = orderJson.Data().GetProperty("order");
+        order.GetProperty("giftCardFee").GetInt64().ShouldBe(750);
+        var snapshot = order.GetProperty("giftCard").GetProperty("template");
+        snapshot.GetProperty("id").GetString().ShouldBe("rosas-brancas");
+        snapshot.GetProperty("name").GetString().ShouldBe("Rosas brancas");
+        snapshot.GetProperty("frontImage").GetString().ShouldBe("/cartoes/redoute-rosas-brancas.jpg");
+        snapshot.GetProperty("textBox").GetProperty("w").GetDouble().ShouldBe(76);
+    }
+
     private async Task<List<string>> AuditActionsAsync(string slug)
     {
         using var scope = factory.Services.CreateScope();

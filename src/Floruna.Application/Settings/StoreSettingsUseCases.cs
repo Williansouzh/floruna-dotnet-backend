@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Floruna.Application.Abstractions;
 using Floruna.Application.Messaging;
 using Floruna.Application.Payments;
@@ -88,6 +89,7 @@ internal static class SettingsDocument
             ["savedThemes"] = ParseOr(s.SavedThemesJson, new JsonArray()),
             ["orderFields"] = ParseOr(s.OrderFieldsJson, new JsonArray()),
             ["messageTemplates"] = ParseOr(s.MessageTemplatesJson, new JsonArray()),
+            ["giftCardTemplates"] = ParseOr(s.GiftCardTemplatesJson, new JsonArray()),
             ["inventorySourceOfTruth"] = s.InventorySourceOfTruth,
         };
 
@@ -142,7 +144,7 @@ internal sealed class StoreSettingsQueryHandlers(StoreSettingsReader reader)
     }
 }
 
-internal sealed class UpdateStoreSettingsHandler(
+internal sealed partial class UpdateStoreSettingsHandler(
     ITenantContext tenantContext,
     StoreSettingsReader reader,
     IStoreSettingsRepository settings,
@@ -171,6 +173,7 @@ internal sealed class UpdateStoreSettingsHandler(
         var savedThemes = ReadList(body, "savedThemes", 24, issues, ValidateSavedTheme);
         var orderFields = ReadList(body, "orderFields", SettingsDocument.OrderFieldKeys.Length, issues, ValidateOrderField);
         var templates = ReadList(body, "messageTemplates", SettingsDocument.MessageTemplateKeys.Length, issues, ValidateTemplate);
+        var giftCardTemplates = ReadGiftCardTemplates(body, issues);
         var gatewayPatch = ReadGatewayPatch(body, issues);
 
         if (issues.Count > 0)
@@ -181,6 +184,11 @@ internal sealed class UpdateStoreSettingsHandler(
         if (homeSections is not null && homeSections.Select(h => h!["key"]!.GetValue<string>()).Distinct(StringComparer.Ordinal).Count() != homeSections.Count)
         {
             return Error.Validation("VALIDATION_ERROR", "homeSections não pode repetir a mesma seção.");
+        }
+
+        if (giftCardTemplates is not null && giftCardTemplates.Select(t => t!["id"]!.GetValue<string>()).Distinct(StringComparer.Ordinal).Count() != giftCardTemplates.Count)
+        {
+            return Error.Validation("VALIDATION_ERROR", "giftCardTemplates não pode repetir o mesmo id.");
         }
 
         if (!persisted)
@@ -204,7 +212,8 @@ internal sealed class UpdateStoreSettingsHandler(
             savedThemes?.ToJsonString(),
             orderFields?.ToJsonString(),
             templates?.ToJsonString(),
-            now);
+            now,
+            giftCardTemplates?.ToJsonString());
 
         var changed = body.Select(p => p.Key).Where(IsKnown).ToList();
         var touchedPix = changed.Any(k => k.StartsWith("pix", StringComparison.Ordinal));
@@ -230,7 +239,7 @@ internal sealed class UpdateStoreSettingsHandler(
         "giftCardPrice", "deliveryFee", "alertEmails", "paymentGateway", "mercadoPagoOfflineFallbackEnabled", "checkoutStrictWorkflow",
         "assemblyQueueEnabled", "bouquetApprovalEnabled", "bouquetApprovalWindowMinutes", "bouquetApprovalOnTimeout", "mercadoPagoAccessToken",
         "pixKey", "pixReceiverName", "pixCity", "whatsappNumber", "deliveryTimeCutoffHour", "dailyPickProductId", "theme", "homeSections",
-        "savedThemes", "orderFields", "messageTemplates", "inventorySourceOfTruth",
+        "savedThemes", "orderFields", "messageTemplates", "giftCardTemplates", "inventorySourceOfTruth",
     };
 
     private static bool IsKnown(string key) => Known.Contains(key);
@@ -509,4 +518,113 @@ internal sealed class UpdateStoreSettingsHandler(
 
     private static string? Str(JsonObject item, string key) =>
         item[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    private static decimal? Num(JsonObject item, string key)
+    {
+        if (item[key] is not JsonValue v)
+        {
+            return null;
+        }
+
+        if (v.TryGetValue<decimal>(out var d))
+        {
+            return d;
+        }
+
+        if (v.TryGetValue<double>(out var f) && double.IsFinite(f))
+        {
+            return (decimal)f;
+        }
+
+        return null;
+    }
+
+    private static JsonArray? ReadGiftCardTemplates(JsonObject body, List<string> issues)
+    {
+        if (!body.TryGetPropertyValue("giftCardTemplates", out var node) || node is null)
+        {
+            return null;
+        }
+
+        if (node is not JsonArray array || array.Count > 8)
+        {
+            issues.Add("giftCardTemplates deve ser uma lista de até 8 itens.");
+            return null;
+        }
+
+        var result = new JsonArray();
+        foreach (var item in array)
+        {
+            if (item is not JsonObject obj)
+            {
+                issues.Add("giftCardTemplates: item inválido.");
+                continue;
+            }
+
+            var id = Str(obj, "id");
+            var name = Str(obj, "name");
+            var frontImage = Str(obj, "frontImage");
+            var backImage = obj.ContainsKey("backImage") ? Str(obj, "backImage") : string.Empty;
+            var finish = Str(obj, "finish");
+            var inkColor = Str(obj, "inkColor");
+            var widthMm = Num(obj, "widthMm");
+            var heightMm = Num(obj, "heightMm");
+            var active = false;
+            var hasActive = obj["active"] is JsonValue av && av.TryGetValue(out active);
+            var textBox = obj["textBox"] as JsonObject;
+            var x = textBox is not null ? Num(textBox, "x") : null;
+            var y = textBox is not null ? Num(textBox, "y") : null;
+            var w = textBox is not null ? Num(textBox, "w") : null;
+            var h = textBox is not null ? Num(textBox, "h") : null;
+
+            if (id is null || !GiftCardIdRegex().IsMatch(id)
+                || name is not { Length: >= 1 and <= 60 }
+                || frontImage is null || frontImage.Length > 500 || !ImageUrlRegex().IsMatch(frontImage)
+                || backImage is null || backImage.Length > 500 || (backImage.Length > 0 && !ImageUrlRegex().IsMatch(backImage))
+                || finish is not ("printed" or "handwritten")
+                || inkColor is null || !HexColorRegex().IsMatch(inkColor)
+                || widthMm is not (>= 50 and <= 250)
+                || heightMm is not (>= 50 and <= 250)
+                || !hasActive
+                || x is not (>= 0 and <= 90)
+                || y is not (>= 0 and <= 90)
+                || w is not (>= 10 and <= 100)
+                || h is not (>= 10 and <= 100))
+            {
+                issues.Add("giftCardTemplates: modelo inválido.");
+                continue;
+            }
+
+            result.Add(new JsonObject
+            {
+                ["id"] = id,
+                ["name"] = name,
+                ["frontImage"] = frontImage,
+                ["backImage"] = backImage,
+                ["finish"] = finish,
+                ["textBox"] = new JsonObject
+                {
+                    ["x"] = x.Value,
+                    ["y"] = y.Value,
+                    ["w"] = Math.Min(w.Value, 100 - x.Value),
+                    ["h"] = Math.Min(h.Value, 100 - y.Value),
+                },
+                ["inkColor"] = inkColor.ToLowerInvariant(),
+                ["widthMm"] = widthMm.Value,
+                ["heightMm"] = heightMm.Value,
+                ["active"] = active,
+            });
+        }
+
+        return result;
+    }
+
+    [GeneratedRegex(@"^[a-z0-9-]{1,40}$")]
+    private static partial Regex GiftCardIdRegex();
+
+    [GeneratedRegex(@"^(\/\S*|https:\/\/\S+)$")]
+    private static partial Regex ImageUrlRegex();
+
+    [GeneratedRegex(@"^#[0-9a-fA-F]{6}$")]
+    private static partial Regex HexColorRegex();
 }

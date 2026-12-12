@@ -125,6 +125,8 @@ public sealed record OrderPage(IReadOnlyList<OrderResponse> Orders, int Total, i
 
 public sealed record OrderItemInput(string? ProductId, int Quantity, string? VariantLabel);
 
+public sealed record GiftCardInput(string Message, string? From = null, string? To = null, string? TemplateId = null);
+
 public sealed record CheckoutInput(
     string? IdempotencyKey,
     string? CustomerName,
@@ -135,7 +137,7 @@ public sealed record CheckoutInput(
     DeliveryAddress? Address,
     string? DeliveryDate,
     string? DeliveryTimeWindow,
-    GiftCard? GiftCard,
+    GiftCardInput? GiftCard,
     string? CouponCode,
     string? SubstitutionMode,
     long? UseCashback = null);

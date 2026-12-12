@@ -35,6 +35,7 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
         SavedThemesJson = "[]";
         OrderFieldsJson = "[]";
         MessageTemplatesJson = "[]";
+        GiftCardTemplatesJson = "[]";
     }
 
     private StoreSettings(TenantId tenantId, DateTimeOffset now)
@@ -83,6 +84,8 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
 
     public string MessageTemplatesJson { get; private set; }
 
+    public string GiftCardTemplatesJson { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -107,13 +110,21 @@ public sealed class StoreSettings : Entity<Guid>, ITenantOwned
     }
 
     /// <summary>Documentos já validados e normalizados pela aplicação. <c>null</c> = não mexer.</summary>
-    public void UpdateDocuments(string? themeJson, string? homeSectionsJson, string? savedThemesJson, string? orderFieldsJson, string? messageTemplatesJson, DateTimeOffset now)
+    public void UpdateDocuments(
+        string? themeJson,
+        string? homeSectionsJson,
+        string? savedThemesJson,
+        string? orderFieldsJson,
+        string? messageTemplatesJson,
+        DateTimeOffset now,
+        string? giftCardTemplatesJson = null)
     {
         ThemeJson = themeJson ?? ThemeJson;
         HomeSectionsJson = homeSectionsJson ?? HomeSectionsJson;
         SavedThemesJson = savedThemesJson ?? SavedThemesJson;
         OrderFieldsJson = orderFieldsJson ?? OrderFieldsJson;
         MessageTemplatesJson = messageTemplatesJson ?? MessageTemplatesJson;
+        GiftCardTemplatesJson = giftCardTemplatesJson ?? GiftCardTemplatesJson;
         UpdatedAt = now;
     }
 }

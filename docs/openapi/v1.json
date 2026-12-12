@@ -858,7 +858,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/GiftCard"
+                "$ref": "#/components/schemas/GiftCardInput"
               }
             ]
           },
@@ -2547,6 +2547,16 @@
           "message": {
             "type": "string"
           },
+          "template": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GiftCardTemplateSnapshot"
+              }
+            ]
+          },
           "to": {
             "type": "string"
           }
@@ -2555,6 +2565,132 @@
           "message",
           "from",
           "to"
+        ],
+        "type": "object"
+      },
+      "GiftCardInput": {
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "templateId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "GiftCardTemplateSnapshot": {
+        "description": "C\u00F3pia congelada do modelo de cart\u00E3o escolhido no checkout (contrato do Nest).",
+        "properties": {
+          "backImage": {
+            "type": "string"
+          },
+          "finish": {
+            "type": "string"
+          },
+          "frontImage": {
+            "type": "string"
+          },
+          "heightMm": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "inkColor": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "textBox": {
+            "$ref": "#/components/schemas/GiftCardTextBox"
+          },
+          "widthMm": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "frontImage",
+          "backImage",
+          "finish",
+          "textBox",
+          "inkColor",
+          "widthMm",
+          "heightMm"
+        ],
+        "type": "object"
+      },
+      "GiftCardTextBox": {
+        "properties": {
+          "h": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "w": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "x": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "y": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
         ],
         "type": "object"
       },

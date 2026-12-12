@@ -20,7 +20,7 @@ public sealed record OrderItemRequest(string? ProductId, int Quantity, string? V
 
 public sealed record CheckoutRequest(
     string? IdempotencyKey, string? CustomerName, string? CustomerPhone, string? CustomerEmail, IReadOnlyList<OrderItemRequest>? Items,
-    string? DeliveryMethod, DeliveryAddress? Address, string? DeliveryDate, string? DeliveryTimeWindow, GiftCard? GiftCard,
+    string? DeliveryMethod, DeliveryAddress? Address, string? DeliveryDate, string? DeliveryTimeWindow, GiftCardInput? GiftCard,
     string? CouponCode, string? SubstitutionMode, long? UseCashback = null)
 {
     public CheckoutInput ToInput() => new(IdempotencyKey, CustomerName, CustomerPhone, CustomerEmail,
@@ -31,7 +31,7 @@ public sealed record CheckoutRequest(
             DeliveryNotes = Address.DeliveryNotes ?? string.Empty,
         },
         DeliveryDate, DeliveryTimeWindow,
-        GiftCard is null ? null : new GiftCard(GiftCard.Message, GiftCard.From ?? string.Empty, GiftCard.To ?? string.Empty),
+        GiftCard is null ? null : new GiftCardInput(GiftCard.Message, GiftCard.From ?? string.Empty, GiftCard.To ?? string.Empty, GiftCard.TemplateId),
         CouponCode, SubstitutionMode, UseCashback);
 }
 

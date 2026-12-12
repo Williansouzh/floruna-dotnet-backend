@@ -48,7 +48,88 @@ public sealed record DeliveryAddress(
     string RecipientName, string Street, string Number, string Complement, string Neighborhood,
     string City, string State, string ZipCode, string DeliveryNotes);
 
-public sealed record GiftCard(string Message, string From, string To);
+public sealed record GiftCardTextBox(decimal X, decimal Y, decimal W, decimal H);
+
+/// <summary>Cópia congelada do modelo de cartão escolhido no checkout (contrato do Nest).</summary>
+public sealed record GiftCardTemplateSnapshot
+{
+    public GiftCardTemplateSnapshot(
+        string id,
+        string name,
+        string frontImage,
+        string backImage,
+        string finish,
+        GiftCardTextBox textBox,
+        string inkColor,
+        decimal widthMm,
+        decimal heightMm)
+    {
+        Id = id;
+        Name = name;
+        FrontImage = frontImage;
+        BackImage = backImage;
+        Finish = finish;
+        TextBox = textBox;
+        InkColor = inkColor;
+        WidthMm = widthMm;
+        HeightMm = heightMm;
+    }
+
+    private GiftCardTemplateSnapshot()
+    {
+        Id = string.Empty;
+        Name = string.Empty;
+        FrontImage = string.Empty;
+        BackImage = string.Empty;
+        Finish = string.Empty;
+        TextBox = new GiftCardTextBox(0, 0, 0, 0);
+        InkColor = string.Empty;
+    }
+
+    public string Id { get; init; }
+
+    public string Name { get; init; }
+
+    public string FrontImage { get; init; }
+
+    public string BackImage { get; init; }
+
+    public string Finish { get; init; }
+
+    public GiftCardTextBox TextBox { get; init; }
+
+    public string InkColor { get; init; }
+
+    public decimal WidthMm { get; init; }
+
+    public decimal HeightMm { get; init; }
+}
+
+public sealed record GiftCard
+{
+    public GiftCard(string message, string from, string to, GiftCardTemplateSnapshot? template = null)
+    {
+        Message = message;
+        From = from;
+        To = to;
+        Template = template;
+    }
+
+    private GiftCard()
+    {
+        Message = string.Empty;
+        From = string.Empty;
+        To = string.Empty;
+    }
+
+    public string Message { get; init; }
+
+    public string From { get; init; }
+
+    public string To { get; init; }
+
+    public GiftCardTemplateSnapshot? Template { get; init; }
+}
 
 public sealed record CustomerContact(string Name, string Phone, string? Email);
 

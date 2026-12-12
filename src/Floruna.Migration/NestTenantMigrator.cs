@@ -538,7 +538,7 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
                 d.NStr("whatsappNumber"),
                 d.NStr("inventorySourceOfTruth") is "product" or "balance" ? d.Str("inventorySourceOfTruth") : null),
             d.Date("updatedAt") ?? now);
-        store.UpdateDocuments(Json(d, "theme"), Json(d, "homeSections"), Json(d, "savedThemes"), Json(d, "orderFields"), Json(d, "messageTemplates"), d.Date("updatedAt") ?? now);
+        store.UpdateDocuments(Json(d, "theme"), Json(d, "homeSections"), Json(d, "savedThemes"), Json(d, "orderFields"), Json(d, "messageTemplates"), d.Date("updatedAt") ?? now, Json(d, "giftCardTemplates"));
         db.Set<StoreSettings>().Add(store);
         report.Count("configuração da loja");
     }
@@ -748,7 +748,24 @@ public sealed class NestTenantMigrator(IMongoDatabase mongo, FlorunaDbContext db
             var customerId = d.Oid("customerId") is { } c && customers.TryGetValue(c, out var mapped) ? mapped : (Guid?)null;
             var orderId = new OrderId(LegacyIds.For("order", d.Id()));
             var created = d.Date("createdAt") ?? clock.GetUtcNow();
-            var gift = d.Doc("giftCard") is { } g ? new GiftCard(g.Str("message"), g.Str("from"), g.Str("to")) : null;
+            var gift = d.Doc("giftCard") is { } g
+                ? new GiftCard(
+                    g.Str("message"),
+                    g.Str("from"),
+                    g.Str("to"),
+                    g.Doc("template") is { } gt && gt.Doc("textBox") is { } tb
+                        ? new GiftCardTemplateSnapshot(
+                            gt.Str("id"),
+                            gt.Str("name"),
+                            gt.Str("frontImage"),
+                            gt.Str("backImage"),
+                            gt.Str("finish"),
+                            new GiftCardTextBox((decimal)tb.Double("x"), (decimal)tb.Double("y"), (decimal)tb.Double("w"), (decimal)tb.Double("h")),
+                            gt.Str("inkColor"),
+                            (decimal)gt.Double("widthMm"),
+                            (decimal)gt.Double("heightMm"))
+                        : null)
+                : null;
             var placed = Order.Place(orderId, new OrderPlacement(tenantId, d.NStr("idempotencyKey"),
                 new CustomerContact(d.Str("customerName"), d.Str("customerPhone"), d.NStr("customerEmail")?.ToLowerInvariant()), customerId, items, totals, method,
                 address, DateOnly.TryParse(d.NStr("deliveryDate"), System.Globalization.CultureInfo.InvariantCulture, out var day) ? day : null,
