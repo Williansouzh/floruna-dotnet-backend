@@ -254,6 +254,11 @@ internal sealed class PlaceOrderHandler(
             return DeliveryCalendar.SlotFull;
         }
 
+        if (resolved is { Date: { } slotDate, Window: { } slotWindow, Slot: { } occupied })
+        {
+            order.AnnounceDeliverySlot(reserved: true, occupied.Capacity, await delivery.UsedAsync(slotDate, slotWindow, occupied.ScopeZoneId, ct), now);
+        }
+
         orders.Add(order); // o evento OrderPlaced vai para a outbox NESTE SaveChanges
         await unitOfWork.SaveChangesAsync(ct);
 

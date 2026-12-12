@@ -142,7 +142,7 @@ public sealed class AssemblyJob : AggregateRoot<Guid>, ITenantOwned
         }
 
         var job = new AssemblyJob(tenantId, orderId, orderItemIndex, variantId, productName.Trim(), quantity, compositionVersionId, compositionVersion, lines, dueDate, now);
-        job.Raise(new AssemblyJobChanged(job.Id, tenantId, orderId, "assembly.planned", job.State, job.Version, now));
+        job.Raise(job.Changed("assembly.planned", now));
         return job;
     }
 
@@ -177,9 +177,19 @@ public sealed class AssemblyJob : AggregateRoot<Guid>, ITenantOwned
                 break;
         }
 
-        Raise(new AssemblyJobChanged(Id, TenantId, OrderId, EventOf(target), State, Version, now) { Previous = previous });
+        Raise(Changed(EventOf(target), now) with { Previous = previous });
         return Result.Success();
     }
+
+    /// <summary>Evento com o corpo do contrato do Nest (<c>assembly.*</c>).</summary>
+    private AssemblyJobChanged Changed(string type, DateTimeOffset now) => new(Id, TenantId, OrderId, type, State, Version, now)
+    {
+        OrderItemIndex = OrderItemIndex,
+        Quantity = Quantity,
+        DueDate = DueDate,
+        CompositionVersionId = CompositionVersionId,
+        LineCount = Lines.Count,
+    };
 
     private static string EventOf(string state) => state switch
     {
@@ -197,6 +207,16 @@ public sealed record AssemblyJobChanged(Guid JobId, TenantId TenantId, Guid Orde
     : DomainEvent(OccurredAt)
 {
     public string? Previous { get; init; }
+
+    public int OrderItemIndex { get; init; }
+
+    public int Quantity { get; init; }
+
+    public string? DueDate { get; init; }
+
+    public Guid CompositionVersionId { get; init; }
+
+    public int LineCount { get; init; }
 }
 
 /// <summary>

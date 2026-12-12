@@ -125,13 +125,13 @@ internal sealed class DeliveryRepository(FlorunaDbContext db, ITenantContext ten
         return rows.Count == 1;
     }
 
-    public Task FreeAsync(DateOnly date, DeliveryWindow window, Guid? zoneId, CancellationToken cancellationToken)
+    public async Task<bool> FreeAsync(DateOnly date, DeliveryWindow window, Guid? zoneId, CancellationToken cancellationToken)
     {
         var tenant = tenantContext.RequiredTenantId.Value;
         var key = zoneId ?? Guid.Empty;
-        return db.DeliverySlotUsage
+        return await db.DeliverySlotUsage
             .Where(u => u.TenantId == tenant && u.Date == date && u.Window == window && u.ZoneKey == key && u.Used > 0)
-            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Used, u => u.Used - 1), cancellationToken);
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Used, u => u.Used - 1), cancellationToken) > 0;
     }
 }
 

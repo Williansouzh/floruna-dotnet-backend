@@ -186,7 +186,10 @@ internal sealed class ChangeOrderStatusHandler(
 
         if (order is { DeliveryDate: { } date, DeliveryWindow: { } window })
         {
-            await delivery.FreeAsync(date, window, order.DeliverySlotScope, ct);
+            if (await delivery.FreeAsync(date, window, order.DeliverySlotScope, ct))
+            {
+                order.AnnounceDeliverySlot(reserved: false, null, await delivery.UsedAsync(date, window, order.DeliverySlotScope, ct), now);
+            }
         }
 
         if (order.CouponId is { } couponId)

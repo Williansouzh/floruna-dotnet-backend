@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Floruna.Domain.Integrations;
 using Floruna.SharedKernel;
 
 namespace Floruna.Domain.Delivery;
@@ -142,6 +143,28 @@ public sealed class CapacityRule : AggregateRoot<Guid>, ITenantOwned
     public bool IsActive { get; private set; }
 
     public string Note { get; private set; }
+
+    /// <summary>
+    /// Contrato do Nest: regra nova de bloqueio = <c>delivery.blackout.created</c>; qualquer outra criação ou alteração =
+    /// <c>delivery.slot.capacity-changed</c>.
+    /// </summary>
+    public void Announce(bool created, DateTimeOffset now) => Raise(new IntegrationEvent(
+        created && Kind == CapacityRuleKind.Blackout ? "delivery.blackout.created" : "delivery.slot.capacity-changed",
+        TenantId,
+        Id.ToString(),
+        new Dictionary<string, object?>
+        {
+            ["ruleId"] = Id.ToString(),
+            ["kind"] = Kind.ToString().ToLowerInvariant(),
+            ["weekday"] = Weekday,
+            ["date"] = Date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["window"] = Window?.ToString().ToLowerInvariant(),
+            ["zoneId"] = ZoneId?.ToString(),
+            ["capacity"] = Capacity,
+            ["cutoffMinutes"] = CutoffMinutes,
+            ["isActive"] = IsActive,
+        },
+        now));
 
     public static Result<CapacityRule> Create(TenantId tenantId, CapacityRuleSpec spec)
     {

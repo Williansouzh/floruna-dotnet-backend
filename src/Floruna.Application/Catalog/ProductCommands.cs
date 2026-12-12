@@ -257,6 +257,7 @@ internal sealed class ProductCommandHandlers(
             return CatalogErrors.ProductNotFound;
         }
 
+        product.AnnounceDeleted(await catalog.CollectionsContainingAsync(product.Id, cancellationToken), clock.GetUtcNow());
         catalog.Remove(product); // vínculos com coleções saem junto (FK em cascata)
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await cache.InvalidateAsync(cancellationToken);

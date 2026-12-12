@@ -261,7 +261,11 @@ internal sealed class WebhookEventHandlers(IWebhookDispatcher dispatcher, IOrder
       INotificationHandler<DomainEventNotification<CompositionCreated>>,
       INotificationHandler<DomainEventNotification<CompositionArchived>>,
       INotificationHandler<DomainEventNotification<BouquetPreviewChanged>>,
-      INotificationHandler<DomainEventNotification<SubstitutionChanged>>
+      INotificationHandler<DomainEventNotification<SubstitutionChanged>>,
+      INotificationHandler<DomainEventNotification<IntegrationEvent>>,
+      INotificationHandler<DomainEventNotification<Domain.Fulfillments.FulfillmentEvent>>,
+      INotificationHandler<DomainEventNotification<Domain.Production.AssemblyJobChanged>>,
+      INotificationHandler<DomainEventNotification<Domain.Availability.AvailabilityQuoteFailed>>
 {
     public async Task Handle(DomainEventNotification<OrderPlaced> notification, CancellationToken cancellationToken)
     {
@@ -394,6 +398,80 @@ internal sealed class WebhookEventHandlers(IWebhookDispatcher dispatcher, IOrder
                 notification,
                 cancellationToken);
     }
+
+    /// <summary>Catálogo e estoque: o agregado já montou o corpo no formato do contrato.</summary>
+    public Task Handle(DomainEventNotification<IntegrationEvent> notification, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        var data = JsonSerializer.SerializeToNode(notification.Event.Data) as JsonObject ?? [];
+        return Send(notification.Event.Type, data, notification, cancellationToken);
+    }
+
+    public Task Handle(DomainEventNotification<Domain.Fulfillments.FulfillmentEvent> notification, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        var e = notification.Event;
+        return Send(
+            e.Type,
+            new JsonObject
+            {
+                ["fulfillmentId"] = e.FulfillmentId.ToString(),
+                ["orderId"] = e.OrderId.ToString(),
+                ["method"] = e.Method,
+                ["state"] = e.State,
+                ["version"] = e.Version,
+                ["scheduledFor"] = IsoOrNull(e.ScheduledFor),
+                ["dispatchedAt"] = IsoOrNull(e.DispatchedAt),
+                ["deliveredAt"] = IsoOrNull(e.DeliveredAt),
+                ["lineCount"] = e.LineCount,
+            },
+            notification,
+            cancellationToken);
+    }
+
+    public Task Handle(DomainEventNotification<Domain.Production.AssemblyJobChanged> notification, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        var e = notification.Event;
+        return Send(
+            e.Type,
+            new JsonObject
+            {
+                ["jobId"] = e.JobId.ToString(),
+                ["orderId"] = e.OrderId.ToString(),
+                ["orderItemIndex"] = e.OrderItemIndex,
+                ["state"] = e.State,
+                ["version"] = e.Version,
+                ["quantity"] = e.Quantity,
+                ["dueDate"] = e.DueDate,
+                ["compositionVersionId"] = e.CompositionVersionId == Guid.Empty ? null : e.CompositionVersionId.ToString(),
+                ["lineCount"] = e.LineCount,
+            },
+            notification,
+            cancellationToken);
+    }
+
+    public Task Handle(DomainEventNotification<Domain.Availability.AvailabilityQuoteFailed> notification, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        var e = notification.Event;
+        var data = new JsonObject
+        {
+            ["quoteId"] = e.QuoteId.ToString(),
+            ["variantId"] = e.VariantId,
+            ["quantity"] = e.Quantity,
+            ["targetDate"] = e.TargetDate,
+            ["compositionVersionId"] = e.CompositionVersionId?.ToString(),
+            ["maxQuantity"] = e.MaxQuantity,
+            ["reasons"] = JsonSerializer.SerializeToNode(e.Reasons),
+            ["shortages"] = JsonSerializer.SerializeToNode(e.Shortages, WebJson),
+        };
+        return Send("availability.quote.failed", data, notification, cancellationToken);
+    }
+
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
+    private static string? IsoOrNull(DateTimeOffset? value) => value is { } v ? CatalogMapping.Iso(v) : null;
 
     private static JsonObject OrderSnapshot(Order order) => new()
     {

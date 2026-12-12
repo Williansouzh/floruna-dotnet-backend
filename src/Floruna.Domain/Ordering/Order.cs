@@ -460,6 +460,32 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         return placed;
     }
 
+    /// <summary>
+    /// Vaga de entrega ocupada (<c>delivery.slot.reserved</c>) ou devolvida (<c>delivery.slot.released</c>), no corpo do Nest.
+    /// O .NET conta o uso por data, janela e zona (não há documento de vaga): o <c>slotId</c> é essa chave.
+    /// </summary>
+    public void AnnounceDeliverySlot(bool reserved, int? capacity, int used, DateTimeOffset now)
+    {
+        if (DeliveryDate is not { } date || DeliveryWindow is not { } window)
+        {
+            return;
+        }
+
+        var day = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var slotWindow = window.ToString().ToLowerInvariant();
+        var slotId = $"{day}:{slotWindow}:{DeliverySlotScope?.ToString() ?? "all"}";
+        Raise(new Integrations.IntegrationEvent(reserved ? "delivery.slot.reserved" : "delivery.slot.released", TenantId, slotId, new Dictionary<string, object?>
+        {
+            ["slotId"] = slotId,
+            ["orderId"] = Id.Value.ToString(),
+            ["date"] = day,
+            ["window"] = slotWindow,
+            ["zoneId"] = DeliverySlotScope?.ToString(),
+            ["capacity"] = capacity,
+            ["reserved"] = used,
+        }, now));
+    }
+
     /// <summary>Marca o lembrete de pagamento. False se já foi enviado (outra réplica).</summary>
     public bool MarkRecoverySent(DateTimeOffset now)
     {
