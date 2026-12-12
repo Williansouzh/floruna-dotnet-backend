@@ -9,7 +9,7 @@ using FluentValidation;
 
 namespace Floruna.Application.Loyalty;
 
-// ── Contratos (formato do Nest; pontos ficam fora: o Floruna .NET só tem cashback, ADR 0007) ──
+// ── Contratos (formato do Nest) ──
 
 public sealed record LoyaltyTierDto(string Key, string Name, int MinOrders, int MinFlowerKinds, long MinSpent, decimal DiscountPercent, bool FreeShipping)
 {
@@ -20,12 +20,16 @@ public sealed record LoyaltyTierDto(string Key, string Name, int MinOrders, int 
 
 public sealed record LoyaltyProgramResponse(
     string? Id, bool Enabled, decimal CashbackPercent, long CashbackMinRedemption, int CashbackExpiryDays, string CouponStackingMode,
-    int MaxTotalDiscountPercent, int MaxCashbackPercentOfOrder, bool AllowCashbackWithCoupon, IReadOnlyList<LoyaltyTierDto> Tiers)
+    int MaxTotalDiscountPercent, int MaxCashbackPercentOfOrder, bool AllowCashbackWithCoupon, IReadOnlyList<LoyaltyTierDto> Tiers,
+    bool RequireOptIn, int PointsPerBrl, int PointCentsValue, long PointsMinRedemption, int PointsExpiryDays, ReviewPointsTable ReviewPoints,
+    int ReferralPoints, int ReferralInviteePercent, IReadOnlyList<CategoryCashback> CashbackByCategory, CouponAutomation Automation)
 {
     public static LoyaltyProgramResponse From(LoyaltyProgram p, bool persisted) => new(
         persisted ? p.Id.ToString() : null, p.Enabled, p.CashbackPercent, p.CashbackMinRedemption, p.CashbackExpiryDays,
         p.Stacking == StackingMode.BestOf ? "best_of" : "cumulative", p.MaxTotalDiscountPercent, p.MaxCashbackPercentOfOrder,
-        p.AllowCashbackWithCoupon, [.. p.Tiers.Select(LoyaltyTierDto.From)]);
+        p.AllowCashbackWithCoupon, [.. p.Tiers.Select(LoyaltyTierDto.From)],
+        p.RequireOptIn, p.PointsPerBrl, p.PointCentsValue, p.PointsMinRedemption, p.PointsExpiryDays, p.ReviewPoints,
+        p.ReferralPoints, p.ReferralInviteePercent, [.. p.CashbackByCategory], p.Automation);
 }
 
 public sealed record LoyaltyProgramEnvelope(LoyaltyProgramResponse Program);
@@ -47,7 +51,7 @@ public sealed record LiabilityResponse(long CashbackCents, long Points, long Poi
 
 public sealed record TierView(LoyaltyTierDto? Current, LoyaltyTierDto? Next, decimal Progress, TierMissing Missing);
 
-public sealed record RedeemableView(long CashbackCents, long CashbackMinRedemption, int MaxCashbackPercentOfOrder);
+public sealed record RedeemableView(long CashbackCents, long CashbackMinRedemption, int MaxCashbackPercentOfOrder, long PointsMinRedemption, int PointCentsValue);
 
 public sealed record ExpiringLot(long Amount, string ExpiresAt);
 
@@ -60,11 +64,11 @@ public interface ILoyaltyQueries
 {
     Task<(IReadOnlyList<LoyaltyAccountResponse> Items, int Total)> AccountsAsync(int page, int limit, CancellationToken cancellationToken);
 
-    Task<long> OutstandingCashbackAsync(DateTimeOffset now, CancellationToken cancellationToken);
+    Task<long> OutstandingAsync(LoyaltyCurrency currency, DateTimeOffset now, CancellationToken cancellationToken);
 
     Task<(IReadOnlyList<LoyaltyEntryResponse> Items, int Total)> StatementAsync(Guid accountId, int page, int limit, CancellationToken cancellationToken);
 
-    Task<ExpiringLot?> NextExpiringAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<ExpiringLot?> NextExpiringAsync(Guid accountId, LoyaltyCurrency currency, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>Contas com lote vencido e saldo, de TODAS as lojas (job): (loja, conta).</summary>
     Task<IReadOnlyList<(Guid TenantId, Guid AccountId)>> AccountsWithExpiredCreditsAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken);
@@ -75,7 +79,7 @@ public static class LoyaltyMapping
     public static LoyaltyAccountResponse ToResponse(LoyaltyAccount a)
     {
         ArgumentNullException.ThrowIfNull(a);
-        return new(a.Id.ToString(), a.Email, a.CashbackBalance, 0, a.TotalSpentCents, a.OrdersCount, a.FlowerKinds, a.TierKey,
+        return new(a.Id.ToString(), a.Email, a.CashbackBalance, a.PointsBalance, a.TotalSpentCents, a.OrdersCount, a.FlowerKinds, a.TierKey,
             a.OptInAt is { } optIn ? CatalogMapping.Iso(optIn) : null, CatalogMapping.Iso(a.CreatedAt));
     }
 
@@ -85,12 +89,13 @@ public static class LoyaltyMapping
         var (reason, source) = e.Kind switch
         {
             LoyaltyEntryKind.Earn => ("order_earned", "order"),
+            LoyaltyEntryKind.ReviewReward => ("review_approved", "review"),
             LoyaltyEntryKind.Redeem => ("redeemed", "order"),
-            LoyaltyEntryKind.RedeemReversal => ("reversed", "order"),
+            LoyaltyEntryKind.RedeemReversal or LoyaltyEntryKind.Revoke => ("reversed", "order"),
             LoyaltyEntryKind.Expire or LoyaltyEntryKind.OptOut => ("expired", "system"),
             _ => ("admin_adjustment", "admin"),
         };
-        return new(e.Id.ToString(), e.AccountId.ToString(), "cashback", e.Amount, reason, source, e.DedupeKey[(e.DedupeKey.LastIndexOf(':') + 1)..],
+        return new(e.Id.ToString(), e.AccountId.ToString(), e.Currency == LoyaltyCurrency.Points ? "points" : "cashback", e.Amount, reason, source, e.DedupeKey[(e.DedupeKey.LastIndexOf(':') + 1)..],
             e.Remaining, e.ExpiresAt is { } at ? CatalogMapping.Iso(at) : null, e.Description, CatalogMapping.Iso(e.CreatedAt));
     }
 
@@ -103,7 +108,8 @@ public sealed record GetLoyaltyProgramQuery : IQuery<LoyaltyProgramEnvelope>;
 
 public sealed record UpdateLoyaltyProgramCommand(
     bool Enabled, decimal CashbackPercent, long CashbackMinRedemption, int CashbackExpiryDays, string CouponStackingMode,
-    int MaxTotalDiscountPercent, int MaxCashbackPercentOfOrder, bool AllowCashbackWithCoupon, IReadOnlyList<LoyaltyTierDto>? Tiers, AuditActor Actor)
+    int MaxTotalDiscountPercent, int MaxCashbackPercentOfOrder, bool AllowCashbackWithCoupon, IReadOnlyList<LoyaltyTierDto>? Tiers, AuditActor Actor,
+    LoyaltyProgramExtras? Extras = null)
     : ICommand<LoyaltyProgramEnvelope>;
 
 internal sealed class UpdateLoyaltyProgramValidator : AbstractValidator<UpdateLoyaltyProgramCommand>
@@ -135,7 +141,7 @@ internal sealed class AdjustLoyaltyValidator : AbstractValidator<AdjustLoyaltyCo
 {
     public AdjustLoyaltyValidator()
     {
-        RuleFor(x => x.Kind).Equal("cashback").WithMessage("Só há cashback neste programa.");
+        RuleFor(x => x.Kind).Must(k => k is "cashback" or "points").WithMessage("kind deve ser cashback ou points.");
         RuleFor(x => x.Amount).NotEqual(0).WithMessage("O ajuste precisa ser diferente de zero.");
         RuleFor(x => x.Reason).NotEmpty().Length(5, 200).WithMessage("Informe o motivo (5 a 200 caracteres).");
         RuleFor(x => x.IdempotencyKey).MaximumLength(120);
@@ -169,7 +175,7 @@ internal sealed class LoyaltyAdminHandlers(
 
         var spec = new LoyaltyProgramSpec(request.Enabled, request.CashbackPercent, request.CashbackMinRedemption, request.CashbackExpiryDays,
             request.CouponStackingMode == "cumulative" ? StackingMode.Cumulative : StackingMode.BestOf, request.MaxTotalDiscountPercent,
-            request.MaxCashbackPercentOfOrder, request.AllowCashbackWithCoupon, request.Tiers?.Select(t => t.ToDomain()).ToList() ?? program.Tiers);
+            request.MaxCashbackPercentOfOrder, request.AllowCashbackWithCoupon, request.Tiers?.Select(t => t.ToDomain()).ToList() ?? program.Tiers, request.Extras);
         var updated = program.Update(spec);
         if (updated.IsFailure)
         {
@@ -191,8 +197,12 @@ internal sealed class LoyaltyAdminHandlers(
     /// <summary>Passivo em aberto: cashback distribuído é dívida da loja em mercadoria.</summary>
     public async Task<Result<LiabilityResponse>> Handle(GetLoyaltyLiabilityQuery request, CancellationToken cancellationToken)
     {
-        var cashback = await queries.OutstandingCashbackAsync(clock.GetUtcNow(), cancellationToken);
-        return new LiabilityResponse(cashback, 0, 0, cashback);
+        var now = clock.GetUtcNow();
+        var cashback = await queries.OutstandingAsync(LoyaltyCurrency.Cashback, now, cancellationToken);
+        var points = await queries.OutstandingAsync(LoyaltyCurrency.Points, now, cancellationToken);
+        var program = await loyalty.GetProgramAsync(cancellationToken) ?? LoyaltyProgram.DefaultFor(tenantContext.RequiredTenantId);
+        var pointsCents = points * program.PointCentsValue;
+        return new LiabilityResponse(cashback, points, pointsCents, cashback + pointsCents);
     }
 
     public async Task<Result<LoyaltyAccountEnvelope>> Handle(AdjustLoyaltyCommand request, CancellationToken cancellationToken)
@@ -213,8 +223,10 @@ internal sealed class LoyaltyAdminHandlers(
             }
 
             var now = clock.GetUtcNow();
-            var program = await loyalty.GetProgramAsync(ct);
-            var adjusted = account.Adjust(request.Amount, program?.CashbackExpiryDays ?? 365, request.Reason!.Trim(), dedupeKey, now);
+            var program = await loyalty.GetProgramAsync(ct) ?? LoyaltyProgram.DefaultFor(account.TenantId);
+            var currency = request.Kind == "points" ? LoyaltyCurrency.Points : LoyaltyCurrency.Cashback;
+            var expiresAt = currency == LoyaltyCurrency.Points ? program.PointsExpiry(now) : program.CashbackExpiry(now);
+            var adjusted = account.Adjust(request.Amount, expiresAt, request.Reason!.Trim(), dedupeKey, now, currency);
             if (adjusted.IsFailure)
             {
                 return Result.Failure<LoyaltyAccount>(adjusted.Error);
@@ -222,7 +234,7 @@ internal sealed class LoyaltyAdminHandlers(
 
             loyalty.Track(account);
             audit.Add(AuditEntry.Record(account.TenantId, LoyaltyAuditActions.Adjusted, request.Actor, "loyaltyAccount", account.Id.ToString(),
-                $"Ajuste de {request.Amount} (cashback) em {account.Email}: {request.Reason!.Trim()}", now));
+                $"Ajuste de {request.Amount} ({request.Kind}) em {account.Email}: {request.Reason!.Trim()}", now));
             await unitOfWork.SaveChangesAsync(ct);
             return Result.Success(account);
         }, cancellationToken);
@@ -255,15 +267,16 @@ internal sealed class LoyaltyCustomerHandlers(ILoyaltyRepository loyalty, ILoyal
         var account = await EnsureAsync(request.Email, cancellationToken);
         var now = clock.GetUtcNow();
         var progress = LoyaltyTiers.Progress(program.Tiers, account.OrdersCount, account.FlowerKinds.Count, account.TotalSpentCents);
-        var next = await queries.NextExpiringAsync(account.Id, now, cancellationToken);
+        var nextCashback = await queries.NextExpiringAsync(account.Id, LoyaltyCurrency.Cashback, now, cancellationToken);
+        var nextPoints = await queries.NextExpiringAsync(account.Id, LoyaltyCurrency.Points, now, cancellationToken);
 
         return new WalletResponse(
             program.Enabled,
-            program.Enabled,
-            LoyaltyMapping.ToResponse(account) with { CashbackBalance = account.AvailableCashback(now) },
+            program.CanAccrue(account),
+            LoyaltyMapping.ToResponse(account) with { CashbackBalance = account.AvailableCashback(now), PointsBalance = account.AvailablePoints(now) },
             new TierView(progress.Current is { } c ? LoyaltyTierDto.From(c) : null, progress.Next is { } n ? LoyaltyTierDto.From(n) : null, progress.Progress, progress.Missing),
-            new RedeemableView(account.AvailableCashback(now), program.CashbackMinRedemption, program.MaxCashbackPercentOfOrder),
-            new ExpiringView(next, null));
+            new RedeemableView(account.AvailableCashback(now), program.CashbackMinRedemption, program.MaxCashbackPercentOfOrder, program.PointsMinRedemption, program.PointCentsValue),
+            new ExpiringView(nextCashback, nextPoints));
     }
 
     public async Task<Result<LoyaltyStatementPage>> Handle(GetMyStatementQuery request, CancellationToken cancellationToken)

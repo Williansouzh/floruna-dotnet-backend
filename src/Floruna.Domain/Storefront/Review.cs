@@ -76,8 +76,22 @@ public sealed class Review : Entity<Guid>, ITenantOwned
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>Idempotente: reaprovar não muda nada.</summary>
-    public void Approve() => IsApproved = true;
+    /// <summary>Pontos de fidelidade creditados na aprovação (0 = nenhum).</summary>
+    public int PointsAwarded { get; private set; }
+
+    /// <summary>Idempotente: reaprovar não muda nada. Devolve true só na PRIMEIRA aprovação (gatilho dos pontos).</summary>
+    public bool Approve()
+    {
+        if (IsApproved)
+        {
+            return false;
+        }
+
+        IsApproved = true;
+        return true;
+    }
+
+    public void RecordPoints(int points) => PointsAwarded = Math.Max(0, points);
 
     public void Reply(string text) => AdminReply = text;
 

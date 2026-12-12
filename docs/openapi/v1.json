@@ -673,6 +673,30 @@
         ],
         "type": "object"
       },
+      "CategoryCashbackRequest": {
+        "properties": {
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "percent": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "categoryId",
+          "percent"
+        ],
+        "type": "object"
+      },
       "CategoryList": {
         "properties": {
           "categories": {
@@ -1194,6 +1218,93 @@
         },
         "required": [
           "orderId"
+        ],
+        "type": "object"
+      },
+      "CouponAutomationRequest": {
+        "properties": {
+          "abandonedCartPercent": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "abandonedCartValidDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "occasionPercent": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "occasionReminderDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "occasionValidDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "winBackAfterDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "winBackPercent": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "winBackValidDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "abandonedCartPercent",
+          "abandonedCartValidDays",
+          "winBackPercent",
+          "winBackAfterDays",
+          "winBackValidDays",
+          "occasionPercent",
+          "occasionReminderDays",
+          "occasionValidDays"
         ],
         "type": "object"
       },
@@ -5496,6 +5607,73 @@
         ],
         "type": "object"
       },
+      "ReviewPointsRequest": {
+        "properties": {
+          "longTextMinLength": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "ratingOnly": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "withLongText": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "withPhoto": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "withPhotoAndLongText": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "withText": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "ratingOnly",
+          "withText",
+          "withLongText",
+          "withPhoto",
+          "withPhotoAndLongText",
+          "longTextMinLength"
+        ],
+        "type": "object"
+      },
       "RuleRequest": {
         "properties": {
           "capacity": {
@@ -7290,6 +7468,25 @@
               "boolean"
             ]
           },
+          "automation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CouponAutomationRequest"
+              }
+            ]
+          },
+          "cashbackByCategory": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCashbackRequest"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "cashbackExpiryDays": {
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -7345,6 +7542,76 @@
               "null",
               "integer",
               "string"
+            ]
+          },
+          "pointCentsValue": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "pointsExpiryDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "pointsMinRedemption": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "pointsPerBrl": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "referralInviteePercent": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "referralPoints": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "requireOptIn": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "reviewPoints": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewPointsRequest"
+              }
             ]
           },
           "tiers": {

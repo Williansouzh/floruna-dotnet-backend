@@ -22,7 +22,7 @@ public sealed record ReviewResponse(
     {
         ArgumentNullException.ThrowIfNull(r);
         return new(r.Id.ToString(), r.ProductId.ToString(), r.OrderId?.ToString() ?? string.Empty, r.CustomerName, r.Rating, r.Text, r.PhotoUrl,
-            r.Occasion, 0, r.IsApproved, r.AdminReply, r.IsPinned, CatalogMapping.Iso(r.CreatedAt), forStaff ? r.CustomerEmail : null);
+            r.Occasion, r.PointsAwarded, r.IsApproved, r.AdminReply, r.IsPinned, CatalogMapping.Iso(r.CreatedAt), forStaff ? r.CustomerEmail : null);
     }
 }
 
@@ -94,7 +94,8 @@ internal static class ReviewErrors
     public static readonly Error ProductNotInOrder = Error.Validation("VALIDATION_ERROR", "Este produto não faz parte do pedido.");
 }
 
-internal sealed class ReviewHandlers(IStorefrontStore store, IOrderRepository orders, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)
+internal sealed class ReviewHandlers(
+    IStorefrontStore store, IOrderRepository orders, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock, Loyalty.ReviewLoyalty reviewLoyalty)
     : ICommandHandler<CreateReviewCommand, ReviewEnvelope>,
       IQueryHandler<GetOrderForReviewQuery, OrderForReviewResponse>,
       IQueryHandler<GetProductReviewsQuery, ProductReviewsResponse>,
@@ -209,8 +210,32 @@ internal sealed class ReviewHandlers(IStorefrontStore store, IOrderRepository or
             (int)Math.Ceiling(total / (double)request.Limit));
     }
 
-    public Task<Result<ReviewEnvelope>> Handle(ApproveReviewCommand request, CancellationToken cancellationToken) =>
-        ChangeAsync(request.Id, r => r.Approve(), cancellationToken);
+    /// <summary>
+    /// Pontos por avaliação são creditados na APROVAÇÃO, não no envio: pagar por conteúdo antes de olhar abre a torneira
+    /// de avaliação ruim. Fidelidade é benefício, não requisito da moderação: falhar nos pontos não desfaz a aprovação.
+    /// </summary>
+    public async Task<Result<ReviewEnvelope>> Handle(ApproveReviewCommand request, CancellationToken cancellationToken)
+    {
+        var review = await store.GetReviewAsync(request.Id, cancellationToken);
+        if (review is null)
+        {
+            return Review.NotFound;
+        }
+
+        var firstApproval = review.Approve();
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (firstApproval && review.CustomerEmail.Length > 0)
+        {
+            var points = await reviewLoyalty.AwardAsync(review, cancellationToken);
+            if (points > 0)
+            {
+                review.RecordPoints(points);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        return new ReviewEnvelope(ReviewResponse.From(review, forStaff: true));
+    }
 
     public Task<Result<ReviewEnvelope>> Handle(ReplyReviewCommand request, CancellationToken cancellationToken) =>
         ChangeAsync(request.Id, r => r.Reply(request.Reply!), cancellationToken);

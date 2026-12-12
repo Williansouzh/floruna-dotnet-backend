@@ -262,7 +262,12 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
             ["maxTotalDiscountPercent"] = 30,
             ["maxCashbackPercentOfOrder"] = 20,
             ["allowCashbackWithCoupon"] = false,
-            ["pointsPerBrl"] = 1,
+            ["pointsPerBrl"] = 2,
+            ["requireOptIn"] = false,
+            ["pointsExpiryDays"] = 0,
+            ["reviewPoints"] = new BsonDocument { ["ratingOnly"] = 5, ["withText"] = 40, ["withLongText"] = 80, ["withPhoto"] = 120, ["withPhotoAndLongText"] = 160, ["longTextMinLength"] = 50 },
+            ["cashbackByCategory"] = new BsonArray { new BsonDocument { ["categoryId"] = "eventos", ["percent"] = 0 } },
+            ["automation"] = new BsonDocument { ["abandonedCartPercent"] = 5, ["abandonedCartValidDays"] = 2, ["winBackPercent"] = 10, ["winBackAfterDays"] = 90, ["winBackValidDays"] = 20, ["occasionPercent"] = 0, ["occasionReminderDays"] = 5, ["occasionValidDays"] = 10 },
             ["tiers"] = new BsonArray
             {
                 new BsonDocument { ["key"] = "broto", ["name"] = "Broto", ["minOrders"] = 0, ["minFlowerKinds"] = 0, ["minSpent"] = 0, ["discountPercent"] = 0, ["freeShipping"] = false },
@@ -274,7 +279,6 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
 
         report.Committed.ShouldBeTrue(ReportFormatter.Format(report));
         report.Reconciliation.ShouldContain(r => r.Item1 == "caixas do PDV" && r.Item2 == 2 && r.Item3 == 2);
-        report.Warnings.ShouldContain(w => w.Contains("pontos por real", StringComparison.Ordinal));
         var login = await factory.ForStore(seed.Slug).PostAsJsonAsync("/api/v1/auth/admin/login", new { email = seed.StaffEmail, password = OldPassword });
         using var session = await login.ReadJsonAsync();
         var admin = factory.ForStore(seed.Slug, session.Data().GetProperty("accessToken").GetString());
@@ -290,6 +294,96 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
         var text = program.Data().ToString();
         text.ShouldContain("\"cashbackPercent\":7.5");
         text.ShouldContain("Jardim");
+        var migrated = program.Data().GetProperty("program");
+        migrated.GetProperty("pointsPerBrl").GetInt32().ShouldBe(2);
+        migrated.GetProperty("requireOptIn").GetBoolean().ShouldBeFalse();
+        migrated.GetProperty("pointsExpiryDays").GetInt32().ShouldBe(0);
+        migrated.GetProperty("reviewPoints").GetProperty("withPhotoAndLongText").GetInt32().ShouldBe(160);
+        migrated.GetProperty("cashbackByCategory")[0].GetProperty("categoryId").GetString().ShouldBe("eventos");
+        migrated.GetProperty("automation").GetProperty("winBackAfterDays").GetInt32().ShouldBe(90);
+    }
+
+    [Fact]
+    public async Task Loyalty_wallets_and_ledger_come_along_and_order_keys_point_to_the_new_ids()
+    {
+        var seed = await SeedStoreAsync();
+        var account = ObjectId.GenerateNewId();
+        var future = DateTime.UtcNow.AddDays(200);
+        await Db().GetCollection<BsonDocument>("loyaltyprograms").InsertOneAsync(new BsonDocument
+        {
+            ["tenantId"] = seed.Tenant,
+            ["enabled"] = true,
+            ["requireOptIn"] = true,
+            ["cashbackPercent"] = 5,
+            ["pointsPerBrl"] = 1,
+        });
+        await Db().GetCollection<BsonDocument>("loyaltyaccounts").InsertOneAsync(new BsonDocument
+        {
+            ["_id"] = account,
+            ["tenantId"] = seed.Tenant,
+            ["email"] = seed.CustomerEmail,
+            ["name"] = "Cliente Fiel",
+            ["optInAt"] = DateTime.UtcNow.AddDays(-30),
+            ["cashbackBalance"] = 300,
+            ["pointsBalance"] = 120,
+            ["totalSpent"] = 10_000,
+            ["ordersCount"] = 1,
+            ["flowerKinds"] = new BsonArray { "buques" },
+            ["tierKey"] = "semente",
+            ["lastActivityAt"] = DateTime.UtcNow.AddDays(-3),
+            ["createdAt"] = DateTime.UtcNow.AddDays(-30),
+        });
+        await Db().GetCollection<BsonDocument>("loyaltyentries").InsertManyAsync(
+        [
+            new BsonDocument
+            {
+                ["tenantId"] = seed.Tenant, ["accountId"] = account, ["kind"] = "cashback", ["amount"] = 500, ["remaining"] = 300, ["reason"] = "order_earned",
+                ["sourceType"] = "order", ["sourceId"] = seed.PaidOrder.ToString(), ["dedupeKey"] = $"cashback:earn:{seed.PaidOrder}", ["expiresAt"] = future,
+                ["description"] = "Cashback da compra", ["createdAt"] = DateTime.UtcNow.AddDays(-3),
+            },
+            new BsonDocument
+            {
+                ["tenantId"] = seed.Tenant, ["accountId"] = account, ["kind"] = "cashback", ["amount"] = -200, ["remaining"] = 0, ["reason"] = "redeemed",
+                ["sourceType"] = "order", ["sourceId"] = "x", ["dedupeKey"] = $"cashback:redeem:{ObjectId.GenerateNewId()}", ["expiresAt"] = BsonNull.Value,
+                ["description"] = "Usado no pedido", ["createdAt"] = DateTime.UtcNow.AddDays(-2),
+            },
+            new BsonDocument
+            {
+                ["tenantId"] = seed.Tenant, ["accountId"] = account, ["kind"] = "points", ["amount"] = 120, ["remaining"] = 120, ["reason"] = "review_approved",
+                ["sourceType"] = "review", ["sourceId"] = "r1", ["dedupeKey"] = "points:review:r1", ["expiresAt"] = future,
+                ["description"] = "Avaliação aprovada", ["createdAt"] = DateTime.UtcNow.AddDays(-1),
+            },
+        ]);
+        await Db().GetCollection<BsonDocument>("orders").UpdateOneAsync(
+            new BsonDocument("_id", seed.PaidOrder),
+            new BsonDocument("$set", new BsonDocument { ["loyaltyAccountId"] = account, ["loyaltyAccruedAt"] = DateTime.UtcNow.AddDays(-3) }));
+
+        var report = await MigrateAsync(new MigrationRequest(seed.Slug, NestSettingsKey: NestKey));
+
+        report.Committed.ShouldBeTrue(ReportFormatter.Format(report));
+        report.Reconciliation.ShouldContain(r => r.Item1 == "carteiras de fidelidade" && r.Item2 == 1 && r.Item3 == 1);
+        report.Reconciliation.ShouldContain(r => r.Item1 == "extrato de fidelidade" && r.Item2 == 3 && r.Item3 == 3);
+        report.Warnings.ShouldNotContain(w => w.StartsWith("Carteira", StringComparison.Ordinal)); // cache do Nest bate com o razão
+
+        var login = await factory.ForStore(seed.Slug).PostAsJsonAsync("/api/v1/auth/login", new { email = seed.CustomerEmail, password = OldPassword });
+        using var session = await login.ReadJsonAsync();
+        var customer = factory.ForStore(seed.Slug, session.Data().GetProperty("accessToken").GetString());
+        using (var wallet = await (await customer.GetAsync("/api/v1/loyalty/me")).ReadJsonAsync())
+        {
+            var data = wallet.Data();
+            data.GetProperty("participating").GetBoolean().ShouldBeTrue();
+            data.GetProperty("account").GetProperty("cashbackBalance").GetInt64().ShouldBe(300);
+            data.GetProperty("account").GetProperty("pointsBalance").GetInt64().ShouldBe(120);
+            data.GetProperty("account").GetProperty("ordersCount").GetInt32().ShouldBe(1);
+        }
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FlorunaDbContext>();
+        var orderId = new Floruna.Domain.Ordering.OrderId(LegacyIds.For("order", seed.PaidOrder));
+        var order = await db.Orders.IgnoreQueryFilters().SingleAsync(o => o.Id == orderId);
+        order.LoyaltyAccountId.ShouldBe(LegacyIds.For("loyaltyaccount", account));
+        order.LoyaltyAccruedAt.ShouldNotBeNull();
+        (await db.LoyaltyEntries.IgnoreQueryFilters().AnyAsync(e => e.DedupeKey == $"cashback:earn:{orderId.Value}")).ShouldBeTrue();
     }
 
     [Fact]
@@ -301,8 +395,8 @@ public sealed class NestMigrationTests(FlorunaApiFactory factory) : IAsyncLifeti
         blocked.Blockers.ShouldContain(b => b.Contains("pendente", StringComparison.Ordinal));
 
         var loyal = await SeedStoreAsync();
-        await Db().GetCollection<BsonDocument>("loyaltyaccounts").InsertOneAsync(new BsonDocument { ["tenantId"] = loyal.Tenant, ["email"] = "a@b.com", ["cashbackBalance"] = 500 });
-        (await MigrateAsync(new MigrationRequest(loyal.Slug))).Blockers.ShouldContain(b => b.Contains("fidelidade", StringComparison.Ordinal));
+        await Db().GetCollection<BsonDocument>("flowersubscriptions").InsertOneAsync(new BsonDocument { ["tenantId"] = loyal.Tenant, ["email"] = "a@b.com" });
+        (await MigrateAsync(new MigrationRequest(loyal.Slug))).Blockers.ShouldContain(b => b.Contains("assinaturas", StringComparison.Ordinal));
 
         var forced = await MigrateAsync(new MigrationRequest(loyal.Slug, Force: true));
         forced.Committed.ShouldBeTrue();

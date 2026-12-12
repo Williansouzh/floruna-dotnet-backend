@@ -87,8 +87,9 @@ internal sealed class LoyaltyQueries(FlorunaDbContext db) : ILoyaltyQueries
         return ([.. items.Select(LoyaltyMapping.ToResponse)], total);
     }
 
-    public async Task<long> OutstandingCashbackAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
-        await db.LoyaltyEntries.Where(e => e.Remaining > 0 && (e.ExpiresAt == null || e.ExpiresAt > now)).SumAsync(e => (long?)e.Remaining, cancellationToken) ?? 0;
+    public async Task<long> OutstandingAsync(LoyaltyCurrency currency, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await db.LoyaltyEntries.Where(e => e.Currency == currency && e.Remaining > 0 && (e.ExpiresAt == null || e.ExpiresAt > now))
+            .SumAsync(e => (long?)e.Remaining, cancellationToken) ?? 0;
 
     public async Task<(IReadOnlyList<LoyaltyEntryResponse> Items, int Total)> StatementAsync(Guid accountId, int page, int limit, CancellationToken cancellationToken)
     {
@@ -99,10 +100,10 @@ internal sealed class LoyaltyQueries(FlorunaDbContext db) : ILoyaltyQueries
         return ([.. items.Select(LoyaltyMapping.ToResponse)], total);
     }
 
-    public async Task<ExpiringLot?> NextExpiringAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<ExpiringLot?> NextExpiringAsync(Guid accountId, LoyaltyCurrency currency, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var lot = await db.LoyaltyEntries.AsNoTracking()
-            .Where(e => e.AccountId == accountId && e.Remaining > 0 && e.ExpiresAt > now)
+            .Where(e => e.AccountId == accountId && e.Currency == currency && e.Remaining > 0 && e.ExpiresAt > now)
             .OrderBy(e => e.ExpiresAt).Select(e => new { e.Remaining, e.ExpiresAt }).FirstOrDefaultAsync(cancellationToken);
         return lot is null ? null : new ExpiringLot(lot.Remaining, CatalogMapping.Iso(lot.ExpiresAt!.Value));
     }

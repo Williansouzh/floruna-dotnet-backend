@@ -3531,6 +3531,18 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("flower_kinds");
 
+                    b.Property<DateTimeOffset?>("LastActivityAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_activity_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasDefaultValue("")
+                        .HasColumnName("name");
+
                     b.Property<DateTimeOffset?>("OptInAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opt_in_at");
@@ -3538,6 +3550,10 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.Property<int>("OrdersCount")
                         .HasColumnType("integer")
                         .HasColumnName("orders_count");
+
+                    b.Property<long>("PointsBalance")
+                        .HasColumnType("bigint")
+                        .HasColumnName("points_balance");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -3560,12 +3576,18 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_loyalty_accounts_tenant_id_email");
 
+                    b.HasIndex("TenantId", "LastActivityAt")
+                        .HasDatabaseName("ix_loyalty_accounts_tenant_id_last_activity_at")
+                        .HasFilter("opt_in_at IS NOT NULL");
+
                     b.HasIndex("TenantId", "TotalSpentCents")
                         .HasDatabaseName("ix_loyalty_accounts_tenant_id_total_spent_cents");
 
                     b.ToTable("loyalty_accounts", null, t =>
                         {
                             t.HasCheckConstraint("ck_loyalty_accounts_balance", "cashback_balance >= 0");
+
+                            t.HasCheckConstraint("ck_loyalty_accounts_points", "points_balance >= 0");
                         });
                 });
 
@@ -3586,6 +3608,13 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Cashback")
+                        .HasColumnName("currency");
 
                     b.Property<string>("DedupeKey")
                         .IsRequired()
@@ -3649,6 +3678,14 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("AbandonedCartPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("abandoned_cart_percent");
+
+                    b.Property<int>("AbandonedCartValidDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("abandoned_cart_valid_days");
+
                     b.Property<bool>("AllowCashbackWithCoupon")
                         .HasColumnType("boolean")
                         .HasColumnName("allow_cashback_with_coupon");
@@ -3678,6 +3715,71 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("max_total_discount_percent");
 
+                    b.Property<int>("OccasionPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("occasion_percent");
+
+                    b.Property<int>("OccasionReminderDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("occasion_reminder_days");
+
+                    b.Property<int>("OccasionValidDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("occasion_valid_days");
+
+                    b.Property<int>("PointCentsValue")
+                        .HasColumnType("integer")
+                        .HasColumnName("point_cents_value");
+
+                    b.Property<int>("PointsExpiryDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("points_expiry_days");
+
+                    b.Property<long>("PointsMinRedemption")
+                        .HasColumnType("bigint")
+                        .HasColumnName("points_min_redemption");
+
+                    b.Property<int>("PointsPerBrl")
+                        .HasColumnType("integer")
+                        .HasColumnName("points_per_brl");
+
+                    b.Property<int>("ReferralInviteePercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("referral_invitee_percent");
+
+                    b.Property<int>("ReferralPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("referral_points");
+
+                    b.Property<bool>("RequireOptIn")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("require_opt_in");
+
+                    b.Property<int>("ReviewLongTextMinLength")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_long_text_min_length");
+
+                    b.Property<int>("ReviewRatingOnlyPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_rating_only_points");
+
+                    b.Property<int>("ReviewWithLongTextPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_with_long_text_points");
+
+                    b.Property<int>("ReviewWithPhotoAndLongTextPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_with_photo_and_long_text_points");
+
+                    b.Property<int>("ReviewWithPhotoPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_with_photo_points");
+
+                    b.Property<int>("ReviewWithTextPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_with_text_points");
+
                     b.Property<string>("Stacking")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -3687,6 +3789,18 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<int>("WinBackAfterDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("win_back_after_days");
+
+                    b.Property<int>("WinBackPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("win_back_percent");
+
+                    b.Property<int>("WinBackValidDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("win_back_valid_days");
 
                     b.HasKey("Id")
                         .HasName("pk_loyalty_programs");
@@ -5348,6 +5462,10 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("photo_url");
+
+                    b.Property<int>("PointsAwarded")
+                        .HasColumnType("integer")
+                        .HasColumnName("points_awarded");
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid")
@@ -7195,6 +7313,33 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_loyalty_programs_tenants_tenant_id");
 
+                    b.OwnsMany("Floruna.Domain.Loyalty.CategoryCashback", "CashbackByCategory", b1 =>
+                        {
+                            b1.Property<Guid>("LoyaltyProgramId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("CategoryId")
+                                .IsRequired();
+
+                            b1.Property<decimal>("Percent")
+                                .HasPrecision(5, 2);
+
+                            b1.HasKey("LoyaltyProgramId", "__synthesizedOrdinal")
+                                .HasName("pk_loyalty_programs");
+
+                            b1.ToTable("loyalty_programs");
+
+                            b1
+                                .ToJson("cashback_by_category")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("LoyaltyProgramId")
+                                .HasConstraintName("fk_loyalty_programs_loyalty_programs_loyalty_program_id");
+                        });
+
                     b.OwnsMany("Floruna.Domain.Loyalty.LoyaltyTier", "Tiers", b1 =>
                         {
                             b1.Property<Guid>("LoyaltyProgramId");
@@ -7231,6 +7376,8 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("LoyaltyProgramId")
                                 .HasConstraintName("fk_loyalty_programs_loyalty_programs_loyalty_program_id");
                         });
+
+                    b.Navigation("CashbackByCategory");
 
                     b.Navigation("Tiers");
                 });

@@ -15,7 +15,16 @@ internal sealed class LoyaltyProgramConfiguration : IEntityTypeConfiguration<Loy
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.CashbackPercent).HasPrecision(5, 2);
         builder.Ignore(p => p.Rules);
+        builder.Ignore(p => p.ReviewPoints);
+        builder.Ignore(p => p.Automation);
+        builder.Ignore(p => p.Extras);
         builder.OwnsMany(p => p.Tiers, t => t.ToJson("tiers")); // configuração lida inteira: documento
+        builder.OwnsMany(p => p.CashbackByCategory, c =>
+        {
+            c.ToJson("cashback_by_category");
+            c.Property(x => x.Percent).HasPrecision(5, 2);
+        });
+        builder.Property(p => p.RequireOptIn).HasDefaultValue(true).ValueGeneratedNever();
         builder.HasIndex(p => p.TenantId).IsUnique(); // um programa por loja
         builder.HasOne<Tenant>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -25,11 +34,17 @@ internal sealed class LoyaltyAccountConfiguration : IEntityTypeConfiguration<Loy
 {
     public void Configure(EntityTypeBuilder<LoyaltyAccount> builder)
     {
-        builder.ToTable("loyalty_accounts", t => t.HasCheckConstraint("ck_loyalty_accounts_balance", "cashback_balance >= 0"));
+        builder.ToTable("loyalty_accounts", t =>
+        {
+            t.HasCheckConstraint("ck_loyalty_accounts_balance", "cashback_balance >= 0");
+            t.HasCheckConstraint("ck_loyalty_accounts_points", "points_balance >= 0");
+        });
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Email).HasMaxLength(254).IsRequired();
         builder.Property(a => a.TierKey).HasMaxLength(40).IsRequired();
+        builder.Property(a => a.Name).HasMaxLength(120).IsRequired().HasDefaultValue(string.Empty);
+        builder.HasIndex(a => new { a.TenantId, a.LastActivityAt }).HasFilter("opt_in_at IS NOT NULL"); // régua de reativação
         builder.Property(a => a.FlowerKinds).IsRequired(); // text[]
         builder.Ignore(a => a.NewEntries);
         builder.HasMany(a => a.ActiveCredits).WithOne().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
@@ -52,6 +67,7 @@ internal sealed class LoyaltyEntryConfiguration : IEntityTypeConfiguration<Loyal
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
         builder.Property(e => e.DedupeKey).HasMaxLength(160).IsRequired();
+        builder.Property(e => e.Currency).HasMaxLength(16).HasDefaultValue(LoyaltyCurrency.Cashback).ValueGeneratedNever();
         builder.Property(e => e.Description).HasMaxLength(200).IsRequired();
         builder.HasIndex(e => new { e.TenantId, e.DedupeKey }).IsUnique(); // retry nunca credita duas vezes
         builder.HasIndex(e => new { e.AccountId, e.CreatedAt }); // extrato
