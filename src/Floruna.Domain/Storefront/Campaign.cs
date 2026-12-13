@@ -20,8 +20,13 @@ public static class CampaignLayouts
 {
     public const string Default = "padrao";
     public const string EmFlor = "em_flor";
+    public const string FlorCentro = "flor_centro";
+    public const string FlorCheia = "flor_cheia";
+    public const string FlorEditorial = "flor_editorial";
+    public const string FlorSlides = "flor_slides";
 
-    public static readonly IReadOnlyList<string> All = [Default, EmFlor];
+    /// <summary>Layouts "em flor": o mesmo gradiente/pétalas, com composições diferentes. Cabem em varchar(20).</summary>
+    public static readonly IReadOnlyList<string> All = [Default, EmFlor, FlorCentro, FlorCheia, FlorEditorial, FlorSlides];
 
     public static bool IsValid(string? layout) => layout is not null && All.Contains(layout);
 }

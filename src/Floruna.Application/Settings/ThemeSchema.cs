@@ -38,7 +38,7 @@ internal static partial class ThemeSchema
         new("facebookUrl", Text, "", 300),
         new("fontPreset", Choice, "romantico", Options: ["romantico", "elegante", "moderno", "classico", "contemporaneo", "editorial", "urbano"]),
         new("cornerStyle", Choice, "reto", Options: ["romantico", "suave", "reto"]),
-        new("heroStyle", Choice, "imersivo", Options: ["padrao", "padrao_invertido", "imersivo", "minimal", "lateral_duplo", "split_sangrado", "faixa_compacta", "moldura", "em_flor"]),
+        new("heroStyle", Choice, "imersivo", Options: ["padrao", "padrao_invertido", "imersivo", "minimal", "lateral_duplo", "split_sangrado", "faixa_compacta", "moldura", "em_flor", "flor_centro", "flor_cheia", "flor_editorial", "flor_slides"]),
         new("heroAlign", Choice, "auto", Options: ["auto", "esquerda", "centro", "direita"]),
         new("heroVerticalAlign", Choice, "auto", Options: ["auto", "topo", "meio", "base"]),
         new("heroHeight", Choice, "auto", Options: ["auto", "compacto", "medio", "cheio"]),
