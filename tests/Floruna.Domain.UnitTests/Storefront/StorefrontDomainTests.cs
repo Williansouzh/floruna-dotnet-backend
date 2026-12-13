@@ -29,6 +29,29 @@ public sealed class CampaignTests
         campaign.Layout.ShouldBe("padrao");
     }
 
+    [Theory]
+    [InlineData("flor_centro")]
+    [InlineData("flor_cheia")]
+    [InlineData("flor_editorial")]
+    [InlineData("flor_slides")]
+    public void Every_flower_layout_is_accepted_and_fits_the_column(string layout)
+    {
+        CampaignLayouts.All.ShouldContain(layout);
+        layout.Length.ShouldBeLessThanOrEqualTo(20); // varchar(20): um valor maior estouraria no banco, não na validação.
+
+        var campaign = Campaign.Create(TenantId.New(), Spec() with { Layout = layout }, Now).Value;
+        campaign.Layout.ShouldBe(layout);
+    }
+
+    [Fact]
+    public void Flower_layout_names_stay_distinct_from_the_default_and_reject_lookalikes()
+    {
+        CampaignLayouts.All.Distinct().Count().ShouldBe(CampaignLayouts.All.Count);
+        CampaignLayouts.IsValid("flor_cheia ").ShouldBeFalse();
+        CampaignLayouts.IsValid("FLOR_CHEIA").ShouldBeFalse();
+        CampaignLayouts.IsValid("flor_slide").ShouldBeFalse();
+    }
+
     [Fact]
     public void Layout_em_flor_is_accepted_on_create_and_update()
     {
