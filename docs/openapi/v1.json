@@ -5310,6 +5310,30 @@
         ],
         "type": "object"
       },
+      "QuoteShippingRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShippingQuoteItem"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "zipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "zipCode",
+          "items"
+        ],
+        "type": "object"
+      },
       "RealtimeTicketResponse": {
         "properties": {
           "ticket": {
@@ -6285,6 +6309,31 @@
           "heightCm",
           "widthCm",
           "lengthCm"
+        ],
+        "type": "object"
+      },
+      "ShippingQuoteItem": {
+        "properties": {
+          "productId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "productId",
+          "quantity"
         ],
         "type": "object"
       },
@@ -16267,6 +16316,127 @@
         ]
       }
     },
+    "/api/v1/shipping/connection": {
+      "delete": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Desconecta (apaga os tokens guardados). A loja pode conectar de novo quando quiser.",
+        "tags": [
+          "Shipping"
+        ]
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Estado da conex\u00E3o com a conta do Melhor Envio (nunca devolve token).",
+        "tags": [
+          "Shipping"
+        ]
+      }
+    },
+    "/api/v1/shipping/connection/start": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Gera o endere\u00E7o de autoriza\u00E7\u00E3o do Melhor Envio; o painel manda o lojista para l\u00E1.",
+        "tags": [
+          "Shipping"
+        ]
+      }
+    },
+    "/api/v1/shipping/oauth/callback": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Retorno do OAuth: o Melhor Envio manda o navegador do lojista para c\u00E1 com \u0060code\u0060 e \u0060state\u0060.\nSempre responde com redirecionamento de volta ao painel da loja (\u0060?melhorenvio=connected|error\u0060).",
+        "tags": [
+          "ShippingPublic"
+        ]
+      }
+    },
+    "/api/v1/shipping/quote": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteShippingRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteShippingRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteShippingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cota o frete nacional do carrinho. Sempre responde 200 quando a loja n\u00E3o oferece frete nacional\n(\u0060available=false\u0060) ou quando o Melhor Envio falha (\u0060fallback\u0060): o checkout nunca quebra por causa do frete.",
+        "tags": [
+          "ShippingPublic"
+        ]
+      }
+    },
     "/api/v1/shipping/settings": {
       "get": {
         "responses": {
@@ -18325,6 +18495,9 @@
     },
     {
       "name": "Shipping"
+    },
+    {
+      "name": "ShippingPublic"
     },
     {
       "name": "Stock"

@@ -43,3 +43,21 @@ internal sealed class ShippingSettingsConfiguration : IEntityTypeConfiguration<S
         builder.HasOne<Tenant>().WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class ShippingConnectionConfiguration : IEntityTypeConfiguration<ShippingConnection>
+{
+    public void Configure(EntityTypeBuilder<ShippingConnection> builder)
+    {
+        builder.ToTable("shipping_connections", t => t.HasCheckConstraint("ck_shipping_connections_status", "status IN ('connected', 'needs_reauth')"));
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Environment).HasMaxLength(16).IsRequired();
+        builder.Property(c => c.Status).HasMaxLength(16).IsRequired();
+        // Tokens cifrados (JWT cifrado passa de 1 KB): texto livre, nunca devolvido pela API.
+        builder.Property(c => c.AccessTokenEncrypted).HasColumnType("text").IsRequired();
+        builder.Property(c => c.RefreshTokenEncrypted).HasColumnType("text").IsRequired();
+        builder.Ignore(c => c.IsUsable);
+        builder.HasIndex(c => c.TenantId).IsUnique();
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(c => c.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

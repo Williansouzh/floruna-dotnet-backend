@@ -1,6 +1,7 @@
 using Floruna.Api.Security;
 using Floruna.Application.Fiscal;
 using Floruna.Application.Integrations;
+using Floruna.Application.Shipping;
 using Floruna.Application.Storefront;
 using Floruna.SharedKernel;
 using Microsoft.AspNetCore.Hosting;
@@ -45,6 +46,10 @@ public sealed class FlorunaApiFactory : WebApplicationFactory<Program>, IAsyncLi
             ["BackgroundJobs:Enabled"] = "false",
             ["Secrets:EncryptionKey"] = "dGVzdHMtb25seS1lbmNyeXB0aW9uLWtleS0zMmJ5dGU=",
             ["Platform:ApiPublicUrl"] = "https://api.floruna.test",
+            ["MelhorEnvio:Environment"] = "sandbox",
+            ["MelhorEnvio:ClientId"] = "test-client",
+            ["MelhorEnvio:ClientSecret"] = "test-secret",
+            ["MelhorEnvio:RedirectUri"] = "https://floruna.test/api/v1/shipping/oauth/callback",
             [$"{RateLimitingSettings.SectionName}:{nameof(RateLimitingSettings.AuthPermitLimit)}"] = "10000",
             [$"{RateLimitingSettings.SectionName}:{nameof(RateLimitingSettings.CheckoutPermitLimit)}"] = "10000",
         }));
@@ -56,6 +61,7 @@ public sealed class FlorunaApiFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<FakeFiscalProvider>().AddSingleton<IFiscalProvider>(sp => sp.GetRequiredService<FakeFiscalProvider>());
+            services.AddSingleton<FakeMelhorEnvioClient>().AddSingleton<IMelhorEnvioClient>(sp => sp.GetRequiredService<FakeMelhorEnvioClient>());
             services.AddSingleton<FakeWebhookTransport>().AddSingleton<IWebhookTransport>(sp => sp.GetRequiredService<FakeWebhookTransport>());
             services.AddSingleton<FakeCampaignCopyGenerator>().AddSingleton<ICampaignCopyGenerator>(sp => sp.GetRequiredService<FakeCampaignCopyGenerator>());
         });

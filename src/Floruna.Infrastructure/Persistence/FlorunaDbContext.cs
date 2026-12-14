@@ -161,6 +161,8 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Integrations.WebhookSubscription> WebhookSubscriptions => Set<Domain.Integrations.WebhookSubscription>();
 
+    public DbSet<Domain.Shipping.ShippingConnection> ShippingConnections => Set<Domain.Shipping.ShippingConnection>();
+
     public DbSet<Domain.Shipping.ShippingSettings> ShippingSettings => Set<Domain.Shipping.ShippingSettings>();
 
     public DbSet<Domain.Fiscal.FiscalProfile> FiscalProfiles => Set<Domain.Fiscal.FiscalProfile>();

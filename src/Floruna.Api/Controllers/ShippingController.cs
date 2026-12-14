@@ -5,6 +5,7 @@ using Floruna.Domain.Identity;
 using Floruna.Domain.Platform;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Floruna.Api.Controllers;
 
@@ -25,6 +26,21 @@ public sealed class ShippingController(ISender sender) : ApiController
     public async Task<IActionResult> GetSettings(CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new GetShippingSettingsQuery(), cancellationToken), Ok);
 
+    /// <summary>Estado da conexão com a conta do Melhor Envio (nunca devolve token).</summary>
+    [HttpGet("connection")]
+    public async Task<IActionResult> GetConnection(CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new GetShippingConnectionQuery(), cancellationToken), Ok);
+
+    /// <summary>Gera o endereço de autorização do Melhor Envio; o painel manda o lojista para lá.</summary>
+    [HttpPost("connection/start")]
+    public async Task<IActionResult> StartConnection(CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new StartShippingConnectionCommand(), cancellationToken), Ok);
+
+    /// <summary>Desconecta (apaga os tokens guardados). A loja pode conectar de novo quando quiser.</summary>
+    [HttpDelete("connection")]
+    public async Task<IActionResult> Disconnect(CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new DisconnectShippingCommand(), cancellationToken));
+
     /// <summary>Grava o formulário inteiro. Ativar com cadastro incompleto é recusado e deixa o frete desativado.</summary>
     [HttpPut("settings")]
     public async Task<IActionResult> SaveSettings(SaveShippingSettingsRequest body, CancellationToken cancellationToken)
@@ -38,5 +54,38 @@ public sealed class ShippingController(ISender sender) : ApiController
                     body.LocalZonePriority),
                 cancellationToken),
             Ok);
+    }
+}
+
+public sealed record QuoteShippingRequest(string? ZipCode, IReadOnlyList<ShippingQuoteItem>? Items);
+
+/// <summary>Rotas públicas do frete: a cotação do checkout e o retorno do OAuth do Melhor Envio.</summary>
+[Route(Contracts.ApiVersion.RoutePrefix + "/shipping")]
+public sealed class ShippingPublicController(ISender sender) : ApiController
+{
+    /// <summary>
+    /// Cota o frete nacional do carrinho. Sempre responde 200 quando a loja não oferece frete nacional
+    /// (<c>available=false</c>) ou quando o Melhor Envio falha (<c>fallback</c>): o checkout nunca quebra por causa do frete.
+    /// </summary>
+    [HttpPost("quote")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingSetup.CheckoutPolicy)]
+    public async Task<IActionResult> Quote(QuoteShippingRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return FromResult(await sender.Send(new QuoteShippingCommand(body.ZipCode, body.Items), cancellationToken), Ok);
+    }
+
+    /// <summary>
+    /// Retorno do OAuth: o Melhor Envio manda o navegador do lojista para cá com <c>code</c> e <c>state</c>.
+    /// Sempre responde com redirecionamento de volta ao painel da loja (<c>?melhorenvio=connected|error</c>).
+    /// </summary>
+    [HttpGet("oauth/callback")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingSetup.AuthPolicy)]
+    public async Task<IActionResult> OAuthCallback([FromQuery] string? code, [FromQuery] string? state, [FromQuery] string? error, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CompleteShippingConnectionCommand(code, state, error), cancellationToken);
+        return result.IsSuccess ? Redirect(result.Value.RedirectUrl) : FromResult(result, Ok);
     }
 }
