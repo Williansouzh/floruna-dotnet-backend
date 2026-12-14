@@ -40,6 +40,20 @@ public sealed class OrderTests
     }
 
     [Fact]
+    public void Erasing_personal_data_drops_the_recipient_document_but_keeps_what_was_quoted()
+    {
+        var shipping = new OrderShipping(ShippingProviders.MelhorEnvio, "1", "PAC", "Correios", 2_450, 8, 10, "52998224725");
+        var (order, _) = Order.Place(OrderId.New(), Placement() with { Shipping = shipping }, Now).Value;
+        order.Shipping.ShouldBe(shipping);
+
+        order.ErasePersonalData(Now.AddDays(1));
+
+        order.Shipping!.RecipientDocument.ShouldBeEmpty();
+        order.Shipping.ServiceName.ShouldBe("PAC");
+        order.Shipping.PriceCents.ShouldBe(2_450);
+    }
+
+    [Fact]
     public void Placed_order_is_pending_with_payment_deadline_and_event()
     {
         var (order, _) = Placed();

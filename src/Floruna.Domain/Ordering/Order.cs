@@ -133,6 +133,27 @@ public sealed record GiftCard
 
 public sealed record CustomerContact(string Name, string Phone, string? Email);
 
+/// <summary>Quem fez a cotação do frete do pedido (<see cref="OrderShipping.Provider"/>).</summary>
+public static class ShippingProviders
+{
+    public const string MelhorEnvio = "melhor_envio";
+
+    /// <summary>O serviço não respondeu no checkout: vale a contingência da loja (taxa padrão ou frete a combinar).</summary>
+    public const string Fallback = "fallback";
+
+    /// <summary><c>serviceId</c> que o checkout manda para escolher a contingência.</summary>
+    public const string FallbackServiceId = "fallback";
+}
+
+/// <summary>
+/// Frete nacional escolhido, congelado no pedido: o que foi cotado e mostrado ao comprador no momento da compra
+/// (a tabela da transportadora muda; o pedido não). <see cref="PriceCents"/> é a tarifa cotada; o que foi cobrado está em
+/// <c>DeliveryFeeCents</c> (um cupom de frete grátis zera a cobrança, não a tarifa).
+/// </summary>
+/// <param name="RecipientDocument">CPF/CNPJ do destinatário (só dígitos), exigido pela transportadora para a etiqueta. É dado pessoal: apagado na LGPD.</param>
+public sealed record OrderShipping(
+    string Provider, string ServiceId, string ServiceName, string Carrier, long PriceCents, int CarrierDays, int EstimatedDays, string RecipientDocument);
+
 /// <summary>Uma transição registrada (D-007): de onde, para onde, quem, por quê e com qual chave.</summary>
 public sealed record StatusChange(
     OrderStatus? From, OrderStatus To, DateTimeOffset At, Guid? ActorId, string ActorRole, string Reason, string? IdempotencyKey);
@@ -186,7 +207,8 @@ public sealed record OrderPlacement(
     GiftCard? GiftCard,
     Guid? CouponId,
     string? CouponCode,
-    SubstitutionMode SubstitutionMode);
+    SubstitutionMode SubstitutionMode,
+    OrderShipping? Shipping = null);
 
 /// <summary>
 /// Pedido. Raiz de agregado com máquina de estados (RN-45): avanços podem pular
@@ -242,6 +264,7 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         DeliveryZoneId = p.DeliveryZoneId;
         DeliverySlotScope = p.DeliverySlotScope;
         GiftCard = p.GiftCard;
+        Shipping = p.Shipping;
         CouponId = p.CouponId;
         CouponCode = p.CouponCode;
         SubstitutionMode = p.SubstitutionMode;
@@ -302,6 +325,9 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
     public Guid? DeliverySlotScope { get; private set; }
 
     public GiftCard? GiftCard { get; private set; }
+
+    /// <summary>Frete nacional (Melhor Envio) escolhido no checkout; null = entrega local ou retirada.</summary>
+    public OrderShipping? Shipping { get; private set; }
 
     public Guid? CouponId { get; private set; }
 
@@ -585,6 +611,7 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         Customer = new CustomerContact(ErasedName, string.Empty, null);
         Address = null;
         GiftCard = null;
+        Shipping = Shipping is null ? null : Shipping with { RecipientDocument = string.Empty };
         CustomerId = null;
         LinkTokenHash = string.Empty;
         PrivacyErasedAt = now;

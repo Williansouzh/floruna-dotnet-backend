@@ -16,17 +16,19 @@ namespace Floruna.Api.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class MelhorEnvioShippingTests(FlorunaApiFactory factory)
 {
-    private FakeMelhorEnvioClient Fake
+    /// <summary>Uma instância da classe por teste: o Melhor Envio falso nasce zerado em CADA teste (ele é compartilhado entre as classes).</summary>
+    private readonly FakeMelhorEnvioClient _fake = ResetFake(factory);
+
+    private FakeMelhorEnvioClient Fake => _fake;
+
+    private static FakeMelhorEnvioClient ResetFake(FlorunaApiFactory factory)
     {
-        get
-        {
-            var fake = factory.Services.GetRequiredService<FakeMelhorEnvioClient>();
-            fake.Reset();
-            return fake;
-        }
+        var fake = factory.Services.GetRequiredService<FakeMelhorEnvioClient>();
+        fake.Reset();
+        return fake;
     }
 
-    private static object Settings(bool enabled = true, string fallbackMode = "flat_rate", int productionDays = 2, string[]? services = null) => new
+    private static object Settings(bool enabled = true, string fallbackMode = "flat_rate", int productionDays = 2, string[]? services = null, string localZonePriority = "both") => new
     {
         enabled,
         originZip = "01001-000",
@@ -44,7 +46,7 @@ public sealed class MelhorEnvioShippingTests(FlorunaApiFactory factory)
         enabledServices = services ?? [],
         fallbackMode,
         fallbackMessage = "Combinamos o frete pelo WhatsApp.",
-        localZonePriority = "both",
+        localZonePriority,
     };
 
     /// <summary>Navegador do lojista no retorno do OAuth: sem cabeçalho de loja e sem seguir redirecionamento.</summary>
@@ -60,10 +62,10 @@ public sealed class MelhorEnvioShippingTests(FlorunaApiFactory factory)
         return body.Data().GetProperty("authorizeUrl").GetString()!;
     }
 
-    private async Task<StoreKit> ConnectedStoreAsync(string fallbackMode = "flat_rate", int productionDays = 2, string[]? services = null, TenantPlan plan = TenantPlan.Pro)
+    private async Task<StoreKit> ConnectedStoreAsync(string fallbackMode = "flat_rate", int productionDays = 2, string[]? services = null, TenantPlan plan = TenantPlan.Pro, string localZonePriority = "both")
     {
         var store = await factory.CreateStoreOnPlanAsync(plan);
-        (await store.Admin.PutAsJsonAsync("/api/v1/shipping/settings", Settings(fallbackMode: fallbackMode, productionDays: productionDays, services: services))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await store.Admin.PutAsJsonAsync("/api/v1/shipping/settings", Settings(fallbackMode: fallbackMode, productionDays: productionDays, services: services, localZonePriority: localZonePriority))).StatusCode.ShouldBe(HttpStatusCode.OK);
         var callback = await Browser().GetAsync($"/api/v1/shipping/oauth/callback?code=abc&state={Uri.EscapeDataString(StateFrom(await StartAsync(store)))}");
         callback.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         return store;
@@ -241,7 +243,6 @@ public sealed class MelhorEnvioShippingTests(FlorunaApiFactory factory)
     [Fact]
     public async Task Quote_offers_only_the_services_the_store_enabled()
     {
-        _ = Fake;
         var store = await ConnectedStoreAsync(services: ["1", "3"]);
         var product = await ProductWithPackageAsync(store);
 
@@ -406,7 +407,6 @@ public sealed class MelhorEnvioShippingTests(FlorunaApiFactory factory)
     [Fact]
     public async Task Quote_says_unavailable_when_the_store_does_not_offer_national_shipping()
     {
-        _ = Fake;
         var free = await factory.CreateStoreOnPlanAsync(TenantPlan.Free);
         var freeProduct = await free.ProductAsync();
         var pro = await factory.CreateStoreOnPlanAsync(TenantPlan.Pro);
@@ -445,5 +445,213 @@ public sealed class MelhorEnvioShippingTests(FlorunaApiFactory factory)
         (await Post(new { zipCode = "20040-020", items = new[] { new { productId = Guid.NewGuid().ToString(), quantity = 1 } } })).ShouldBe(HttpStatusCode.BadRequest);
         // Produto de outra loja não existe para esta.
         (await Post(new { zipCode = "20040-020", items = new[] { new { productId = foreign, quantity = 1 } } })).ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    // ---- checkout (Fase 1c) -----------------------------------------------------------------------
+
+    private const string ValidCpf = "529.982.247-25";
+
+    private static object Order(string productId, object? shipping, string zip = "20040-020", string deliveryMethod = "entrega", int quantity = 1) => new
+    {
+        idempotencyKey = Guid.NewGuid().ToString(),
+        customerName = "Maria Compradora",
+        customerPhone = "11999990000",
+        customerEmail = "maria@example.com",
+        items = new[] { new { productId, quantity } },
+        deliveryMethod,
+        address = new
+        {
+            recipientName = "Maria Compradora",
+            street = "Rua Sete de Setembro",
+            number = "10",
+            complement = string.Empty,
+            neighborhood = "Centro",
+            city = "Rio de Janeiro",
+            state = "RJ",
+            zipCode = zip,
+            deliveryNotes = string.Empty,
+        },
+        shipping,
+    };
+
+    private static async Task<(HttpStatusCode Status, JsonDocument Body)> PlaceAsync(StoreKit store, object order)
+    {
+        var response = await store.Shopper.PostAsJsonAsync("/api/v1/orders", order);
+        return (response.StatusCode, await response.ReadJsonAsync());
+    }
+
+    [Fact]
+    public async Task Checkout_with_a_national_option_recotes_on_the_server_charges_the_quoted_fee_and_freezes_the_choice_in_the_order()
+    {
+        var fake = Fake;
+        var store = await ConnectedStoreAsync(productionDays: 2);
+        var product = await ProductWithPackageAsync(store, price: 12_000);
+        (await QuoteAsync(store.Shopper, "20040-020", (product, 1))).Dispose();
+
+        var (status, body) = await PlaceAsync(store, Order(product, new { serviceId = "1", document = ValidCpf }));
+
+        using (body)
+        {
+            status.ShouldBe(HttpStatusCode.Created, body.RootElement.ToString());
+            var order = body.Data().GetProperty("order");
+            order.GetProperty("deliveryFee").GetInt64().ShouldBe(2_450);
+            order.GetProperty("total").GetInt64().ShouldBe(12_000 + 2_450);
+            order.GetProperty("deliveryDate").ValueKind.ShouldBe(JsonValueKind.Null);
+            var shipping = order.GetProperty("shipping");
+            shipping.GetProperty("provider").GetString().ShouldBe("melhor_envio");
+            shipping.GetProperty("serviceId").GetString().ShouldBe("1");
+            shipping.GetProperty("serviceName").GetString().ShouldBe("PAC");
+            shipping.GetProperty("carrier").GetString().ShouldBe("Correios");
+            shipping.GetProperty("price").GetInt64().ShouldBe(2_450);
+            shipping.GetProperty("estimatedDays").GetInt32().ShouldBe(10);
+            shipping.GetProperty("label").GetString().ShouldBe("Melhor Envio · PAC");
+            // O CPF é dado pessoal: a resposta ao comprador não o devolve.
+            shipping.TryGetProperty("recipientDocument", out _).ShouldBeFalse();
+
+            // A equipe vê o documento (a etiqueta da Fase 2 precisa dele) e o selo do tipo de entrega.
+            using var internalView = await (await store.Admin.GetAsync($"/api/v1/orders/{order.GetProperty("id").GetString()}")).ReadJsonAsync();
+            var staffShipping = internalView.Data().GetProperty("order").GetProperty("shipping");
+            staffShipping.GetProperty("recipientDocument").GetString().ShouldBe("52998224725");
+            staffShipping.GetProperty("label").GetString().ShouldBe("Melhor Envio · PAC");
+        }
+
+        // A recotação veio do cache da cotação anterior: o checkout não dobra as chamadas ao serviço.
+        fake.Calculations.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Checkout_ignores_a_price_sent_by_the_client_and_refuses_an_option_the_quote_no_longer_offers()
+    {
+        var store = await ConnectedStoreAsync();
+        var product = await ProductWithPackageAsync(store);
+
+        var (cheat, cheatBody) = await PlaceAsync(store, Order(product, new { serviceId = "1", document = ValidCpf, price = 1, fee = 1 }));
+        using (cheatBody)
+        {
+            cheat.ShouldBe(HttpStatusCode.Created);
+            cheatBody.Data().GetProperty("order").GetProperty("deliveryFee").GetInt64().ShouldBe(2_450);
+        }
+
+        var (gone, goneBody) = await PlaceAsync(store, Order(product, new { serviceId = "99", document = ValidCpf }));
+        using (goneBody)
+        {
+            gone.ShouldBe(HttpStatusCode.Conflict);
+            goneBody.ErrorBody().GetProperty("code").GetString().ShouldBe("SHIPPING_OPTION_CHANGED");
+        }
+
+        // Serviço que o Melhor Envio marcou como indisponível para o trecho também não pode ser escolhido.
+        var (unavailable, unavailableBody) = await PlaceAsync(store, Order(product, new { serviceId = "4", document = ValidCpf }));
+        using (unavailableBody)
+        {
+            unavailable.ShouldBe(HttpStatusCode.Conflict);
+        }
+    }
+
+    [Fact]
+    public async Task Checkout_requires_a_valid_recipient_document_for_a_carrier_option_and_a_delivery_not_pickup()
+    {
+        var store = await ConnectedStoreAsync();
+        var product = await ProductWithPackageAsync(store);
+
+        foreach (var shipping in new object?[] { new { serviceId = "1" }, new { serviceId = "1", document = "111.111.111-11" }, new { serviceId = "1", document = "123" }, new { serviceId = string.Empty, document = ValidCpf } })
+        {
+            var (status, body) = await PlaceAsync(store, Order(product, shipping));
+            using (body)
+            {
+                status.ShouldBe(HttpStatusCode.BadRequest, shipping!.ToString());
+            }
+        }
+
+        var (pickup, pickupBody) = await PlaceAsync(store, Order(product, new { serviceId = "1", document = ValidCpf }, deliveryMethod: "retirada"));
+        using (pickupBody)
+        {
+            pickup.ShouldBe(HttpStatusCode.BadRequest);
+        }
+    }
+
+    [Fact]
+    public async Task Checkout_can_pick_the_fallback_only_when_the_service_is_down_and_it_charges_the_store_flat_rate()
+    {
+        var fake = Fake;
+        var store = await ConnectedStoreAsync(fallbackMode: "flat_rate");
+        (await store.Admin.PutAsJsonAsync("/api/v1/settings", new { deliveryFee = 1_500 })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var product = await ProductWithPackageAsync(store);
+
+        // Serviço saudável: a contingência não está disponível, então escolhê-la é recusado.
+        var (healthy, healthyBody) = await PlaceAsync(store, Order(product, new { serviceId = "fallback" }));
+        using (healthyBody)
+        {
+            healthy.ShouldBe(HttpStatusCode.Conflict);
+            healthyBody.ErrorBody().GetProperty("code").GetString().ShouldBe("SHIPPING_OPTION_CHANGED");
+        }
+
+        // CEP diferente: a cotação saudável de cima ficou em cache e mascararia a queda.
+        fake.OnCalculate = (_, _) => Error.Unavailable("MELHOR_ENVIO_UNAVAILABLE", "fora do ar");
+        var (status, body) = await PlaceAsync(store, Order(product, new { serviceId = "fallback" }, zip: "30140-071"));
+        using (body)
+        {
+            status.ShouldBe(HttpStatusCode.Created, body.RootElement.ToString());
+            var order = body.Data().GetProperty("order");
+            order.GetProperty("deliveryFee").GetInt64().ShouldBe(1_500);
+            order.GetProperty("shipping").GetProperty("provider").GetString().ShouldBe("fallback");
+            order.GetProperty("shipping").GetProperty("label").GetString().ShouldBe("Frete a combinar");
+        }
+    }
+
+    [Fact]
+    public async Task Checkout_with_national_shipping_is_refused_when_the_store_does_not_offer_it()
+    {
+        var free = await factory.CreateStoreOnPlanAsync(TenantPlan.Free);
+        var freeProduct = await free.ProductAsync();
+        var notConnected = await factory.CreateStoreOnPlanAsync(TenantPlan.Pro);
+        (await notConnected.Admin.PutAsJsonAsync("/api/v1/shipping/settings", Settings())).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var notConnectedProduct = await notConnected.ProductAsync();
+
+        foreach (var (store, product) in new[] { (free, freeProduct), (notConnected, notConnectedProduct) })
+        {
+            var (status, body) = await PlaceAsync(store, Order(product, new { serviceId = "1", document = ValidCpf }));
+            using (body)
+            {
+                status.ShouldBe(HttpStatusCode.Conflict);
+                body.ErrorBody().GetProperty("code").GetString().ShouldBe("SHIPPING_UNAVAILABLE");
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_local_zone_reserved_for_local_delivery_gets_no_national_shipping_but_other_zips_still_do()
+    {
+        var store = await ConnectedStoreAsync(localZonePriority: "local_only");
+        (await store.Admin.PostAsJsonAsync("/api/v1/delivery-zones", new { name = "Centro RJ", zipStart = "20000-000", zipEnd = "20999-999", fee = 1_000 })).IsSuccessStatusCode.ShouldBeTrue();
+        var product = await ProductWithPackageAsync(store);
+
+        using (var inside = await QuoteAsync(store.Shopper, "20040-020", (product, 1)))
+        {
+            inside.Data().GetProperty("available").GetBoolean().ShouldBeFalse();
+            inside.Data().GetProperty("reason").GetString().ShouldBe("local_zone_only");
+        }
+
+        var (status, body) = await PlaceAsync(store, Order(product, new { serviceId = "1", document = ValidCpf }));
+        using (body)
+        {
+            status.ShouldBe(HttpStatusCode.Conflict);
+        }
+
+        using var outside = await QuoteAsync(store.Shopper, "30140-071", (product, 1));
+        outside.Data().GetProperty("available").GetBoolean().ShouldBeTrue();
+        outside.Data().GetProperty("options").GetArrayLength().ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task With_priority_both_a_local_zone_keeps_offering_the_national_options_too()
+    {
+        var store = await ConnectedStoreAsync(localZonePriority: "both");
+        (await store.Admin.PostAsJsonAsync("/api/v1/delivery-zones", new { name = "Centro RJ", zipStart = "20000-000", zipEnd = "20999-999", fee = 1_000 })).IsSuccessStatusCode.ShouldBeTrue();
+        var product = await ProductWithPackageAsync(store);
+
+        using var body = await QuoteAsync(store.Shopper, "20040-020", (product, 1));
+
+        body.Data().GetProperty("available").GetBoolean().ShouldBeTrue();
+        body.Data().GetProperty("localZonePriority").GetString().ShouldBe("both");
     }
 }

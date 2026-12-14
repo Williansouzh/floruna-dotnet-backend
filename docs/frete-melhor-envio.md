@@ -43,6 +43,25 @@ Sem `ClientId`/`ClientSecret`/`RedirectUri`, `POST /shipping/connection/start` r
 | Serviço fora do ar, lento (8 s) ou carrinho sem como embalar | `available=true`, `options=[]`, `fallback` = `flat_rate` (taxa de entrega das Configurações) ou `message` (não cobra e mostra a mensagem). A venda nunca trava. |
 | Nenhum serviço atende o trecho | `available=true`, `options=[]`, `reason=no_service`. |
 
+## Checkout (Fase 1c)
+
+`POST /orders` aceita `shipping: { serviceId, document }` (além de `deliveryMethod: "entrega"` e do endereço):
+
+- `serviceId` é o `serviceId` de uma opção da cotação, ou `fallback` para a contingência. **O valor nunca vem do cliente**: o
+  servidor recota (a cotação recente sai do cache) e só aceita uma opção que ela ainda oferece; senão responde 409
+  `SHIPPING_OPTION_CHANGED` e o comprador refaz a escolha. Frete nacional indisponível (plano, conta desconectada, CEP de zona
+  local reservada) responde 409 `SHIPPING_UNAVAILABLE`.
+- `document` é o CPF/CNPJ do destinatário (validado com dígito verificador), obrigatório para opção de transportadora e opcional
+  na contingência. Retirada com frete nacional é recusada (400).
+- Data e horário de entrega local não são exigidos nem gravados quando há frete nacional.
+- O pedido guarda um **snapshot** em `orders.shipping` (jsonb): provedor, serviço, transportadora, tarifa cotada, prazo da
+  transportadora e prazo exibido (com a produção), e o documento. A cobrança vai em `deliveryFee` (um cupom de frete grátis
+  zera a cobrança, não a tarifa registrada).
+- A resposta traz `shipping` com `label` ("Melhor Envio · PAC" ou "Frete a combinar") para o card do pedido. O CPF/CNPJ só
+  aparece para a equipe; o comprador não o recebe de volta, e a LGPD (`ErasePersonalData`) o apaga.
+- **Zona local reservada**: com `localZonePriority = local_only`, CEP dentro de uma zona de entrega ativa não recebe frete
+  nacional (`reason = local_zone_only`); com `both`, as duas opções convivem.
+
 ## Pendências conhecidas
 
 - **Callback público**: o .NET não é publicado na internet. O retorno do OAuth precisa chegar pelo BFF do site
