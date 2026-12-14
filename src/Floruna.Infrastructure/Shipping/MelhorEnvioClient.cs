@@ -14,7 +14,10 @@ namespace Floruna.Infrastructure.Shipping;
 internal sealed class MelhorEnvioClient(HttpClient http, IOptions<MelhorEnvioSettings> options, TimeProvider clock) : IMelhorEnvioClient
 {
     /// <summary>Tudo que as Fases 1 e 2 usam, pedido de uma vez para a loja não precisar reautorizar na Fase 2.</summary>
-    private const string Scopes = "shipping-calculate shipping-checkout shipping-generate shipping-print shipping-tracking shipping-companies cart-read cart-write users-read";
+    private const string Scopes = "shipping-calculate shipping-cancel shipping-checkout shipping-generate shipping-print shipping-tracking shipping-companies cart-read cart-write users-read";
+
+    /// <summary>A cotação roda dentro do checkout: passou disso, vale a contingência da loja.</summary>
+    private static readonly TimeSpan QuoteTimeout = TimeSpan.FromSeconds(8);
 
     private MelhorEnvioSettings Settings => options.Value;
 
@@ -68,9 +71,11 @@ internal sealed class MelhorEnvioClient(HttpClient http, IOptions<MelhorEnvioSet
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.UserAgent.ParseAdd(Settings.UserAgent);
 
+        using var quoteWindow = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        quoteWindow.CancelAfter(QuoteTimeout);
         try
         {
-            using var response = await http.SendAsync(request, cancellationToken);
+            using var response = await http.SendAsync(request, quoteWindow.Token);
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
                 return Error.Unauthorized("MELHOR_ENVIO_UNAUTHENTICATED", "O Melhor Envio recusou o token da loja.");
@@ -81,7 +86,7 @@ internal sealed class MelhorEnvioClient(HttpClient http, IOptions<MelhorEnvioSet
                 return Error.Upstream("MELHOR_ENVIO_ERROR", $"O Melhor Envio respondeu {(int)response.StatusCode}.");
             }
 
-            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(quoteWindow.Token), cancellationToken: quoteWindow.Token);
             if (json.RootElement.ValueKind != JsonValueKind.Array)
             {
                 return Error.Upstream("MELHOR_ENVIO_ERROR", "Resposta inesperada do Melhor Envio.");
@@ -155,7 +160,23 @@ internal sealed class MelhorEnvioClient(HttpClient http, IOptions<MelhorEnvioSet
                     : Result<bool>.Success(true);
             },
             cancellationToken);
-        return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);
+        if (result.IsSuccess)
+        {
+            return Result.Success();
+        }
+
+        // A resposta do pagamento pode se perder (timeout) depois de o Melhor Envio já ter cobrado: a repetição volta 422
+        // "já foram pagas". Confere o estado real antes de tratar como falha, para a retomada seguir para a geração.
+        if (result.Error.Code == "MELHOR_ENVIO_REJECTED" && result.Error.Message.Contains("pagas", StringComparison.OrdinalIgnoreCase))
+        {
+            var tracking = await TrackAsync(accessToken, cartItemId, cancellationToken);
+            if (tracking.IsSuccess && tracking.Value.Status is not ("" or "pending" or "canceled" or "cancelled" or "expired"))
+            {
+                return Result.Success();
+            }
+        }
+
+        return Result.Failure(result.Error);
     }
 
     public async Task<Result> GenerateAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)

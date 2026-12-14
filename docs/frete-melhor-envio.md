@@ -104,3 +104,23 @@ hoje o painel atualiza pelo `…/refresh`.
   loja padrão, mas o handler ignora isso e usa a loja do `state`.
 - Caminho do painel em `ReturnPath` ainda não confere com a tela do front.
 - Formato exato da resposta do cálculo conferido só pela documentação; validar no sandbox com uma conta autorizada.
+
+## Validação no sandbox (14/12/2026)
+
+Percorrido com uma conta real do sandbox (app «Floruna (sandbox)»), por chamadas diretas e pela API local:
+
+| Etapa | Resultado |
+|---|---|
+| OAuth (`/oauth/authorize` + `POST /oauth/token`) | Funciona com o corpo `application/x-www-form-urlencoded` que o cliente envia; token válido por 30 dias |
+| Cotação (`/shipment/calculate`) | Formato confere; PAC e SEDEX voltam com preço e prazo |
+| Carrinho (`/cart`) | Aceito pelo Jadlog; os serviços dos Correios (1, 2, 17) respondem 500 «erro ao salvar o pedido no carrinho» no sandbox, com o mesmo corpo |
+| Pagamento (`/shipment/checkout`), geração, impressão, rastreio, cancelamento | Formatos conferem com o parse do cliente |
+
+Ajustes feitos a partir da validação:
+
+- **Escopo `shipping-cancel`** faltava na autorização; sem ele o cancelamento seria recusado. Lojas já conectadas precisam reautorizar para cancelar.
+- **Seguro em envio não comercial** é limitado a R$ 100,00 (`E-CRT-0001`); o valor declarado é limitado nesse teto na cotação e no carrinho, para os preços coincidirem.
+- **Prazos**: o teto do `HttpClient` subiu para 90 s (pagar/gerar leva dezenas de segundos, no sandbox minutos); só a cotação mantém os 8 s do checkout, por prazo próprio.
+- **Pagamento repetido**: se a resposta do pagamento se perde, o Melhor Envio já cobrou e a repetição volta 422 «já foram pagas». O cliente agora confere o rastreio e segue para a geração em vez de falhar.
+
+Ainda não confirmado: o carrinho dos Correios (o 500 do sandbox pode ser limitação do ambiente) e o `GET /me/orders/{id}`, que exige o escopo `orders-read`.

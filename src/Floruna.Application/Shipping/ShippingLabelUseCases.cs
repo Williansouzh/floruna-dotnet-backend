@@ -368,7 +368,7 @@ internal sealed class ShippingLabelHandlers(
         var items = order.Items.Select(i => new MelhorEnvioProduct(i.Name, i.Quantity, i.UnitPriceCents)).ToList();
 
         return new MelhorEnvioShipment(
-            shipping.ServiceId, sender, recipient, items, package.Value, order.SubtotalCents, settings.NonCommercial,
+            shipping.ServiceId, sender, recipient, items, package.Value, MelhorEnvioInsurance.Declared(order.SubtotalCents, settings.NonCommercial), settings.NonCommercial,
             settings.NonCommercial ? null : invoiceKey, $"Pedido {order.Id.Value.ToString("N", CultureInfo.InvariantCulture)[..8]}");
     }
 
