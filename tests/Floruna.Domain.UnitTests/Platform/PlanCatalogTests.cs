@@ -29,6 +29,10 @@ public sealed class PlanCatalogTests
     [InlineData(TenantPlan.Pro, PlanFeature.Loyalty, true)]
     [InlineData(TenantPlan.Pro, PlanFeature.Fiscal, false)]
     [InlineData(TenantPlan.Pro, PlanFeature.Integrations, false)]
+    [InlineData(TenantPlan.Free, PlanFeature.Shipping, false)]
+    [InlineData(TenantPlan.Essential, PlanFeature.Shipping, false)]
+    [InlineData(TenantPlan.Pro, PlanFeature.Shipping, true)]
+    [InlineData(TenantPlan.Complete, PlanFeature.Shipping, true)]
     [InlineData(TenantPlan.Complete, PlanFeature.Fiscal, true)]
     [InlineData(TenantPlan.Complete, PlanFeature.Integrations, true)]
     public void Features_are_unlocked_by_plan(TenantPlan plan, PlanFeature feature, bool allowed)

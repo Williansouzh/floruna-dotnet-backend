@@ -200,5 +200,6 @@ internal sealed class CatalogQueries(FlorunaDbContext db, TimeProvider clock) : 
         CatalogMapping.Iso(p.CreatedAt),
         CatalogMapping.Iso(p.UpdatedAt),
         availability,
-        p.Fiscal);
+        p.Fiscal,
+        p.Package);
 }

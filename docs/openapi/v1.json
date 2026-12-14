@@ -4451,6 +4451,9 @@
           "discountPrice": {
             "$ref": "#/components/schemas/OptionalOflong"
           },
+          "heightCm": {
+            "$ref": "#/components/schemas/OptionalOfint"
+          },
           "images": {
             "items": {
               "type": "string"
@@ -4471,6 +4474,9 @@
               "null",
               "boolean"
             ]
+          },
+          "lengthCm": {
+            "$ref": "#/components/schemas/OptionalOfint"
           },
           "lowStockThreshold": {
             "format": "int32",
@@ -4558,6 +4564,12 @@
               "null",
               "array"
             ]
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/OptionalOfint"
+          },
+          "widthCm": {
+            "$ref": "#/components/schemas/OptionalOfint"
           }
         },
         "required": [
@@ -4577,7 +4589,11 @@
           "isFeatured",
           "sku",
           "barcode",
-          "variants"
+          "variants",
+          "weightGrams",
+          "heightCm",
+          "widthCm",
+          "lengthCm"
         ],
         "type": "object"
       },
@@ -4646,6 +4662,15 @@
               "string"
             ]
           },
+          "heightCm": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -4660,6 +4685,15 @@
           },
           "isFeatured": {
             "type": "boolean"
+          },
+          "lengthCm": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
           },
           "lowStockThreshold": {
             "format": "int32",
@@ -4729,6 +4763,24 @@
               "$ref": "#/components/schemas/ProductVideoResponse"
             },
             "type": "array"
+          },
+          "weightGrams": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "widthCm": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
           }
         },
         "required": [
@@ -5968,6 +6020,149 @@
         ],
         "type": "object"
       },
+      "SaveShippingSettingsRequest": {
+        "properties": {
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "complement": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultPackage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShippingPackageView"
+              }
+            ]
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "enabledServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "extraProductionDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "fallbackMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fallbackMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "localZonePriority": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "neighborhood": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originZip": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderDocument": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "originZip",
+          "senderName",
+          "senderEmail",
+          "senderPhone",
+          "senderDocument",
+          "street",
+          "number",
+          "complement",
+          "neighborhood",
+          "city",
+          "state",
+          "extraProductionDays",
+          "defaultPackage",
+          "enabledServices",
+          "fallbackMode",
+          "fallbackMessage",
+          "localZonePriority"
+        ],
+        "type": "object"
+      },
       "SendBouquetPreviewRequest": {
         "properties": {
           "note": {
@@ -6043,6 +6238,53 @@
           "cashAccountId",
           "paymentMethod",
           "note"
+        ],
+        "type": "object"
+      },
+      "ShippingPackageView": {
+        "properties": {
+          "heightCm": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "lengthCm": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "weightGrams": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "widthCm": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "weightGrams",
+          "heightCm",
+          "widthCm",
+          "lengthCm"
         ],
         "type": "object"
       },
@@ -16025,6 +16267,56 @@
         ]
       }
     },
+    "/api/v1/shipping/settings": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Configura\u00E7\u00E3o atual (em branco se a loja nunca configurou) e o que falta para ativar.",
+        "tags": [
+          "Shipping"
+        ]
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveShippingSettingsRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveShippingSettingsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveShippingSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Grava o formul\u00E1rio inteiro. Ativar com cadastro incompleto \u00E9 recusado e deixa o frete desativado.",
+        "tags": [
+          "Shipping"
+        ]
+      }
+    },
     "/api/v1/showcase": {
       "get": {
         "responses": {
@@ -18030,6 +18322,9 @@
     },
     {
       "name": "Settings"
+    },
+    {
+      "name": "Shipping"
     },
     {
       "name": "Stock"

@@ -1,4 +1,5 @@
 using Floruna.Domain.Integrations;
+using Floruna.Domain.Shipping;
 using Floruna.SharedKernel;
 
 namespace Floruna.Domain.Catalog;
@@ -32,7 +33,8 @@ public sealed record ProductDraft(
     string? Barcode,
     IReadOnlyList<VariantDraft> Variants,
     IReadOnlyList<ProductVideo>? Videos = null,
-    ProductFiscal? Fiscal = null);
+    ProductFiscal? Fiscal = null,
+    ShippingPackage? Package = null);
 
 /// <summary>
 /// Classificação tributária do produto, conferida pelo contador da loja (contrato do Nest: <c>ncm</c>, <c>cest</c>,
@@ -163,6 +165,9 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
     /// <summary>Tributação do produto; usada na emissão de NFC-e/NF-e.</summary>
     public ProductFiscal Fiscal { get; private set; } = ProductFiscal.Empty;
 
+    /// <summary>Peso e medidas para cotar o frete. Vazio = usa a embalagem padrão da loja.</summary>
+    public ShippingPackage Package { get; private set; } = ShippingPackage.Empty;
+
     public CatalogSlug Slug { get; private set; }
 
     public string Name { get; private set; }
@@ -285,6 +290,11 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
             return CatalogErrors.DuplicateCategories;
         }
 
+        if (draft.Package is { } package && package.Validate() is { IsFailure: true } invalidPackage)
+        {
+            return invalidPackage.Error;
+        }
+
         var variants = ReconcileVariants(draft.Variants);
         if (variants.IsFailure)
         {
@@ -313,6 +323,11 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
         if (draft.Fiscal is { } fiscal)
         {
             Fiscal = fiscal.Normalized();
+        }
+
+        if (draft.Package is { } newPackage)
+        {
+            Package = newPackage;
         }
 
         _categories.Clear();
