@@ -23,6 +23,7 @@ public enum PlanFeature
     Whatsapp,
     AdvancedReports,
     Loyalty,
+    Shipping,
 }
 
 /// <summary>Limites e recursos de um plano. Imutável.</summary>
@@ -64,7 +65,7 @@ public static class PlanCatalog
         {
             PlanFeature.PaymentGateway, PlanFeature.CustomDomain, PlanFeature.Pdv, PlanFeature.Finance,
             PlanFeature.Crm, PlanFeature.Commercial, PlanFeature.Whatsapp, PlanFeature.AdvancedReports,
-            PlanFeature.Loyalty,
+            PlanFeature.Loyalty, PlanFeature.Shipping,
         }),
         [TenantPlan.Complete] = new(5_000, 8, 5_000, 20 * Gb, 15, new HashSet<PlanFeature>(Enum.GetValues<PlanFeature>())),
     };

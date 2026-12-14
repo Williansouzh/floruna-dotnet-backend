@@ -13,6 +13,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         {
             // O banco também protege as invariantes de dinheiro (defesa em profundidade).
             t.HasCheckConstraint("ck_products_active_has_price", "price_cents > 0 OR is_active = false");
+            t.HasCheckConstraint("ck_products_package_all_or_none", "(weight_grams IS NULL) = (height_cm IS NULL) AND (weight_grams IS NULL) = (width_cm IS NULL) AND (weight_grams IS NULL) = (length_cm IS NULL)");
             t.HasCheckConstraint("ck_products_discount_below_price", "discount_price_cents IS NULL OR discount_price_cents < price_cents");
         });
         builder.HasKey(p => p.Id);
@@ -33,6 +34,13 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             fiscal.Property(f => f.Csosn).HasColumnName("fiscal_csosn").HasMaxLength(3).HasDefaultValue(string.Empty).IsRequired();
             fiscal.Property(f => f.Cst).HasColumnName("fiscal_cst").HasMaxLength(3).HasDefaultValue(string.Empty).IsRequired();
             fiscal.Property(f => f.Unidade).HasColumnName("fiscal_unidade").HasMaxLength(6).HasDefaultValue("UN").IsRequired();
+        });
+        builder.ComplexProperty(p => p.Package, package =>
+        {
+            package.Property(x => x.WeightGrams).HasColumnName("weight_grams");
+            package.Property(x => x.HeightCm).HasColumnName("height_cm");
+            package.Property(x => x.WidthCm).HasColumnName("width_cm");
+            package.Property(x => x.LengthCm).HasColumnName("length_cm");
         });
         builder.Property(p => p.Images).IsRequired(); // text[] no PostgreSQL
         builder.OwnsMany(p => p.Videos, video => video.ToJson("videos")); // jsonb; coluna nula = sem vídeos

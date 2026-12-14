@@ -30,6 +30,11 @@ public sealed record ProductRequest(
     string? Sku,
     string? Barcode,
     IReadOnlyList<VariantRequest>? Variants,
+    // Sem valor padrão: o gerador do OpenAPI serializa o default e o Optional não round-trip (por isso antes dos parâmetros opcionais).
+    Optional<int?> WeightGrams,
+    Optional<int?> HeightCm,
+    Optional<int?> WidthCm,
+    Optional<int?> LengthCm,
     IReadOnlyList<ProductVideoRequest>? Videos = null,
     string? Ncm = null,
     string? Cest = null,
@@ -44,7 +49,8 @@ public sealed record ProductRequest(
         LowStockThreshold, IsActive, IsFeatured, Sku, Barcode,
         Variants?.Select(v => new VariantDraft(v.Id, v.Sku, v.Label ?? string.Empty, v.Price ?? 0, v.IsActive)).ToList(),
         Videos?.Select(v => new ProductVideoInput(v.Url, v.PosterUrl, v.DurationSec)).ToList(),
-        new ProductFiscalInput(Ncm, Cest, Origem, Cfop, Csosn, Cst, Unidade));
+        new ProductFiscalInput(Ncm, Cest, Origem, Cfop, Csosn, Cst, Unidade),
+        new ProductPackageInput(WeightGrams, HeightCm, WidthCm, LengthCm));
 }
 
 /// <summary>Filtros da URL. <c>onlyActive</c>/<c>onlyFeatured</c> chegam como texto ("true"), como no Nest.</summary>

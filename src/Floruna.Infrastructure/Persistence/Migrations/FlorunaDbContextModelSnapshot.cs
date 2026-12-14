@@ -404,6 +404,27 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                                 .HasColumnName("fiscal_unidade");
                         });
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Package", "Floruna.Domain.Catalog.Product.Package#ShippingPackage", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<int?>("HeightCm")
+                                .HasColumnType("integer")
+                                .HasColumnName("height_cm");
+
+                            b1.Property<int?>("LengthCm")
+                                .HasColumnType("integer")
+                                .HasColumnName("length_cm");
+
+                            b1.Property<int?>("WeightGrams")
+                                .HasColumnType("integer")
+                                .HasColumnName("weight_grams");
+
+                            b1.Property<int?>("WidthCm")
+                                .HasColumnType("integer")
+                                .HasColumnName("width_cm");
+                        });
+
                     b.HasKey("Id")
                         .HasName("pk_products");
 
@@ -429,6 +450,8 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_products_active_has_price", "price_cents > 0 OR is_active = false");
 
                             t.HasCheckConstraint("ck_products_discount_below_price", "discount_price_cents IS NULL OR discount_price_cents < price_cents");
+
+                            t.HasCheckConstraint("ck_products_package_all_or_none", "(weight_grams IS NULL) = (height_cm IS NULL) AND (weight_grams IS NULL) = (width_cm IS NULL) AND (weight_grams IS NULL) = (length_cm IS NULL)");
                         });
                 });
 
@@ -5327,6 +5350,159 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Floruna.Domain.Shipping.ShippingSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Complement")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("complement");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.PrimitiveCollection<List<string>>("EnabledServices")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("enabled_services");
+
+                    b.Property<int>("ExtraProductionDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("extra_production_days");
+
+                    b.Property<string>("FallbackMessage")
+                        .IsRequired()
+                        .HasMaxLength(280)
+                        .HasColumnType("character varying(280)")
+                        .HasColumnName("fallback_message");
+
+                    b.Property<string>("FallbackMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("fallback_mode");
+
+                    b.Property<string>("LocalZonePriority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("local_zone_priority");
+
+                    b.Property<string>("Neighborhood")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("neighborhood");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("OriginZip")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("origin_zip");
+
+                    b.Property<string>("SenderDocument")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("sender_document");
+
+                    b.Property<string>("SenderEmail")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("sender_email");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("sender_name");
+
+                    b.Property<string>("SenderPhone")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("sender_phone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Street")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("street");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DefaultPackage", "Floruna.Domain.Shipping.ShippingSettings.DefaultPackage#ShippingPackage", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<int?>("HeightCm")
+                                .HasColumnType("integer")
+                                .HasColumnName("default_height_cm");
+
+                            b1.Property<int?>("LengthCm")
+                                .HasColumnType("integer")
+                                .HasColumnName("default_length_cm");
+
+                            b1.Property<int?>("WeightGrams")
+                                .HasColumnType("integer")
+                                .HasColumnName("default_weight_grams");
+
+                            b1.Property<int?>("WidthCm")
+                                .HasColumnType("integer")
+                                .HasColumnName("default_width_cm");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_shipping_settings");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shipping_settings_tenant_id");
+
+                    b.ToTable("shipping_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_shipping_settings_fallback_mode", "fallback_mode IN ('flat_rate', 'message')");
+
+                            t.HasCheckConstraint("ck_shipping_settings_local_zone_priority", "local_zone_priority IN ('both', 'local_only')");
+
+                            t.HasCheckConstraint("ck_shipping_settings_production_days", "extra_production_days BETWEEN 0 AND 30");
+                        });
+                });
+
             modelBuilder.Entity("Floruna.Domain.Storefront.Campaign", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8190,6 +8366,16 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_store_settings_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Shipping.ShippingSettings", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shipping_settings_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Storefront.Campaign", b =>

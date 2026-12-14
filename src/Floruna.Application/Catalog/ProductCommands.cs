@@ -3,6 +3,7 @@ using Floruna.Application.Messaging;
 using Floruna.Domain.Catalog;
 using Floruna.Domain.Inventory;
 using Floruna.Domain.Platform;
+using Floruna.Domain.Shipping;
 using Floruna.SharedKernel;
 using FluentValidation;
 
@@ -28,7 +29,8 @@ public sealed record ProductInput(
     string? Barcode,
     IReadOnlyList<VariantDraft>? Variants,
     IReadOnlyList<ProductVideoInput>? Videos = null,
-    ProductFiscalInput? Fiscal = null);
+    ProductFiscalInput? Fiscal = null,
+    ProductPackageInput? Package = null);
 
 /// <summary>Campos fiscais vindos do formulário (planos, como no Nest). Null = "não alterar"; vazio = limpar.</summary>
 public sealed record ProductFiscalInput(string? Ncm, string? Cest, string? Origem, string? Cfop, string? Csosn, string? Cst, string? Unidade)
@@ -37,6 +39,18 @@ public sealed record ProductFiscalInput(string? Ncm, string? Cest, string? Orige
 
     public ProductFiscal Over(ProductFiscal current) => new(
         Ncm ?? current.Ncm, Cest ?? current.Cest, Origem ?? current.Origem, Cfop ?? current.Cfop, Csosn ?? current.Csosn, Cst ?? current.Cst, Unidade ?? current.Unidade);
+}
+
+/// <summary>
+/// Peso (g) e medidas (cm) do formulário. Campo ausente = não alterar; <c>null</c> explícito = limpar.
+/// O conjunto resultante precisa estar completo ou vazio (regra do domínio).
+/// </summary>
+public sealed record ProductPackageInput(Optional<int?> WeightGrams, Optional<int?> HeightCm, Optional<int?> WidthCm, Optional<int?> LengthCm)
+{
+    public bool Any => WeightGrams.HasValue || HeightCm.HasValue || WidthCm.HasValue || LengthCm.HasValue;
+
+    public ShippingPackage Over(ShippingPackage current) => new(
+        WeightGrams.Or(current.WeightGrams), HeightCm.Or(current.HeightCm), WidthCm.Or(current.WidthCm), LengthCm.Or(current.LengthCm));
 }
 
 /// <summary>Vídeo curto enviado pelo painel (já gravado no storage; aqui só o registro).</summary>
@@ -337,7 +351,8 @@ internal sealed class ProductCommandHandlers(
             variants,
             input.Videos?.Select(v => new ProductVideo(v.Url!, v.PosterUrl!, (int)Math.Round(v.DurationSec!.Value * 1000))).ToList()
                 ?? (current is null ? null : [.. current.Videos]),
-            input.Fiscal is { Any: true } fiscal ? fiscal.Over(current?.Fiscal ?? ProductFiscal.Empty) : null);
+            input.Fiscal is { Any: true } fiscal ? fiscal.Over(current?.Fiscal ?? ProductFiscal.Empty) : null,
+            input.Package is { Any: true } package ? package.Over(current?.Package ?? ShippingPackage.Empty) : null);
     }
 
     private async Task<Result<ProductEnvelope>> SaveAndReadAsync(Product product, CancellationToken cancellationToken)

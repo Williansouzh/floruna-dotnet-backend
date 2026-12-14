@@ -42,8 +42,18 @@ public sealed record ProductResponse(
     string CreatedAt,
     string UpdatedAt,
     AvailabilityResponse Availability,
-    [property: JsonIgnore] Floruna.Domain.Catalog.ProductFiscal? FiscalData = null)
+    [property: JsonIgnore] Floruna.Domain.Catalog.ProductFiscal? FiscalData = null,
+    [property: JsonIgnore] Floruna.Domain.Shipping.ShippingPackage? PackageData = null)
 {
+    // Peso (g) e medidas (cm) para o frete; null = a loja usa a embalagem padrão.
+    public int? WeightGrams => PackageData?.WeightGrams;
+
+    public int? HeightCm => PackageData?.HeightCm;
+
+    public int? WidthCm => PackageData?.WidthCm;
+
+    public int? LengthCm => PackageData?.LengthCm;
+
     // Campos fiscais do contrato do Nest, planos no produto.
     public string Ncm => FiscalData?.Ncm ?? string.Empty;
 
