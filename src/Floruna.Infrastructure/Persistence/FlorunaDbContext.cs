@@ -163,6 +163,8 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Shipping.ShippingConnection> ShippingConnections => Set<Domain.Shipping.ShippingConnection>();
 
+    public DbSet<Domain.Shipping.ShippingLabel> ShippingLabels => Set<Domain.Shipping.ShippingLabel>();
+
     public DbSet<Domain.Shipping.ShippingSettings> ShippingSettings => Set<Domain.Shipping.ShippingSettings>();
 
     public DbSet<Domain.Fiscal.FiscalProfile> FiscalProfiles => Set<Domain.Fiscal.FiscalProfile>();

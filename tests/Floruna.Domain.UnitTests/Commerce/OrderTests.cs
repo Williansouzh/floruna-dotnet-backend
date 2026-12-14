@@ -54,6 +54,37 @@ public sealed class OrderTests
     }
 
     [Fact]
+    public void The_label_is_mirrored_on_the_order_and_the_print_link_does_not_survive_erasure()
+    {
+        var shipping = new OrderShipping(ShippingProviders.MelhorEnvio, "1", "PAC", "Correios", 2_450, 8, 10, "52998224725");
+        var (order, _) = Order.Place(OrderId.New(), Placement() with { Shipping = shipping }, Now).Value;
+
+        order.RecordShippingLabel("generated", "ME1BR", "https://etiqueta.test/x", Now.AddHours(1));
+
+        order.Shipping!.LabelStatus.ShouldBe("generated");
+        order.Shipping.TrackingCode.ShouldBe("ME1BR");
+        order.Shipping.LabelUrl.ShouldBe("https://etiqueta.test/x");
+
+        order.ErasePersonalData(Now.AddDays(1));
+        order.Shipping!.LabelUrl.ShouldBeEmpty();
+        order.Shipping.TrackingCode.ShouldBe("ME1BR");
+
+        // Depois de anonimizado o link não volta (ele carrega o endereço do destinatário).
+        order.RecordShippingLabel("generated", "ME1BR", "https://etiqueta.test/y", Now.AddDays(2));
+        order.Shipping!.LabelUrl.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void An_order_without_national_shipping_ignores_the_label_mirror()
+    {
+        var (order, _) = Placed();
+
+        order.RecordShippingLabel("generated", "ME1BR", "https://etiqueta.test/x", Now);
+
+        order.Shipping.ShouldBeNull();
+    }
+
+    [Fact]
     public void Placed_order_is_pending_with_payment_deadline_and_event()
     {
         var (order, _) = Placed();

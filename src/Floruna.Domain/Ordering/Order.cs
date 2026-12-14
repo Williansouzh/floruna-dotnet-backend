@@ -151,8 +151,12 @@ public static class ShippingProviders
 /// <c>DeliveryFeeCents</c> (um cupom de frete grátis zera a cobrança, não a tarifa).
 /// </summary>
 /// <param name="RecipientDocument">CPF/CNPJ do destinatário (só dígitos), exigido pela transportadora para a etiqueta. É dado pessoal: apagado na LGPD.</param>
+/// <param name="LabelStatus">Etapa da etiqueta (<c>carted</c>, <c>purchased</c>, <c>generated</c>, <c>cancelled</c>); vazio = ainda sem etiqueta. Espelho do que o painel mostra no card.</param>
+/// <param name="TrackingCode">Código de rastreio da transportadora; o comprador pode acompanhar com ele.</param>
+/// <param name="LabelUrl">Página de impressão da etiqueta (tem o endereço do destinatário): só a equipe vê, e é apagada na LGPD.</param>
 public sealed record OrderShipping(
-    string Provider, string ServiceId, string ServiceName, string Carrier, long PriceCents, int CarrierDays, int EstimatedDays, string RecipientDocument);
+    string Provider, string ServiceId, string ServiceName, string Carrier, long PriceCents, int CarrierDays, int EstimatedDays, string RecipientDocument,
+    string LabelStatus = "", string TrackingCode = "", string LabelUrl = "");
 
 /// <summary>Uma transição registrada (D-007): de onde, para onde, quem, por quê e com qual chave.</summary>
 public sealed record StatusChange(
@@ -611,10 +615,23 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         Customer = new CustomerContact(ErasedName, string.Empty, null);
         Address = null;
         GiftCard = null;
-        Shipping = Shipping is null ? null : Shipping with { RecipientDocument = string.Empty };
+        Shipping = Shipping is null ? null : Shipping with { RecipientDocument = string.Empty, LabelUrl = string.Empty };
         CustomerId = null;
         LinkTokenHash = string.Empty;
         PrivacyErasedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Espelha no pedido o que a etiqueta tem de visível (etapa, rastreio, link). Sem frete nacional não faz nada.</summary>
+    public void RecordShippingLabel(string status, string trackingCode, string labelUrl, DateTimeOffset now)
+    {
+        if (Shipping is null)
+        {
+            return;
+        }
+
+        // Pedido já anonimizado (LGPD): o link da etiqueta tem o endereço, então não volta.
+        Shipping = Shipping with { LabelStatus = status, TrackingCode = trackingCode, LabelUrl = PrivacyErasedAt is null ? labelUrl : string.Empty };
         UpdatedAt = now;
     }
 

@@ -13,7 +13,7 @@ public sealed record SaveShippingSettingsRequest(
     bool? Enabled, string? OriginZip, string? SenderName, string? SenderEmail, string? SenderPhone, string? SenderDocument,
     string? Street, string? Number, string? Complement, string? Neighborhood, string? City, string? State,
     int? ExtraProductionDays, ShippingPackageView? DefaultPackage, IReadOnlyList<string>? EnabledServices,
-    string? FallbackMode, string? FallbackMessage, string? LocalZonePriority);
+    string? FallbackMode, string? FallbackMessage, string? LocalZonePriority, bool? NonCommercial = null);
 
 /// <summary>Configuração do frete nacional (Melhor Envio): origem, remetente, prazo de produção, embalagem padrão e contingência. Plano Profissional em diante.</summary>
 [Route(Contracts.ApiVersion.RoutePrefix + "/shipping")]
@@ -51,7 +51,7 @@ public sealed class ShippingController(ISender sender) : ApiController
                 new SaveShippingSettingsCommand(
                     body.Enabled, body.OriginZip, body.SenderName, body.SenderEmail, body.SenderPhone, body.SenderDocument, body.Street, body.Number, body.Complement,
                     body.Neighborhood, body.City, body.State, body.ExtraProductionDays, body.DefaultPackage, body.EnabledServices, body.FallbackMode, body.FallbackMessage,
-                    body.LocalZonePriority),
+                    body.LocalZonePriority, body.NonCommercial),
                 cancellationToken),
             Ok);
     }
@@ -88,4 +88,32 @@ public sealed class ShippingPublicController(ISender sender) : ApiController
         var result = await sender.Send(new CompleteShippingConnectionCommand(code, state, error), cancellationToken);
         return result.IsSuccess ? Redirect(result.Value.RedirectUrl) : FromResult(result, Ok);
     }
+}
+
+public sealed record GenerateShippingLabelRequest(string? InvoiceKey);
+
+/// <summary>Etiqueta do frete nacional de um pedido: gerar, consultar, atualizar o rastreio e cancelar. Plano Profissional em diante.</summary>
+[Route(Contracts.ApiVersion.RoutePrefix + "/orders/{id:guid}/shipping-label")]
+[Authorize(Roles = Roles.Admins)]
+[RequiresPlanFeature(PlanFeature.Shipping)]
+public sealed class ShippingLabelsController(ISender sender) : ApiController
+{
+    /// <summary>Gera a etiqueta (carrinho, pagamento com o saldo do Melhor Envio, geração). Repetir retoma do passo que parou e nunca paga duas vezes.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Generate(Guid id, GenerateShippingLabelRequest? body, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new GenerateShippingLabelCommand(id, body?.InvoiceKey, CurrentActor()), cancellationToken), Ok);
+
+    [HttpGet]
+    public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new GetShippingLabelQuery(id), cancellationToken), Ok);
+
+    /// <summary>Consulta o rastreio no Melhor Envio e atualiza o pedido.</summary>
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh(Guid id, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new RefreshShippingLabelCommand(id), cancellationToken), Ok);
+
+    /// <summary>Cancela a etiqueta (reembolso do saldo se o Melhor Envio aprovar). Recusado depois da coleta.</summary>
+    [HttpDelete]
+    public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new CancelShippingLabelCommand(id, CurrentActor()), cancellationToken), Ok);
 }

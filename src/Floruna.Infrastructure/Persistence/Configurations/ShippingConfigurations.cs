@@ -39,6 +39,7 @@ internal sealed class ShippingSettingsConfiguration : IEntityTypeConfiguration<S
         builder.Property(s => s.FallbackMode).HasMaxLength(16).IsRequired();
         builder.Property(s => s.FallbackMessage).HasMaxLength(280).IsRequired();
         builder.Property(s => s.LocalZonePriority).HasMaxLength(16).IsRequired();
+        builder.Property(s => s.NonCommercial).HasDefaultValue(true);
         builder.HasIndex(s => s.TenantId).IsUnique();
         builder.HasOne<Tenant>().WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -59,5 +60,24 @@ internal sealed class ShippingConnectionConfiguration : IEntityTypeConfiguration
         builder.Ignore(c => c.IsUsable);
         builder.HasIndex(c => c.TenantId).IsUnique();
         builder.HasOne<Tenant>().WithMany().HasForeignKey(c => c.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ShippingLabelConfiguration : IEntityTypeConfiguration<ShippingLabel>
+{
+    public void Configure(EntityTypeBuilder<ShippingLabel> builder)
+    {
+        builder.ToTable("shipping_labels", t => t.HasCheckConstraint("ck_shipping_labels_status", "status IN ('carted', 'purchased', 'generated', 'cancelled')"));
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Status).HasMaxLength(16).IsRequired();
+        builder.Property(l => l.MelhorEnvioOrderId).HasMaxLength(64).IsRequired();
+        builder.Property(l => l.Protocol).HasMaxLength(64).IsRequired();
+        builder.Property(l => l.TrackingCode).HasMaxLength(64).IsRequired();
+        builder.Property(l => l.ShipmentStatus).HasMaxLength(32).IsRequired();
+        builder.Property(l => l.LastError).HasMaxLength(300).IsRequired();
+        // Uma etiqueta por pedido por loja: dois cliques simultâneos não criam duas linhas (a segunda perde no índice).
+        builder.HasIndex(l => new { l.TenantId, l.OrderId }).IsUnique();
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(l => l.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
