@@ -115,6 +115,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             g.ToJson("gift_card");
             g.OwnsOne(c => c.Template, t => t.OwnsOne(x => x.TextBox));
         });
+        builder.OwnsOne(o => o.Shipping, sh => sh.ToJson("shipping"));
         builder.OwnsMany(o => o.Items, i => i.ToJson("items"));
         builder.OwnsMany(o => o.History, h => h.ToJson("status_history"));
         builder.OwnsMany(o => o.Payments, p => p.ToJson("payments"));

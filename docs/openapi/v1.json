@@ -907,6 +907,16 @@
               "array"
             ]
           },
+          "shipping": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShippingChoiceInput"
+              }
+            ]
+          },
           "substitutionMode": {
             "type": [
               "null",
@@ -2656,6 +2666,20 @@
         ],
         "type": "object"
       },
+      "GenerateShippingLabelRequest": {
+        "properties": {
+          "invoiceKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "invoiceKey"
+        ],
+        "type": "object"
+      },
       "GiftCard": {
         "properties": {
           "from": {
@@ -3657,6 +3681,17 @@
               "string"
             ]
           },
+          "shipping": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderShippingResponse",
+                "description": "Frete nacional (Melhor Envio) escolhido; ausente = entrega local ou retirada."
+              }
+            ]
+          },
           "status": {
             "type": "string"
           },
@@ -3736,6 +3771,82 @@
           "cashbackUsed",
           "refundStatus",
           "refundedAmount"
+        ],
+        "type": "object"
+      },
+      "OrderShippingResponse": {
+        "description": "O frete nacional do pedido, como a vitrine e o painel o veem.",
+        "properties": {
+          "carrier": {
+            "type": "string"
+          },
+          "carrierDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "estimatedDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "labelStatus": {
+            "type": "string"
+          },
+          "labelUrl": {
+            "description": "P\u00E1gina de impress\u00E3o da etiqueta (tem o endere\u00E7o do destinat\u00E1rio): s\u00F3 a equipe.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "recipientDocument": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "trackingCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "serviceId",
+          "serviceName",
+          "carrier",
+          "price",
+          "carrierDays",
+          "estimatedDays",
+          "label",
+          "labelStatus",
+          "trackingCode"
         ],
         "type": "object"
       },
@@ -5310,6 +5421,30 @@
         ],
         "type": "object"
       },
+      "QuoteShippingRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShippingQuoteItem"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "zipCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "zipCode",
+          "items"
+        ],
+        "type": "object"
+      },
       "RealtimeTicketResponse": {
         "properties": {
           "ticket": {
@@ -6092,6 +6227,12 @@
               "string"
             ]
           },
+          "nonCommercial": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "number": {
             "type": [
               "null",
@@ -6241,6 +6382,28 @@
         ],
         "type": "object"
       },
+      "ShippingChoiceInput": {
+        "description": "Frete nacional escolhido no checkout: o \u0060serviceId\u0060 que a cota\u00E7\u00E3o devolveu (ou \u0060fallback\u0060 para a conting\u00EAncia) e o\nCPF/CNPJ do destinat\u00E1rio. O valor N\u00C3O vem do cliente: o servidor recota e s\u00F3 aceita uma op\u00E7\u00E3o que a cota\u00E7\u00E3o ainda oferece.",
+        "properties": {
+          "document": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "serviceId",
+          "document"
+        ],
+        "type": "object"
+      },
       "ShippingPackageView": {
         "properties": {
           "heightCm": {
@@ -6285,6 +6448,31 @@
           "heightCm",
           "widthCm",
           "lengthCm"
+        ],
+        "type": "object"
+      },
+      "ShippingQuoteItem": {
+        "properties": {
+          "productId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "productId",
+          "quantity"
         ],
         "type": "object"
       },
@@ -14734,6 +14922,149 @@
         ]
       }
     },
+    "/api/v1/orders/{id}/shipping-label": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cancela a etiqueta (reembolso do saldo se o Melhor Envio aprovar). Recusado depois da coleta.",
+        "tags": [
+          "ShippingLabels"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ShippingLabels"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GenerateShippingLabelRequest"
+                  }
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GenerateShippingLabelRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GenerateShippingLabelRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Gera a etiqueta (carrinho, pagamento com o saldo do Melhor Envio, gera\u00E7\u00E3o). Repetir retoma do passo que parou e nunca paga duas vezes.",
+        "tags": [
+          "ShippingLabels"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/shipping-label/refresh": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Consulta o rastreio no Melhor Envio e atualiza o pedido.",
+        "tags": [
+          "ShippingLabels"
+        ]
+      }
+    },
     "/api/v1/orders/{id}/status": {
       "patch": {
         "parameters": [
@@ -16264,6 +16595,127 @@
         },
         "tags": [
           "PaymentSettings"
+        ]
+      }
+    },
+    "/api/v1/shipping/connection": {
+      "delete": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Desconecta (apaga os tokens guardados). A loja pode conectar de novo quando quiser.",
+        "tags": [
+          "Shipping"
+        ]
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Estado da conex\u00E3o com a conta do Melhor Envio (nunca devolve token).",
+        "tags": [
+          "Shipping"
+        ]
+      }
+    },
+    "/api/v1/shipping/connection/start": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Gera o endere\u00E7o de autoriza\u00E7\u00E3o do Melhor Envio; o painel manda o lojista para l\u00E1.",
+        "tags": [
+          "Shipping"
+        ]
+      }
+    },
+    "/api/v1/shipping/oauth/callback": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Retorno do OAuth: o Melhor Envio manda o navegador do lojista para c\u00E1 com \u0060code\u0060 e \u0060state\u0060.\nSempre responde com redirecionamento de volta ao painel da loja (\u0060?melhorenvio=connected|error\u0060).",
+        "tags": [
+          "ShippingPublic"
+        ]
+      }
+    },
+    "/api/v1/shipping/quote": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteShippingRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteShippingRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteShippingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cota o frete nacional do carrinho. Sempre responde 200 quando a loja n\u00E3o oferece frete nacional\n(\u0060available=false\u0060) ou quando o Melhor Envio falha (\u0060fallback\u0060): o checkout nunca quebra por causa do frete.",
+        "tags": [
+          "ShippingPublic"
         ]
       }
     },
@@ -18325,6 +18777,12 @@
     },
     {
       "name": "Shipping"
+    },
+    {
+      "name": "ShippingPublic"
+    },
+    {
+      "name": "ShippingLabels"
     },
     {
       "name": "Stock"

@@ -5350,6 +5350,142 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Floruna.Domain.Shipping.ShippingConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AccessExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("access_expires_at");
+
+                    b.Property<string>("AccessTokenEncrypted")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("access_token_encrypted");
+
+                    b.Property<DateTimeOffset>("ConnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("connected_at");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("environment");
+
+                    b.Property<DateTimeOffset>("RefreshExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refresh_expires_at");
+
+                    b.Property<string>("RefreshTokenEncrypted")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("refresh_token_encrypted");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shipping_connections");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shipping_connections_tenant_id");
+
+                    b.ToTable("shipping_connections", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_shipping_connections_status", "status IN ('connected', 'needs_reauth')");
+                        });
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Shipping.ShippingLabel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LastError")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("MelhorEnvioOrderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("melhor_envio_order_id");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<long>("PriceCents")
+                        .HasColumnType("bigint")
+                        .HasColumnName("price_cents");
+
+                    b.Property<string>("Protocol")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("protocol");
+
+                    b.Property<string>("ShipmentStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("shipment_status");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TrackingCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tracking_code");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shipping_labels");
+
+                    b.HasIndex("TenantId", "OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shipping_labels_tenant_id_order_id");
+
+                    b.ToTable("shipping_labels", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_shipping_labels_status", "status IN ('carted', 'purchased', 'generated', 'cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("Floruna.Domain.Shipping.ShippingSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5408,6 +5544,12 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("neighborhood");
+
+                    b.Property<bool>("NonCommercial")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("non_commercial");
 
                     b.Property<string>("Number")
                         .IsRequired()
@@ -7936,6 +8078,53 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_orders_orders_order_id");
                         });
 
+                    b.OwnsOne("Floruna.Domain.Ordering.OrderShipping", "Shipping", b1 =>
+                        {
+                            b1.Property<Guid>("OrderId");
+
+                            b1.Property<string>("Carrier")
+                                .IsRequired();
+
+                            b1.Property<int>("CarrierDays");
+
+                            b1.Property<int>("EstimatedDays");
+
+                            b1.Property<string>("LabelStatus")
+                                .IsRequired();
+
+                            b1.Property<string>("LabelUrl")
+                                .IsRequired();
+
+                            b1.Property<long>("PriceCents");
+
+                            b1.Property<string>("Provider")
+                                .IsRequired();
+
+                            b1.Property<string>("RecipientDocument")
+                                .IsRequired();
+
+                            b1.Property<string>("ServiceId")
+                                .IsRequired();
+
+                            b1.Property<string>("ServiceName")
+                                .IsRequired();
+
+                            b1.Property<string>("TrackingCode")
+                                .IsRequired();
+
+                            b1.HasKey("OrderId");
+
+                            b1.ToTable("orders");
+
+                            b1
+                                .ToJson("shipping")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderId")
+                                .HasConstraintName("fk_orders_orders_id");
+                        });
+
                     b.OwnsMany("Floruna.Domain.Ordering.OrderSubstitution", "Substitutions", b1 =>
                         {
                             b1.Property<Guid>("OrderId");
@@ -8062,6 +8251,8 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("Payments");
+
+                    b.Navigation("Shipping");
 
                     b.Navigation("Substitutions");
                 });
@@ -8366,6 +8557,26 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_store_settings_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Shipping.ShippingConnection", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shipping_connections_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Shipping.ShippingLabel", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shipping_labels_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Shipping.ShippingSettings", b =>

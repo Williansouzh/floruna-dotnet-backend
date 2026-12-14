@@ -69,6 +69,10 @@ public sealed record OrderResponse(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CashSessionId { get; init; }
 
+    /// <summary>Frete nacional (Melhor Envio) escolhido; ausente = entrega local ou retirada.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OrderShippingResponse? Shipping { get; init; }
+
     /// <summary>Trocas aplicadas (os itens continuam como foram vendidos).</summary>
     public IReadOnlyList<OrderSubstitution> Substitutions { get; init; } = [];
 
@@ -111,6 +115,7 @@ public sealed record OrderResponse(
             Origin = o.Origin,
             Payments = [.. o.Payments.Select(p => new PosPaymentResponse(p.Method, p.AmountCents))],
             CashSessionId = internalView ? o.CashSessionId?.ToString() : null,
+            Shipping = o.Shipping is null ? null : OrderShippingResponse.From(o.Shipping, internalView),
             Substitutions = o.Substitutions,
             BouquetPreviews = [.. o.BouquetPreviews.Select(BouquetPreviewResponse.From)],
         };
@@ -127,6 +132,36 @@ public sealed record OrderItemInput(string? ProductId, int Quantity, string? Var
 
 public sealed record GiftCardInput(string Message, string? From = null, string? To = null, string? TemplateId = null);
 
+/// <summary>
+/// Frete nacional escolhido no checkout: o <c>serviceId</c> que a cotação devolveu (ou <c>fallback</c> para a contingência) e o
+/// CPF/CNPJ do destinatário. O valor NÃO vem do cliente: o servidor recota e só aceita uma opção que a cotação ainda oferece.
+/// </summary>
+public sealed record ShippingChoiceInput(string? ServiceId, string? Document);
+
+/// <summary>O frete nacional do pedido, como a vitrine e o painel o veem.</summary>
+public sealed record OrderShippingResponse(
+    string Provider, string ServiceId, string ServiceName, string Carrier, long Price, int CarrierDays, int EstimatedDays, string Label, string LabelStatus, string TrackingCode)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RecipientDocument { get; init; }
+
+    /// <summary>Página de impressão da etiqueta (tem o endereço do destinatário): só a equipe.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LabelUrl { get; init; }
+
+    public static OrderShippingResponse From(OrderShipping s, bool internalView)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        var label = s.Provider == ShippingProviders.Fallback ? "Frete a combinar" : $"Melhor Envio · {s.ServiceName}";
+        return new(s.Provider, s.ServiceId, s.ServiceName, s.Carrier, s.PriceCents, s.CarrierDays, s.EstimatedDays, label, s.LabelStatus, s.TrackingCode)
+        {
+            // CPF/CNPJ é dado pessoal: só a equipe vê (para a etiqueta); a página pública do pedido não.
+            RecipientDocument = internalView ? s.RecipientDocument : null,
+            LabelUrl = internalView && s.LabelUrl.Length > 0 ? s.LabelUrl : null,
+        };
+    }
+}
+
 public sealed record CheckoutInput(
     string? IdempotencyKey,
     string? CustomerName,
@@ -140,7 +175,8 @@ public sealed record CheckoutInput(
     GiftCardInput? GiftCard,
     string? CouponCode,
     string? SubstitutionMode,
-    long? UseCashback = null);
+    long? UseCashback = null,
+    ShippingChoiceInput? Shipping = null);
 
 public sealed record OrderListFilter(string? Status, string? Search, long? MinTotal, long? MaxTotal, int Page, int Limit);
 

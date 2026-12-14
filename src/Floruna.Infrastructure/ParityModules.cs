@@ -38,6 +38,12 @@ internal static class ParityModules
         services.AddScoped<Application.Integrations.IIntegrationRepository, Integrations.IntegrationRepository>();
         services.AddScoped<Application.Fiscal.IFiscalRepository, Fiscal.FiscalRepository>();
         services.AddScoped<Domain.Shipping.IShippingSettingsRepository, Shipping.ShippingSettingsRepository>();
+        services.AddScoped<Domain.Shipping.IShippingConnectionRepository, Shipping.ShippingConnectionRepository>();
+        services.AddScoped<Domain.Shipping.IShippingLabelRepository, Shipping.ShippingLabelRepository>();
+        services.AddSingleton<Application.Shipping.IShippingRateCache, Shipping.ShippingRateCache>();
+        services.AddOptions<Application.Shipping.MelhorEnvioSettings>().BindConfiguration(Application.Shipping.MelhorEnvioSettings.SectionName);
+        // Timeout curto: a cotação roda dentro do checkout; passou de 8 s, entra a contingência da loja.
+        services.AddHttpClient<Application.Shipping.IMelhorEnvioClient, Shipping.MelhorEnvioClient>(http => http.Timeout = TimeSpan.FromSeconds(8));
         services.AddOptions<Fiscal.FiscalProviderOptions>().BindConfiguration(Fiscal.FiscalProviderOptions.SectionName);
         services.AddHttpClient<Application.Fiscal.IFiscalProvider, Fiscal.HttpFiscalProvider>(http => http.Timeout = TimeSpan.FromSeconds(20));
         services.AddScoped<Application.Integrations.IWebhookDeliveryStore, Integrations.WebhookDeliveryStore>();
