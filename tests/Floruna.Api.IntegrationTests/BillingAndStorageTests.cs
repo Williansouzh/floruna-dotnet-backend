@@ -26,6 +26,11 @@ public sealed class BillingAndStorageTests(FlorunaApiFactory factory)
         data.GetProperty("labels").GetProperty("pro").GetString().ShouldBe("Profissional");
         data.GetProperty("plans").GetProperty("free").GetProperty("maxProducts").GetInt32().ShouldBe(25);
         data.GetProperty("plans").GetProperty("complete").GetProperty("allowFiscal").GetBoolean().ShouldBeTrue();
+        // Frete nacional (Melhor Envio): só do Profissional em diante — o painel decide a tela por este limite.
+        data.GetProperty("plans").GetProperty("free").GetProperty("allowShipping").GetBoolean().ShouldBeFalse();
+        data.GetProperty("plans").GetProperty("essential").GetProperty("allowShipping").GetBoolean().ShouldBeFalse();
+        data.GetProperty("plans").GetProperty("pro").GetProperty("allowShipping").GetBoolean().ShouldBeTrue();
+        data.GetProperty("plans").GetProperty("complete").GetProperty("allowShipping").GetBoolean().ShouldBeTrue();
         data.GetProperty("plans").GetProperty("pro").GetProperty("maxStorageBytes").GetInt64().ShouldBe(5L * 1024 * 1024 * 1024);
     }
 

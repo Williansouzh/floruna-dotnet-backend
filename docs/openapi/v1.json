@@ -4140,6 +4140,9 @@
           "allowPdv": {
             "type": "boolean"
           },
+          "allowShipping": {
+            "type": "boolean"
+          },
           "allowWhatsapp": {
             "type": "boolean"
           },
@@ -4202,7 +4205,8 @@
           "allowIntegrations",
           "allowWhatsapp",
           "allowAdvancedReports",
-          "allowLoyalty"
+          "allowLoyalty",
+          "allowShipping"
         ],
         "type": "object"
       },
