@@ -51,6 +51,14 @@ public sealed record MelhorEnvioShipment(
     string ServiceId, MelhorEnvioParty From, MelhorEnvioParty To, IReadOnlyList<MelhorEnvioProduct> Products, ShippingPackage Package,
     long InsuranceCents, bool NonCommercial, string? InvoiceKey, string Reference);
 
+/// <summary>Valor segurado. Envio não comercial (declaração de conteúdo) aceita no máximo R$ 100,00 (E-CRT-0001); acima disso o carrinho é recusado.</summary>
+public static class MelhorEnvioInsurance
+{
+    public const long NonCommercialLimitCents = 10_000;
+
+    public static long Declared(long subtotalCents, bool nonCommercial) => nonCommercial ? Math.Min(subtotalCents, NonCommercialLimitCents) : subtotalCents;
+}
+
 public sealed record MelhorEnvioCartItem(string Id, string Protocol, long PriceCents);
 
 /// <summary><c>Status</c> como o Melhor Envio informa (<c>released</c>, <c>posted</c>, <c>delivered</c>...); <c>TrackingCode</c> vazio enquanto a transportadora não emitiu.</summary>

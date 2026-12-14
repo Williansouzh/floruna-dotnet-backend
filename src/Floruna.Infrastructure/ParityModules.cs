@@ -42,8 +42,9 @@ internal static class ParityModules
         services.AddScoped<Domain.Shipping.IShippingLabelRepository, Shipping.ShippingLabelRepository>();
         services.AddSingleton<Application.Shipping.IShippingRateCache, Shipping.ShippingRateCache>();
         services.AddOptions<Application.Shipping.MelhorEnvioSettings>().BindConfiguration(Application.Shipping.MelhorEnvioSettings.SectionName);
-        // Timeout curto: a cotação roda dentro do checkout; passou de 8 s, entra a contingência da loja.
-        services.AddHttpClient<Application.Shipping.IMelhorEnvioClient, Shipping.MelhorEnvioClient>(http => http.Timeout = TimeSpan.FromSeconds(8));
+        // Teto largo: pagar/gerar etiqueta pode levar dezenas de segundos (no sandbox, minutos). A cotação, que roda dentro do checkout,
+        // tem o próprio prazo curto no cliente (QuoteTimeout); passou dele, entra a contingência da loja.
+        services.AddHttpClient<Application.Shipping.IMelhorEnvioClient, Shipping.MelhorEnvioClient>(http => http.Timeout = TimeSpan.FromSeconds(90));
         services.AddOptions<Fiscal.FiscalProviderOptions>().BindConfiguration(Fiscal.FiscalProviderOptions.SectionName);
         services.AddHttpClient<Application.Fiscal.IFiscalProvider, Fiscal.HttpFiscalProvider>(http => http.Timeout = TimeSpan.FromSeconds(20));
         services.AddScoped<Application.Integrations.IWebhookDeliveryStore, Integrations.WebhookDeliveryStore>();

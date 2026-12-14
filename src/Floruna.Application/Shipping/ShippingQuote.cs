@@ -130,7 +130,7 @@ internal sealed class ShippingQuoter(
             return await FallbackAsync(settings, ShippingQuoteReasons.Unavailable, cancellationToken);
         }
 
-        var calculation = new MelhorEnvioCalculation(settings.OriginZip, TaxDocument.Digits(zipCode), package.Value, lines.Value.SubtotalCents);
+        var calculation = new MelhorEnvioCalculation(settings.OriginZip, TaxDocument.Digits(zipCode), package.Value, MelhorEnvioInsurance.Declared(lines.Value.SubtotalCents, settings.NonCommercial));
         var rates = await RatesAsync(connection, calculation, cancellationToken);
         if (rates.IsFailure && rates.Error.Code == ShippingConnectionErrors.NotConnected.Code)
         {

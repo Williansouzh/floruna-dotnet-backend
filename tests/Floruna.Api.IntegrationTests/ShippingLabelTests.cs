@@ -153,7 +153,7 @@ public sealed class ShippingLabelTests(FlorunaApiFactory factory)
         shipment.ServiceId.ShouldBe("1");
         shipment.NonCommercial.ShouldBeTrue();
         shipment.InvoiceKey.ShouldBeNull();
-        shipment.InsuranceCents.ShouldBe(20_000);
+        shipment.InsuranceCents.ShouldBe(10_000); // pedido de R$ 200, mas envio não comercial segura no máximo R$ 100
         shipment.From.Document.ShouldBe("11222333000181");
         shipment.From.IsCompany.ShouldBeTrue();
         shipment.From.PostalCode.ShouldBe("01001000");

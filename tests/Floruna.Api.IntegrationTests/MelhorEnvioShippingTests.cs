@@ -231,12 +231,12 @@ public sealed class MelhorEnvioShippingTests(FlorunaApiFactory factory)
         options[2].GetProperty("estimatedDays").GetInt32().ShouldBe(5);
         options[1].GetProperty("serviceId").GetString().ShouldBe("1");
 
-        // O carrinho vira UMA embalagem (peso soma, altura empilha) e o seguro é o valor dos produtos.
+        // O carrinho vira UMA embalagem (peso soma, altura empilha) e o seguro é o valor dos produtos, limitado a R$ 100 em envio não comercial.
         var call = fake.Calculations.ShouldHaveSingleItem();
         call.FromZip.ShouldBe("01001000");
         call.ToZip.ShouldBe("20040020");
         call.Package.ShouldBe(new Floruna.Domain.Shipping.ShippingPackage(1_000, 20, 20, 20));
-        call.InsuranceCents.ShouldBe(24_000);
+        call.InsuranceCents.ShouldBe(10_000); // envio não comercial: o seguro declarado é limitado a R$ 100
         fake.CalculateTokens.ShouldHaveSingleItem().ShouldStartWith("access-");
     }
 
