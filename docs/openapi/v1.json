@@ -907,6 +907,16 @@
               "array"
             ]
           },
+          "shipping": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShippingChoiceInput"
+              }
+            ]
+          },
           "substitutionMode": {
             "type": [
               "null",
@@ -3657,6 +3667,17 @@
               "string"
             ]
           },
+          "shipping": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderShippingResponse",
+                "description": "Frete nacional (Melhor Envio) escolhido; ausente = entrega local ou retirada."
+              }
+            ]
+          },
           "status": {
             "type": "string"
           },
@@ -3736,6 +3757,67 @@
           "cashbackUsed",
           "refundStatus",
           "refundedAmount"
+        ],
+        "type": "object"
+      },
+      "OrderShippingResponse": {
+        "description": "O frete nacional do pedido, como a vitrine e o painel o veem.",
+        "properties": {
+          "carrier": {
+            "type": "string"
+          },
+          "carrierDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "estimatedDays": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "price": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "recipientDocument": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "serviceId",
+          "serviceName",
+          "carrier",
+          "price",
+          "carrierDays",
+          "estimatedDays",
+          "label"
         ],
         "type": "object"
       },
@@ -6262,6 +6344,28 @@
           "cashAccountId",
           "paymentMethod",
           "note"
+        ],
+        "type": "object"
+      },
+      "ShippingChoiceInput": {
+        "description": "Frete nacional escolhido no checkout: o \u0060serviceId\u0060 que a cota\u00E7\u00E3o devolveu (ou \u0060fallback\u0060 para a conting\u00EAncia) e o\nCPF/CNPJ do destinat\u00E1rio. O valor N\u00C3O vem do cliente: o servidor recota e s\u00F3 aceita uma op\u00E7\u00E3o que a cota\u00E7\u00E3o ainda oferece.",
+        "properties": {
+          "document": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "serviceId",
+          "document"
         ],
         "type": "object"
       },

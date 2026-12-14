@@ -7,6 +7,7 @@ using Floruna.Application.Delivery;
 using Floruna.Application.Fulfillments;
 using Floruna.Application.Messaging;
 using Floruna.Application.Production;
+using Floruna.Application.Shipping;
 using Floruna.Domain.Catalog;
 using Floruna.Domain.Delivery;
 using Floruna.Domain.Fulfillments;
@@ -15,6 +16,7 @@ using Floruna.Domain.Loyalty;
 using Floruna.Domain.Ordering;
 using Floruna.Domain.Promotions;
 using Floruna.Domain.Settings;
+using Floruna.Domain.Shipping;
 using Floruna.SharedKernel;
 using FluentValidation;
 
@@ -41,6 +43,11 @@ internal sealed partial class PlaceOrderValidator : AbstractValidator<PlaceOrder
         RuleFor(x => x.Input.DeliveryMethod).Must(m => DeliveryMethodContract.Parse(m) is not null).WithMessage("Forma de entrega inválida.");
         RuleFor(x => x.Input.Address).NotNull().When(x => x.Input.DeliveryMethod != "retirada").WithMessage("Informe o endereço de entrega.");
         RuleFor(x => x.Input.Address!.ZipCode).Matches(@"^\d{5}-?\d{3}$").When(x => x.Input.Address is not null).WithMessage("CEP inválido. Use o formato 00000-000.");
+        RuleFor(x => x.Input.DeliveryMethod).Must(m => m is null or "entrega").When(x => x.Input.Shipping is not null)
+            .WithMessage("O frete nacional só vale para entrega: para retirar, escolha retirada sem frete.");
+        RuleFor(x => x.Input.Shipping!.ServiceId).NotEmpty().When(x => x.Input.Shipping is not null).WithMessage("Escolha a opção de frete.");
+        RuleFor(x => x.Input.Shipping!.Document).Must(d => TaxDocument.IsValid(d)).When(x => x.Input.Shipping is { ServiceId: not ShippingProviders.FallbackServiceId })
+            .WithMessage("Informe um CPF ou CNPJ válido do destinatário para o envio.");
         RuleFor(x => x.Input.GiftCard!.Message).NotEmpty().MaximumLength(300).When(x => x.Input.GiftCard is not null).WithMessage("A mensagem do cartão deve ter até 300 caracteres.");
         RuleFor(x => x.Input.IdempotencyKey).MaximumLength(120);
         RuleFor(x => x.Input.UseCashback).GreaterThanOrEqualTo(0).When(x => x.Input.UseCashback is not null).WithMessage("Cashback inválido.");
@@ -68,6 +75,7 @@ internal sealed class PlaceOrderHandler(
     ICouponRepository coupons,
     IDeliveryRepository delivery,
     DeliveryResolver deliveryResolver,
+    ShippingQuoter shippingQuoter,
     IUnitOfWork unitOfWork,
     ICatalogCache cache,
     Payments.PaymentInitializer paymentInitializer,
@@ -102,10 +110,27 @@ internal sealed class PlaceOrderHandler(
 
         var subtotal = items.Value.Sum(i => i.LineTotalCents);
         var method = DeliveryMethodContract.Parse(input.DeliveryMethod)!.Value;
-        var resolved = await deliveryResolver.ResolveAsync(method, input.Address?.ZipCode, input.DeliveryDate, input.DeliveryTimeWindow, cancellationToken);
-        if (resolved.IsFailure)
+        OrderShipping? nationalShipping = null;
+        Result<DeliveryResolution> resolved;
+        if (input.Shipping is { } choice)
         {
-            return resolved.Error;
+            // Frete nacional: o servidor recota (o valor do cliente nunca vale) e dispensa data/horário de entrega local.
+            var national = await ResolveNationalShippingAsync(choice, input.Address!.ZipCode, items.Value, cancellationToken);
+            if (national.IsFailure)
+            {
+                return national.Error;
+            }
+
+            nationalShipping = national.Value.Shipping;
+            resolved = new DeliveryResolution(national.Value.FeeCents, null, string.Empty, null, null, null);
+        }
+        else
+        {
+            resolved = await deliveryResolver.ResolveAsync(method, input.Address?.ZipCode, input.DeliveryDate, input.DeliveryTimeWindow, cancellationToken);
+            if (resolved.IsFailure)
+            {
+                return resolved.Error;
+            }
         }
 
         // Cartão: o preço e o modelo vêm da loja, como no Nest.
@@ -167,7 +192,7 @@ internal sealed class PlaceOrderHandler(
             tenant.Id, input.IdempotencyKey, new CustomerContact(input.CustomerName!.Trim(), input.CustomerPhone!.Trim(), input.CustomerEmail?.Trim().ToLowerInvariant()),
             request.CustomerId, items.Value, totals, method, method == DeliveryMethod.Entrega ? input.Address : null,
             resolved.Value.Date, resolved.Value.Window, resolved.Value.ZoneId, resolved.Value.Slot?.ScopeZoneId, giftCard, coupon?.Id, coupon?.Code,
-            ParseSubstitution(input.SubstitutionMode)), now);
+            ParseSubstitution(input.SubstitutionMode), nationalShipping), now);
         if (placed.IsFailure)
         {
             return placed.Error;
@@ -205,6 +230,42 @@ internal sealed class PlaceOrderHandler(
         await paymentInitializer.InitializeAsync(order.Id, cancellationToken);
         return new OrderEnvelope(OrderResponse.From(order, internalView: false, accessToken));
     }
+
+    private sealed record NationalShipping(long FeeCents, OrderShipping Shipping);
+
+    /// <summary>
+    /// Confere a opção escolhida contra uma cotação NOVA. Se a opção sumiu ou o frete nacional deixou de valer (plano, conta
+    /// desconectada, CEP de zona local), o pedido não é criado e o comprador refaz a escolha.
+    /// </summary>
+    private async Task<Result<NationalShipping>> ResolveNationalShippingAsync(ShippingChoiceInput choice, string zipCode, IReadOnlyList<OrderItem> items, CancellationToken cancellationToken)
+    {
+        var quantities = items.GroupBy(i => i.ProductId.Value).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+        var quote = await shippingQuoter.QuoteAsync(zipCode, quantities, cancellationToken);
+        if (quote.IsFailure)
+        {
+            return quote.Error;
+        }
+
+        if (!quote.Value.Available)
+        {
+            return Error.Conflict("SHIPPING_UNAVAILABLE", "Frete nacional indisponível para este pedido. Escolha a entrega local ou a retirada.");
+        }
+
+        var document = TaxDocument.Digits(choice.Document);
+        if (choice.ServiceId == ShippingProviders.FallbackServiceId)
+        {
+            return quote.Value.Fallback is { } fallback
+                ? new NationalShipping(fallback.Fee, new OrderShipping(ShippingProviders.Fallback, ShippingProviders.FallbackServiceId, "Frete a combinar", string.Empty, fallback.Fee, 0, 0, document))
+                : OptionChanged;
+        }
+
+        var option = quote.Value.Options.FirstOrDefault(o => o.ServiceId == choice.ServiceId);
+        return option is null
+            ? OptionChanged
+            : new NationalShipping(option.Price, new OrderShipping(ShippingProviders.MelhorEnvio, option.ServiceId, option.Name, option.Carrier, option.Price, option.CarrierDays, option.EstimatedDays, document));
+    }
+
+    private static readonly Error OptionChanged = Error.Conflict("SHIPPING_OPTION_CHANGED", "A opção de frete escolhida não está mais disponível. Refaça a cotação.");
 
     private async Task<Result<bool>> WriteAsync(
         Order order, Coupon? coupon, Loyalty.LoyaltyQuote? quote, DeliveryResolution resolved, IReadOnlyList<OrderItemComposition> plans, DateTimeOffset now, CancellationToken ct)

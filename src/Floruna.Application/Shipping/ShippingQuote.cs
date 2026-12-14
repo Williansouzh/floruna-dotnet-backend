@@ -38,6 +38,9 @@ public static class ShippingQuoteReasons
     public const string NotConnected = "not_connected";
     public const string NoService = "no_service";
     public const string Unavailable = "unavailable";
+
+    /// <summary>O CEP cai numa zona de entrega local ativa e a loja escolheu atender essas zonas só com a entrega local.</summary>
+    public const string LocalZoneOnly = "local_zone_only";
 }
 
 internal sealed class QuoteShippingValidator : AbstractValidator<QuoteShippingCommand>
@@ -55,11 +58,24 @@ internal sealed class QuoteShippingValidator : AbstractValidator<QuoteShippingCo
     }
 }
 
+/// <summary><c>POST /shipping/quote</c>: a cotação que a vitrine mostra.</summary>
+internal sealed class QuoteShippingHandler(ShippingQuoter quoter) : ICommandHandler<QuoteShippingCommand, ShippingQuoteResponse>
+{
+    public Task<Result<ShippingQuoteResponse>> Handle(QuoteShippingCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var quantities = request.Items!.GroupBy(i => i.ProductId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity!.Value));
+        return quoter.QuoteAsync(request.ZipCode!, quantities, cancellationToken);
+    }
+}
+
 /// <summary>
-/// Cotação do frete nacional (Fase 1b). Consolida o carrinho numa embalagem, consulta o Melhor Envio com cache,
+/// Cotação do frete nacional. Consolida o carrinho numa embalagem, consulta o Melhor Envio com cache,
 /// soma o prazo de produção da loja e, se o serviço falhar, devolve a contingência configurada em vez de erro.
+/// Compartilhada entre a vitrine (cotação) e o checkout (que RECOTA ao gravar o pedido: preço de cotação antiga nunca vale).
 /// </summary>
-internal sealed class ShippingQuoteHandler(
+internal sealed class ShippingQuoter(
+    IDeliveryRepository delivery,
     IShippingSettingsRepository settingsRepository,
     IShippingConnectionRepository connections,
     IStoreSettingsRepository storeSettings,
@@ -70,9 +86,8 @@ internal sealed class ShippingQuoteHandler(
     ITenantContext tenantContext,
     IOptions<MelhorEnvioSettings> options,
     IUnitOfWork unitOfWork,
-    ILogger<ShippingQuoteHandler> logger,
+    ILogger<ShippingQuoter> logger,
     TimeProvider clock)
-    : ICommandHandler<QuoteShippingCommand, ShippingQuoteResponse>
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
 
@@ -81,7 +96,9 @@ internal sealed class ShippingQuoteHandler(
 
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> RefreshLocks = new();
 
-    public async Task<Result<ShippingQuoteResponse>> Handle(QuoteShippingCommand request, CancellationToken cancellationToken)
+    /// <param name="zipCode">CEP de destino (já validado pelo chamador).</param>
+    /// <param name="quantities">Produto e quantidade por produto (somadas).</param>
+    public async Task<Result<ShippingQuoteResponse>> QuoteAsync(string zipCode, IReadOnlyDictionary<Guid, int> quantities, CancellationToken cancellationToken)
     {
         var plan = tenantContext.Tenant?.EffectivePlan ?? TenantPlan.Free;
         if (!PlanCatalog.For(plan).Allows(PlanFeature.Shipping))
@@ -95,13 +112,20 @@ internal sealed class ShippingQuoteHandler(
             return Unavailable(ShippingQuoteReasons.NotEnabled, settings?.LocalZonePriority ?? LocalZonePriorities.Both);
         }
 
+        // A loja pode reservar as zonas locais só para a entrega própria (motoboy): nelas não se vende frete nacional.
+        if (settings.LocalZonePriority == LocalZonePriorities.LocalOnly
+            && Cep.ToNumber(zipCode) is { } zip && await delivery.FindZoneByZipAsync(zip, cancellationToken) is not null)
+        {
+            return Unavailable(ShippingQuoteReasons.LocalZoneOnly, settings.LocalZonePriority);
+        }
+
         var connection = await connections.GetAsync(cancellationToken);
         if (connection is null || !connection.IsUsable || connection.Environment != options.Value.Environment)
         {
             return Unavailable(ShippingQuoteReasons.NotConnected, settings.LocalZonePriority);
         }
 
-        var lines = await LoadLinesAsync(request.Items!, cancellationToken);
+        var lines = await LoadLinesAsync(quantities, cancellationToken);
         if (lines.IsFailure)
         {
             return lines.Error;
@@ -114,7 +138,7 @@ internal sealed class ShippingQuoteHandler(
             return await FallbackAsync(settings, ShippingQuoteReasons.Unavailable, cancellationToken);
         }
 
-        var calculation = new MelhorEnvioCalculation(settings.OriginZip, TaxDocument.Digits(request.ZipCode), package.Value, lines.Value.SubtotalCents);
+        var calculation = new MelhorEnvioCalculation(settings.OriginZip, TaxDocument.Digits(zipCode), package.Value, lines.Value.SubtotalCents);
         var rates = await RatesAsync(connection, calculation, cancellationToken);
         if (rates.IsFailure && rates.Error.Code == ShippingConnectionErrors.NotConnected.Code)
         {
@@ -155,9 +179,8 @@ internal sealed class ShippingQuoteHandler(
     private sealed record LoadedLines(IReadOnlyList<ShippingLine> Lines, long SubtotalCents);
 
     /// <summary>Peso e preço vêm do catálogo da loja. Produto inativo ou de outra loja não existe aqui: erro de validação.</summary>
-    private async Task<Result<LoadedLines>> LoadLinesAsync(IReadOnlyList<ShippingQuoteItem> items, CancellationToken cancellationToken)
+    private async Task<Result<LoadedLines>> LoadLinesAsync(IReadOnlyDictionary<Guid, int> quantities, CancellationToken cancellationToken)
     {
-        var quantities = items.GroupBy(i => i.ProductId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity!.Value));
         var products = await catalog.GetProductsInOrderAsync([.. quantities.Keys], onlyActive: true, cancellationToken);
         if (products.Count != quantities.Count)
         {

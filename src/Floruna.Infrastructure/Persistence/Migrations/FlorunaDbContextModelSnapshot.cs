@@ -7997,6 +7997,44 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_orders_orders_order_id");
                         });
 
+                    b.OwnsOne("Floruna.Domain.Ordering.OrderShipping", "Shipping", b1 =>
+                        {
+                            b1.Property<Guid>("OrderId");
+
+                            b1.Property<string>("Carrier")
+                                .IsRequired();
+
+                            b1.Property<int>("CarrierDays");
+
+                            b1.Property<int>("EstimatedDays");
+
+                            b1.Property<long>("PriceCents");
+
+                            b1.Property<string>("Provider")
+                                .IsRequired();
+
+                            b1.Property<string>("RecipientDocument")
+                                .IsRequired();
+
+                            b1.Property<string>("ServiceId")
+                                .IsRequired();
+
+                            b1.Property<string>("ServiceName")
+                                .IsRequired();
+
+                            b1.HasKey("OrderId");
+
+                            b1.ToTable("orders");
+
+                            b1
+                                .ToJson("shipping")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderId")
+                                .HasConstraintName("fk_orders_orders_id");
+                        });
+
                     b.OwnsMany("Floruna.Domain.Ordering.OrderSubstitution", "Substitutions", b1 =>
                         {
                             b1.Property<Guid>("OrderId");
@@ -8123,6 +8161,8 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("Payments");
+
+                    b.Navigation("Shipping");
 
                     b.Navigation("Substitutions");
                 });
