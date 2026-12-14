@@ -38,6 +38,24 @@ public sealed record MelhorEnvioRate(string ServiceId, string ServiceName, strin
 
 public sealed record MelhorEnvioCalculation(string FromZip, string ToZip, ShippingPackage Package, long InsuranceCents);
 
+/// <summary>Remetente ou destinatário da etiqueta. <c>IsCompany</c> = o documento é CNPJ (a API separa <c>document</c> de <c>company_document</c>).</summary>
+public sealed record MelhorEnvioParty(
+    string Name, string Document, bool IsCompany, string Email, string Phone, string Street, string Number, string Complement,
+    string District, string City, string StateAbbr, string PostalCode);
+
+/// <summary>Item da declaração de conteúdo: o que está na caixa, com o valor unitário em centavos.</summary>
+public sealed record MelhorEnvioProduct(string Name, int Quantity, long UnitPriceCents);
+
+/// <summary>Um envio para o carrinho do Melhor Envio. <c>InvoiceKey</c> só vale para envio comercial (NF-e); sem ela vai como declaração de conteúdo.</summary>
+public sealed record MelhorEnvioShipment(
+    string ServiceId, MelhorEnvioParty From, MelhorEnvioParty To, IReadOnlyList<MelhorEnvioProduct> Products, ShippingPackage Package,
+    long InsuranceCents, bool NonCommercial, string? InvoiceKey, string Reference);
+
+public sealed record MelhorEnvioCartItem(string Id, string Protocol, long PriceCents);
+
+/// <summary><c>Status</c> como o Melhor Envio informa (<c>released</c>, <c>posted</c>, <c>delivered</c>...); <c>TrackingCode</c> vazio enquanto a transportadora não emitiu.</summary>
+public sealed record MelhorEnvioTracking(string Status, string TrackingCode);
+
 /// <summary>
 /// Porta do Melhor Envio. Erros: <c>Unauthorized</c> = token recusado (renovar/reautorizar);
 /// <c>Upstream</c>/<c>Unavailable</c> = o serviço falhou ou não respondeu (entra a contingência).
@@ -51,6 +69,23 @@ public interface IMelhorEnvioClient
     Task<Result<MelhorEnvioTokens>> RefreshAsync(string refreshToken, CancellationToken cancellationToken);
 
     Task<Result<IReadOnlyList<MelhorEnvioRate>>> CalculateAsync(string accessToken, MelhorEnvioCalculation calculation, CancellationToken cancellationToken);
+
+    /// <summary>Passo 1 da etiqueta: põe o envio no carrinho (ainda sem cobrar). Recusa de dados = <c>Conflict</c> com a mensagem do Melhor Envio.</summary>
+    Task<Result<MelhorEnvioCartItem>> AddToCartAsync(string accessToken, MelhorEnvioShipment shipment, CancellationToken cancellationToken);
+
+    /// <summary>Passo 2: paga com o SALDO da carteira do lojista. Saldo insuficiente = <c>Conflict</c>.</summary>
+    Task<Result> CheckoutAsync(string accessToken, string cartItemId, CancellationToken cancellationToken);
+
+    /// <summary>Passo 3: gera a etiqueta (a transportadora emite o rastreio).</summary>
+    Task<Result> GenerateAsync(string accessToken, string cartItemId, CancellationToken cancellationToken);
+
+    /// <summary>Endereço da página de impressão da etiqueta.</summary>
+    Task<Result<string>> PrintAsync(string accessToken, string cartItemId, CancellationToken cancellationToken);
+
+    Task<Result<MelhorEnvioTracking>> TrackAsync(string accessToken, string cartItemId, CancellationToken cancellationToken);
+
+    /// <summary>Cancela a etiqueta (com reembolso do saldo, se aprovado). Recusado depois da coleta pela transportadora.</summary>
+    Task<Result> CancelAsync(string accessToken, string cartItemId, CancellationToken cancellationToken);
 }
 
 /// <summary>Cache das tarifas por origem, destino, embalagem e seguro. O checkout cota a cada mudança de CEP: sem cache, cada digitação vira uma chamada externa.</summary>

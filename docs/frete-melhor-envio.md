@@ -62,6 +62,41 @@ Sem `ClientId`/`ClientSecret`/`RedirectUri`, `POST /shipping/connection/start` r
 - **Zona local reservada**: com `localZonePriority = local_only`, CEP dentro de uma zona de entrega ativa não recebe frete
   nacional (`reason = local_zone_only`); com `both`, as duas opções convivem.
 
+## Etiqueta (Fase 2)
+
+Rotas do painel (admin, plano Profissional em diante), sempre por pedido: `/api/v1/orders/{id}/shipping-label`.
+
+| Rota | O que faz |
+|---|---|
+| `POST` | Gera a etiqueta. Corpo opcional `{ "invoiceKey": "<44 dígitos>" }` (só para loja em envio comercial). |
+| `GET` | Estado da etiqueta (404 se o pedido ainda não tem). |
+| `POST …/refresh` | Consulta o rastreio no Melhor Envio e atualiza etiqueta e pedido. |
+| `DELETE` | Cancela a etiqueta. |
+
+**Geração em passos retomáveis.** Carrinho (`POST /me/cart`) → pagamento (`/me/shipment/checkout`, usa o **saldo da carteira do
+lojista no Melhor Envio**) → geração (`/me/shipment/generate`) → link de impressão (`/me/shipment/print`, modo `public`) e
+rastreio (`/me/shipment/tracking`). Cada passo é gravado em `shipping_labels` ao dar certo; se um falha (saldo insuficiente, dado
+recusado), o painel recebe a mensagem do Melhor Envio, `lastError` fica gravado e **repetir o `POST` retoma do passo que parou**,
+sem criar outro carrinho nem pagar duas vezes. Repetir com a etiqueta já gerada devolve a mesma etiqueta. Falha só no link ou no
+rastreio não desfaz a etiqueta (já está paga): `…/refresh` completa depois.
+
+**Regras.**
+- Pedido `confirmado` ou `em_preparo`, com frete do Melhor Envio (a contingência e a retirada não geram etiqueta), CPF/CNPJ do
+  destinatário presente, remetente e embalagem padrão completos, conta conectada no mesmo ambiente (sandbox/produção).
+- A embalagem é a mesma consolidação da cotação (peso soma, altura empilha); o seguro é o valor dos itens.
+- `shippingSettings.nonCommercial` (padrão `true`): envio com **declaração de conteúdo**, sem nota. Com `false` a loja envia
+  comercial e cada etiqueta exige a chave da NF-e. A chave vai em `options.invoice.key`.
+- Cancelar: etiqueta paga/gerada é cancelada no Melhor Envio (reembolso do saldo em até 12 h se aprovado); recusado depois da
+  coleta. O item ainda no carrinho (não pago) só sai do nosso lado. Cancelada, a etiqueta pode ser gerada de novo (mesma linha).
+- Cada geração e cancelamento entra na auditoria (`shipping.label_generated`, `shipping.label_cancelled`) com o custo.
+
+**No pedido.** `shipping` ganha `labelStatus` (`carted`, `purchased`, `generated`, `cancelled`), `trackingCode` (o comprador também
+vê, para acompanhar) e `labelUrl` (só a equipe: o link tem o endereço do destinatário, e a LGPD o apaga).
+
+**Fora do escopo.** O rastreio **não** alimenta a execução (`Fulfillment`) nem muda o status do pedido: o Fulfillment é a última
+milha própria (motoboy) e continua independente. Webhook de rastreio do Melhor Envio e consulta periódica (job) ficam para depois;
+hoje o painel atualiza pelo `…/refresh`.
+
 ## Pendências conhecidas
 
 - **Callback público**: o .NET não é publicado na internet. O retorno do OAuth precisa chegar pelo BFF do site

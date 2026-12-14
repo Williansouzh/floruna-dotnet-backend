@@ -14,12 +14,12 @@ public sealed record ShippingSettingsView(
     bool Enabled, string OriginZip, string SenderName, string SenderEmail, string SenderPhone, string SenderDocument,
     string Street, string Number, string Complement, string Neighborhood, string City, string State,
     int ExtraProductionDays, ShippingPackageView DefaultPackage, IReadOnlyList<string> EnabledServices,
-    string FallbackMode, string FallbackMessage, string LocalZonePriority, string? UpdatedAt)
+    string FallbackMode, string FallbackMessage, string LocalZonePriority, bool NonCommercial, string? UpdatedAt)
 {
     /// <summary>Loja que nunca configurou: tudo vazio e desativado (o painel mostra o formulário em branco).</summary>
     public static readonly ShippingSettingsView Blank = new(
         false, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
-        0, new ShippingPackageView(null, null, null, null), [], ShippingFallbackModes.FlatRate, ShippingSettings.DefaultFallbackMessage, LocalZonePriorities.Both, null);
+        0, new ShippingPackageView(null, null, null, null), [], ShippingFallbackModes.FlatRate, ShippingSettings.DefaultFallbackMessage, LocalZonePriorities.Both, true, null);
 
     public static ShippingSettingsView From(ShippingSettings s)
     {
@@ -27,7 +27,7 @@ public sealed record ShippingSettingsView(
         return new(
             s.Enabled, s.OriginZip, s.SenderName, s.SenderEmail, s.SenderPhone, s.SenderDocument, s.Street, s.Number, s.Complement, s.Neighborhood, s.City, s.State,
             s.ExtraProductionDays, new ShippingPackageView(s.DefaultPackage.WeightGrams, s.DefaultPackage.HeightCm, s.DefaultPackage.WidthCm, s.DefaultPackage.LengthCm),
-            [.. s.EnabledServices], s.FallbackMode, s.FallbackMessage, s.LocalZonePriority, CatalogMapping.Iso(s.UpdatedAt));
+            [.. s.EnabledServices], s.FallbackMode, s.FallbackMessage, s.LocalZonePriority, s.NonCommercial, CatalogMapping.Iso(s.UpdatedAt));
     }
 }
 
@@ -40,7 +40,7 @@ public sealed record SaveShippingSettingsCommand(
     bool? Enabled, string? OriginZip, string? SenderName, string? SenderEmail, string? SenderPhone, string? SenderDocument,
     string? Street, string? Number, string? Complement, string? Neighborhood, string? City, string? State,
     int? ExtraProductionDays, ShippingPackageView? DefaultPackage, IReadOnlyList<string>? EnabledServices,
-    string? FallbackMode, string? FallbackMessage, string? LocalZonePriority) : ICommand<ShippingSettingsResponse>;
+    string? FallbackMode, string? FallbackMessage, string? LocalZonePriority, bool? NonCommercial = null) : ICommand<ShippingSettingsResponse>;
 
 internal sealed partial class SaveShippingSettingsValidator : AbstractValidator<SaveShippingSettingsCommand>
 {
@@ -112,7 +112,8 @@ internal sealed class ShippingSettingsHandlers(IShippingSettingsRepository repos
             request.EnabledServices ?? [],
             request.FallbackMode ?? ShippingFallbackModes.FlatRate,
             request.FallbackMessage ?? string.Empty,
-            request.LocalZonePriority ?? LocalZonePriorities.Both);
+            request.LocalZonePriority ?? LocalZonePriorities.Both,
+            request.NonCommercial ?? existing?.NonCommercial ?? true);
 
         var applied = settings.Apply(input, now);
         if (applied.IsFailure && applied.Error.Code != ShippingErrors.IncompleteCode)

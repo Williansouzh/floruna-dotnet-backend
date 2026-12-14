@@ -54,7 +54,8 @@ public sealed record ShippingSettingsInput(
     IReadOnlyList<string> EnabledServices,
     string FallbackMode,
     string FallbackMessage,
-    string LocalZonePriority);
+    string LocalZonePriority,
+    bool NonCommercial = true);
 
 /// <summary>
 /// Configuração de frete nacional da loja (uma por loja). Guarda a ORIGEM do envio, o prazo de produção,
@@ -135,6 +136,12 @@ public sealed class ShippingSettings : Entity<Guid>, ITenantOwned
 
     public string LocalZonePriority { get; private set; }
 
+    /// <summary>
+    /// <c>true</c> (padrão): envio sem nota fiscal, com declaração de conteúdo. <c>false</c>: o envio é comercial e cada etiqueta
+    /// precisa da chave da NF-e. Floricultura de venda direta ao consumidor costuma enviar com declaração de conteúdo.
+    /// </summary>
+    public bool NonCommercial { get; private set; } = true;
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -206,6 +213,7 @@ public sealed class ShippingSettings : Entity<Guid>, ITenantOwned
         FallbackMode = input.FallbackMode;
         FallbackMessage = input.FallbackMessage.Trim().Length == 0 ? DefaultFallbackMessage : input.FallbackMessage.Trim();
         LocalZonePriority = input.LocalZonePriority;
+        NonCommercial = input.NonCommercial;
         UpdatedAt = now;
 
         var missing = Readiness();

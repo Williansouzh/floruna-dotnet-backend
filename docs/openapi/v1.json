@@ -2666,6 +2666,20 @@
         ],
         "type": "object"
       },
+      "GenerateShippingLabelRequest": {
+        "properties": {
+          "invoiceKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "invoiceKey"
+        ],
+        "type": "object"
+      },
       "GiftCard": {
         "properties": {
           "from": {
@@ -3785,6 +3799,16 @@
           "label": {
             "type": "string"
           },
+          "labelStatus": {
+            "type": "string"
+          },
+          "labelUrl": {
+            "description": "P\u00E1gina de impress\u00E3o da etiqueta (tem o endere\u00E7o do destinat\u00E1rio): s\u00F3 a equipe.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "price": {
             "format": "int64",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -3807,6 +3831,9 @@
           },
           "serviceName": {
             "type": "string"
+          },
+          "trackingCode": {
+            "type": "string"
           }
         },
         "required": [
@@ -3817,7 +3844,9 @@
           "price",
           "carrierDays",
           "estimatedDays",
-          "label"
+          "label",
+          "labelStatus",
+          "trackingCode"
         ],
         "type": "object"
       },
@@ -6196,6 +6225,12 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "nonCommercial": {
+            "type": [
+              "null",
+              "boolean"
             ]
           },
           "number": {
@@ -14887,6 +14922,149 @@
         ]
       }
     },
+    "/api/v1/orders/{id}/shipping-label": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cancela a etiqueta (reembolso do saldo se o Melhor Envio aprovar). Recusado depois da coleta.",
+        "tags": [
+          "ShippingLabels"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ShippingLabels"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GenerateShippingLabelRequest"
+                  }
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GenerateShippingLabelRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GenerateShippingLabelRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Gera a etiqueta (carrinho, pagamento com o saldo do Melhor Envio, gera\u00E7\u00E3o). Repetir retoma do passo que parou e nunca paga duas vezes.",
+        "tags": [
+          "ShippingLabels"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/shipping-label/refresh": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Consulta o rastreio no Melhor Envio e atualiza o pedido.",
+        "tags": [
+          "ShippingLabels"
+        ]
+      }
+    },
     "/api/v1/orders/{id}/status": {
       "patch": {
         "parameters": [
@@ -18602,6 +18780,9 @@
     },
     {
       "name": "ShippingPublic"
+    },
+    {
+      "name": "ShippingLabels"
     },
     {
       "name": "Stock"

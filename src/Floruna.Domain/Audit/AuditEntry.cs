@@ -71,6 +71,8 @@ public static class AuditActions
 {
     public const string SupportImpersonate = "support.impersonate";
     public const string DomainChanged = "domain.changed";
+    public const string ShippingLabelGenerated = "shipping.label_generated";
+    public const string ShippingLabelCancelled = "shipping.label_cancelled";
     public const string TeamChanged = "team.changed";
     public const string PasswordReset = "auth.password_reset";
     public const string AppPairing = "auth.app_pairing";

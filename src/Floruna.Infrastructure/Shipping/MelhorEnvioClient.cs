@@ -96,6 +96,228 @@ internal sealed class MelhorEnvioClient(HttpClient http, IOptions<MelhorEnvioSet
         }
     }
 
+    public async Task<Result<MelhorEnvioCartItem>> AddToCartAsync(string accessToken, MelhorEnvioShipment shipment, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(shipment);
+        if (!int.TryParse(shipment.ServiceId, NumberStyles.None, CultureInfo.InvariantCulture, out var service))
+        {
+            return Error.Conflict("MELHOR_ENVIO_REJECTED", "O serviço de frete do pedido não é válido para o Melhor Envio.");
+        }
+
+        var package = shipment.Package;
+        var options = new Dictionary<string, object?>
+        {
+            ["insurance_value"] = shipment.InsuranceCents / 100m,
+            ["receipt"] = false,
+            ["own_hand"] = false,
+            ["reverse"] = false,
+            ["non_commercial"] = shipment.NonCommercial,
+            ["platform"] = "Floruna",
+            ["tags"] = new[] { new { tag = shipment.Reference, url = (string?)null } },
+        };
+        if (!shipment.NonCommercial && shipment.InvoiceKey is not null)
+        {
+            options["invoice"] = new { key = shipment.InvoiceKey };
+        }
+
+        var body = new
+        {
+            service,
+            from = PartyBody(shipment.From),
+            to = PartyBody(shipment.To),
+            products = shipment.Products.Select(p => new { name = p.Name, quantity = p.Quantity.ToString(CultureInfo.InvariantCulture), unitary_value = (p.UnitPriceCents / 100m).ToString("0.00", CultureInfo.InvariantCulture) }),
+            volumes = new[] { new { height = package.HeightCm, width = package.WidthCm, length = package.LengthCm, weight = package.WeightGrams / 1000m } },
+            options,
+        };
+
+        return await PostAsync<MelhorEnvioCartItem>(
+            "/api/v2/me/cart", accessToken, body,
+            root =>
+            {
+                var id = Text(root, "id");
+                return id.Length == 0
+                    ? Error.Upstream("MELHOR_ENVIO_ERROR", "O Melhor Envio não devolveu o identificador do envio.")
+                    : new MelhorEnvioCartItem(id, Text(root, "protocol"), Money(root, "price") ?? 0);
+            },
+            cancellationToken);
+    }
+
+    public async Task<Result> CheckoutAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)
+    {
+        var result = await PostAsync<bool>(
+            "/api/v2/me/shipment/checkout", accessToken, new { orders = new[] { cartItemId } },
+            root =>
+            {
+                // Quando a resposta traz a compra, ela precisa estar paga; sem o campo, o 2xx basta.
+                var status = root.TryGetProperty("purchase", out var purchase) && purchase.ValueKind == JsonValueKind.Object ? Text(purchase, "status") : string.Empty;
+                return status.Length > 0 && !string.Equals(status, "paid", StringComparison.OrdinalIgnoreCase)
+                    ? Error.Conflict("MELHOR_ENVIO_REJECTED", "O Melhor Envio não confirmou o pagamento da etiqueta.")
+                    : Result<bool>.Success(true);
+            },
+            cancellationToken);
+        return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);
+    }
+
+    public async Task<Result> GenerateAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)
+    {
+        var result = await PostAsync<bool>(
+            "/api/v2/me/shipment/generate", accessToken, new { orders = new[] { cartItemId } },
+            root =>
+            {
+                // Resposta por envio: { "<id>": { "status": true, "message": "..." } }.
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty(cartItemId, out var entry) && entry.ValueKind == JsonValueKind.Object
+                    && entry.TryGetProperty("status", out var ok) && ok.ValueKind == JsonValueKind.False)
+                {
+                    var message = Text(entry, "message");
+                    return Error.Conflict("MELHOR_ENVIO_REJECTED", message.Length > 0 ? message : "O Melhor Envio não conseguiu gerar a etiqueta.");
+                }
+
+                return Result<bool>.Success(true);
+            },
+            cancellationToken);
+        return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);
+    }
+
+    public Task<Result<string>> PrintAsync(string accessToken, string cartItemId, CancellationToken cancellationToken) =>
+        PostAsync<string>(
+            "/api/v2/me/shipment/print", accessToken, new { mode = "public", orders = new[] { cartItemId } },
+            root => Text(root, "url") is { Length: > 0 } url ? url : Error.Upstream("MELHOR_ENVIO_ERROR", "O Melhor Envio não devolveu o link da etiqueta."),
+            cancellationToken);
+
+    public Task<Result<MelhorEnvioTracking>> TrackAsync(string accessToken, string cartItemId, CancellationToken cancellationToken) =>
+        PostAsync<MelhorEnvioTracking>(
+            "/api/v2/me/shipment/tracking", accessToken, new { orders = new[] { cartItemId } },
+            root =>
+            {
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(cartItemId, out var entry) || entry.ValueKind != JsonValueKind.Object)
+                {
+                    return Error.Upstream("MELHOR_ENVIO_ERROR", "O Melhor Envio não devolveu o rastreio do envio.");
+                }
+
+                var code = Text(entry, "tracking");
+                return new MelhorEnvioTracking(Text(entry, "status"), code.Length > 0 ? code : Text(entry, "melhorenvio_tracking"));
+            },
+            cancellationToken);
+
+    public async Task<Result> CancelAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)
+    {
+        var result = await PostAsync<bool>(
+            "/api/v2/me/shipment/cancel", accessToken, new { order = new { id = cartItemId, reason_id = "2", description = "Cancelado pela loja no painel da Floruna" } },
+            root =>
+            {
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty(cartItemId, out var entry) && entry.ValueKind == JsonValueKind.Object
+                    && entry.TryGetProperty("canceled", out var done) && done.ValueKind == JsonValueKind.False)
+                {
+                    return Error.Conflict("MELHOR_ENVIO_REJECTED", "O Melhor Envio não aceitou o cancelamento (a transportadora já pode ter coletado o envio).");
+                }
+
+                return Result<bool>.Success(true);
+            },
+            cancellationToken);
+        return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);
+    }
+
+    private static Dictionary<string, object?> PartyBody(MelhorEnvioParty party)
+    {
+        var body = new Dictionary<string, object?>
+        {
+            ["name"] = party.Name,
+            ["phone"] = party.Phone,
+            ["email"] = party.Email,
+            ["address"] = party.Street,
+            ["complement"] = party.Complement,
+            ["number"] = party.Number,
+            ["district"] = party.District,
+            ["city"] = party.City,
+            ["country_id"] = "BR",
+            ["postal_code"] = party.PostalCode,
+            ["state_abbr"] = party.StateAbbr,
+        };
+
+        // Pessoa física manda só "document"; empresa, "company_document".
+        body[party.IsCompany ? "company_document" : "document"] = party.Document;
+        return body;
+    }
+
+    /// <summary>POST autenticado em JSON. 401/403 = token recusado; 400/422 = dados recusados (mensagem do serviço); resto = falha do serviço.</summary>
+    private async Task<Result<T>> PostAsync<T>(string path, string accessToken, object body, Func<JsonElement, Result<T>> parse, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}{path}") { Content = JsonContent.Create(body) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.UserAgent.ParseAdd(Settings.UserAgent);
+
+        try
+        {
+            using var response = await http.SendAsync(request, cancellationToken);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                return Error.Unauthorized("MELHOR_ENVIO_UNAUTHENTICATED", "O Melhor Envio recusou o token da loja.");
+            }
+
+            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
+            {
+                var message = ErrorMessage(raw);
+                // "Unauthenticated." também chega como 400 em alguns pontos da API.
+                return message.StartsWith("Unauthenticated", StringComparison.OrdinalIgnoreCase)
+                    ? Error.Unauthorized("MELHOR_ENVIO_UNAUTHENTICATED", "O Melhor Envio recusou o token da loja.")
+                    : Error.Conflict("MELHOR_ENVIO_REJECTED", message.Length > 0 ? message : "O Melhor Envio recusou os dados do envio.");
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return Error.Upstream("MELHOR_ENVIO_ERROR", $"O Melhor Envio respondeu {(int)response.StatusCode}.");
+            }
+
+            using var json = JsonDocument.Parse(raw);
+            return parse(json.RootElement);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException && !cancellationToken.IsCancellationRequested)
+        {
+            return Error.Unavailable("MELHOR_ENVIO_UNAVAILABLE", "O Melhor Envio não respondeu.");
+        }
+    }
+
+    /// <summary>Primeira mensagem legível do corpo de erro ("message", "error" ou o primeiro item de "errors"); o formato varia entre os endpoints.</summary>
+    private static string ErrorMessage(string raw)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(raw);
+            return FirstText(json.RootElement, "errors") ?? FirstText(json.RootElement, "error") ?? FirstText(json.RootElement, "message") ?? string.Empty;
+        }
+        catch (JsonException)
+        {
+            return string.Empty;
+        }
+    }
+
+    private static string? FirstText(JsonElement element, string property)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value))
+        {
+            return null;
+        }
+
+        return Dig(value);
+
+        static string? Dig(JsonElement node)
+        {
+            switch (node.ValueKind)
+            {
+                case JsonValueKind.String:
+                    return node.GetString();
+                case JsonValueKind.Array:
+                    return node.EnumerateArray().Select(Dig).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+                case JsonValueKind.Object:
+                    return node.EnumerateObject().Select(p => Dig(p.Value)).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+                default:
+                    return null;
+            }
+        }
+    }
+
     private static MelhorEnvioRate ParseRate(JsonElement item)
     {
         var id = item.TryGetProperty("id", out var idElement) ? idElement.ToString() : string.Empty;

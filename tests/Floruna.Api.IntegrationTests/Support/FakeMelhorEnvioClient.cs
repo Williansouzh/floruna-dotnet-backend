@@ -16,6 +16,30 @@ public sealed class FakeMelhorEnvioClient : IMelhorEnvioClient
 
     public List<string> Refreshes { get; } = [];
 
+    public List<MelhorEnvioShipment> Carts { get; } = [];
+
+    public List<string> Checkouts { get; } = [];
+
+    public List<string> Generates { get; } = [];
+
+    public List<string> Prints { get; } = [];
+
+    public List<string> Tracks { get; } = [];
+
+    public List<string> Cancels { get; } = [];
+
+    public Func<string, MelhorEnvioShipment, Result<MelhorEnvioCartItem>> OnAddToCart { get; set; } = null!;
+
+    public Func<string, Result> OnCheckout { get; set; } = null!;
+
+    public Func<string, Result> OnGenerate { get; set; } = null!;
+
+    public Func<string, Result<string>> OnPrint { get; set; } = null!;
+
+    public Func<string, Result<MelhorEnvioTracking>> OnTrack { get; set; } = null!;
+
+    public Func<string, Result> OnCancel { get; set; } = null!;
+
     public Func<string, MelhorEnvioCalculation, Result<IReadOnlyList<MelhorEnvioRate>>> OnCalculate { get; set; } = null!;
 
     public Func<string, Result<MelhorEnvioTokens>> OnExchange { get; set; } = null!;
@@ -45,6 +69,19 @@ public sealed class FakeMelhorEnvioClient : IMelhorEnvioClient
         CalculateTokens.Clear();
         Exchanges.Clear();
         Refreshes.Clear();
+        Carts.Clear();
+        Checkouts.Clear();
+        Generates.Clear();
+        Prints.Clear();
+        Tracks.Clear();
+        Cancels.Clear();
+        var cartSeed = 0;
+        OnAddToCart = (_, _) => new MelhorEnvioCartItem($"cart-{Interlocked.Increment(ref cartSeed):0000}-0000-0000-0000-000000000000", $"ORD-{cartSeed:000000}", 1_890);
+        OnCheckout = _ => Result.Success();
+        OnGenerate = _ => Result.Success();
+        OnPrint = id => $"https://sandbox.melhorenvio.test/imprimir/{id}";
+        OnTrack = _ => new MelhorEnvioTracking("released", "ME123456789BR");
+        OnCancel = _ => Result.Success();
         OnCalculate = (_, _) => Result.Success(DefaultRates);
         OnExchange = _ => NewTokens();
         OnRefresh = _ => NewTokens();
@@ -69,5 +106,41 @@ public sealed class FakeMelhorEnvioClient : IMelhorEnvioClient
         CalculateTokens.Add(accessToken);
         Calculations.Add(calculation);
         return Task.FromResult(OnCalculate(accessToken, calculation));
+    }
+
+    public Task<Result<MelhorEnvioCartItem>> AddToCartAsync(string accessToken, MelhorEnvioShipment shipment, CancellationToken cancellationToken)
+    {
+        Carts.Add(shipment);
+        return Task.FromResult(OnAddToCart(accessToken, shipment));
+    }
+
+    public Task<Result> CheckoutAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)
+    {
+        Checkouts.Add(cartItemId);
+        return Task.FromResult(OnCheckout(cartItemId));
+    }
+
+    public Task<Result> GenerateAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)
+    {
+        Generates.Add(cartItemId);
+        return Task.FromResult(OnGenerate(cartItemId));
+    }
+
+    public Task<Result<string>> PrintAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)
+    {
+        Prints.Add(cartItemId);
+        return Task.FromResult(OnPrint(cartItemId));
+    }
+
+    public Task<Result<MelhorEnvioTracking>> TrackAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)
+    {
+        Tracks.Add(cartItemId);
+        return Task.FromResult(OnTrack(cartItemId));
+    }
+
+    public Task<Result> CancelAsync(string accessToken, string cartItemId, CancellationToken cancellationToken)
+    {
+        Cancels.Add(cartItemId);
+        return Task.FromResult(OnCancel(cartItemId));
     }
 }
