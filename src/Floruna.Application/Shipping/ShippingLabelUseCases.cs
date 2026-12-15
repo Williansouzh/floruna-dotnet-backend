@@ -265,7 +265,8 @@ internal sealed class ShippingLabelHandlers(
             }
 
             label.RecordTracking(tracking.Value.TrackingCode, tracking.Value.Status, clock.GetUtcNow());
-            order.RecordShippingLabel(label.Status, label.TrackingCode, order.Shipping?.LabelUrl ?? string.Empty, clock.GetUtcNow());
+            var printUrl = await EnsurePrintUrlAsync(connection.Value, label, order, cancellationToken);
+            order.RecordShippingLabel(label.Status, label.TrackingCode, printUrl, clock.GetUtcNow());
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
@@ -319,12 +320,7 @@ internal sealed class ShippingLabelHandlers(
     /// <summary>Busca link de impressão e rastreio e espelha no pedido. Falhas aqui são toleradas (a etiqueta já está paga e gerada).</summary>
     private async Task SyncAsync(ShippingConnection connection, ShippingLabel label, Order order, CancellationToken cancellationToken)
     {
-        var url = order.Shipping?.LabelUrl ?? string.Empty;
-        var print = await session.CallAsync(connection, token => client.PrintAsync(token, label.MelhorEnvioOrderId, cancellationToken), cancellationToken);
-        if (print.IsSuccess)
-        {
-            url = print.Value;
-        }
+        var url = await EnsurePrintUrlAsync(connection, label, order, cancellationToken);
 
         var tracking = await session.CallAsync(connection, token => client.TrackAsync(token, label.MelhorEnvioOrderId, cancellationToken), cancellationToken);
         if (tracking.IsSuccess)
@@ -333,6 +329,31 @@ internal sealed class ShippingLabelHandlers(
         }
 
         order.RecordShippingLabel(label.Status, label.TrackingCode, url, clock.GetUtcNow());
+    }
+
+    /// <summary>
+    /// Link de impressão do pedido; busca no Melhor Envio quando ainda não existe. A falha não desfaz a etiqueta paga, mas fica
+    /// registrada no <c>LastError</c> para o painel explicar a falta do botão (e o "atualizar" tenta de novo).
+    /// </summary>
+    private async Task<string> EnsurePrintUrlAsync(ShippingConnection connection, ShippingLabel label, Order order, CancellationToken cancellationToken)
+    {
+        var current = order.Shipping?.LabelUrl ?? string.Empty;
+        if (current.Length > 0)
+        {
+            return current;
+        }
+
+        var print = await session.CallAsync(connection, token => client.PrintAsync(token, label.MelhorEnvioOrderId, cancellationToken), cancellationToken);
+        if (print.IsSuccess)
+        {
+            label.RecordFailure(string.Empty, clock.GetUtcNow());
+            return print.Value;
+        }
+
+        label.RecordFailure(
+            "A etiqueta foi gerada, mas o Melhor Envio não liberou a impressão agora. Use Atualizar rastreio para tentar de novo ou imprima pelo painel do Melhor Envio.",
+            clock.GetUtcNow());
+        return string.Empty;
     }
 
     private async Task<Result<MelhorEnvioShipment>> BuildShipmentAsync(Order order, OrderShipping shipping, ShippingSettings settings, string? invoiceKey, CancellationToken cancellationToken)

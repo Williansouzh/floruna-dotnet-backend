@@ -247,8 +247,11 @@ public sealed class ShippingLabelTests(FlorunaApiFactory factory)
             status.ShouldBe(HttpStatusCode.OK);
             body.Data().GetProperty("status").GetString().ShouldBe("generated");
             body.Data().GetProperty("trackingCode").GetString().ShouldBeEmpty();
+            body.Data().GetProperty("printUrl").GetString().ShouldBeEmpty();
+            body.Data().GetProperty("lastError").GetString()!.ShouldContain("impressão");
         }
 
+        fake.OnPrint = id => $"https://sandbox.melhorenvio.test/imprimir/{id}";
         fake.OnTrack = _ => new MelhorEnvioTracking("posted", "ME999BR");
         var refreshed = await store.Admin.PostAsync($"/api/v1/orders/{orderId}/shipping-label/refresh", null);
 
@@ -256,6 +259,8 @@ public sealed class ShippingLabelTests(FlorunaApiFactory factory)
         using var refreshedBody = await refreshed.ReadJsonAsync();
         refreshedBody.Data().GetProperty("trackingCode").GetString().ShouldBe("ME999BR");
         refreshedBody.Data().GetProperty("shipmentStatus").GetString().ShouldBe("posted");
+        refreshedBody.Data().GetProperty("printUrl").GetString().ShouldNotBeEmpty();
+        refreshedBody.Data().GetProperty("lastError").GetString().ShouldBeEmpty();
         (await OrderShippingAsync(store, orderId)).GetProperty("trackingCode").GetString().ShouldBe("ME999BR");
     }
 
