@@ -23,7 +23,7 @@ public sealed class MelhorEnvioSettings
     public string RedirectUri { get; set; } = string.Empty;
 
     /// <summary>Para onde a loja volta depois de autorizar, relativo ao endereço dela. <c>{status}</c> vira <c>connected</c> ou <c>error</c>.</summary>
-    public string ReturnPath { get; set; } = "/admin/configuracoes?melhorenvio={status}";
+    public string ReturnPath { get; set; } = "/admin/frete?melhorenvio={status}";
 
     /// <summary>O Melhor Envio exige um User-Agent com o nome do app e um contato técnico.</summary>
     public string UserAgent { get; set; } = "Floruna (contato@floruna.com.br)";

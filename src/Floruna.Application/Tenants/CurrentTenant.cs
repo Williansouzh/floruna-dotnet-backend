@@ -23,7 +23,8 @@ public sealed record PlanLimitsResponse(
     bool AllowIntegrations,
     bool AllowWhatsapp,
     bool AllowAdvancedReports,
-    bool AllowLoyalty)
+    bool AllowLoyalty,
+    bool AllowShipping)
 {
     public static PlanLimitsResponse From(PlanLimits limits)
     {
@@ -34,7 +35,7 @@ public sealed record PlanLimitsResponse(
             limits.MaxStorageBytes, limits.MaxUsers,
             limits.Allows(PlanFeature.Pdv), limits.Allows(PlanFeature.Finance), limits.Allows(PlanFeature.Crm),
             limits.Allows(PlanFeature.Commercial), limits.Allows(PlanFeature.Integrations), limits.Allows(PlanFeature.Whatsapp),
-            limits.Allows(PlanFeature.AdvancedReports), limits.Allows(PlanFeature.Loyalty));
+            limits.Allows(PlanFeature.AdvancedReports), limits.Allows(PlanFeature.Loyalty), limits.Allows(PlanFeature.Shipping));
     }
 }
 
