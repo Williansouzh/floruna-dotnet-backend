@@ -18,6 +18,8 @@
 #   BACKUP_S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, S3_REGION, S3_ENDPOINT   (cópia externa do backup)
 #   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM   e-mail (MESMOS nomes e valores do flora-lis);
 #                           sem SMTP_HOST o e-mail fica desligado, e o 2FA do painel também
+#   MELHORENVIO_ENVIRONMENT (sandbox|production), MELHORENVIO_CLIENT_ID, MELHORENVIO_CLIENT_SECRET, MELHORENVIO_REDIRECT_URI
+#                           frete nacional; sem as três últimas o recurso fica desligado
 #   TWO_FACTOR_ENABLED      false desliga o código por e-mail no login da equipe (padrão: ligado se houver SMTP)
 name: floruna-dotnet
 
@@ -86,6 +88,11 @@ services:
       Smtp__Username: ${SMTP_USER:-}
       Smtp__Password: ${SMTP_PASS:-}
       Smtp__From: ${SMTP_FROM:-Floruna <nao-responda@floruna.com.br>}
+      # Frete nacional (Melhor Envio): vazios = recurso desligado. RedirectUri igual à URL cadastrada no app deles.
+      MelhorEnvio__Environment: ${MELHORENVIO_ENVIRONMENT:-sandbox}
+      MelhorEnvio__ClientId: ${MELHORENVIO_CLIENT_ID:-}
+      MelhorEnvio__ClientSecret: ${MELHORENVIO_CLIENT_SECRET:-}
+      MelhorEnvio__RedirectUri: ${MELHORENVIO_REDIRECT_URI:-}
       Authentication__TwoFactorEnabled: ${TWO_FACTOR_ENABLED:-true}
       # Um processo só faz HTTP e jobs (outbox, expirações): a VPS é pequena para separar papéis.
       BackgroundJobs__Enabled: "true"
