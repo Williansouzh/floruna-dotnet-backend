@@ -291,7 +291,9 @@ internal sealed class MelhorEnvioClient(HttpClient http, IOptions<MelhorEnvioSet
                 return Error.Upstream("MELHOR_ENVIO_ERROR", $"O Melhor Envio respondeu {(int)response.StatusCode}.");
             }
 
-            using var json = JsonDocument.Parse(raw);
+            // 2xx sem corpo (o pagamento responde 204 em produção) é sucesso sem conteúdo, não resposta quebrada: cada
+            // parse decide o que fazer com um objeto vazio (o pagamento, por exemplo, aceita o 2xx).
+            using var json = JsonDocument.Parse(string.IsNullOrWhiteSpace(raw) ? "{}" : raw);
             return parse(json.RootElement);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException && !cancellationToken.IsCancellationRequested)
