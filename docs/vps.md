@@ -1,8 +1,11 @@
 # Floruna .NET na VPS da Hostinger
 
-Produção roda na VPS KVM da Hostinger (`deploy@2.24.31.169`, x86_64, 2 vCPU, 7,7 GB), **compartilhada** com
-outros sistemas: economize (o Caddy dele é a borda HTTPS de todos), casa-nativa, portal-do-conhecimento,
-watchparty, forma e o flora-lis (Nest + Next.js). A AWS (`infra/`, [aws.md](aws.md)) fica como material de estudo.
+Produção roda numa VPS KVM da Hostinger (x86_64, 2 vCPU, 7,7 GB), **compartilhada** com outros sistemas, entre eles
+o flora-lis (Nest + Next.js). Um Caddy único é a borda HTTPS de todos. A AWS (`infra/`, [aws.md](aws.md)) fica como
+material de estudo.
+
+Nos comandos abaixo, `$VPS` é o acesso SSH no formato `usuario@host` (fora do repositório, de propósito):
+`export VPS=usuario@host`.
 
 ## Como fica
 
@@ -31,7 +34,7 @@ e cria a chave SSH exclusiva do CI.
 ### 1. Pasta e `.env` na VPS
 
 ```bash
-ssh deploy@2.24.31.169 'bash -s' <<'EOF'
+ssh "$VPS" 'bash -s' <<'EOF'
 set -euo pipefail
 umask 077
 mkdir -p ~/floruna-dotnet && cd ~/floruna-dotnet
@@ -55,9 +58,9 @@ não basta).
 
 ```bash
 ssh-keygen -t ed25519 -N "" -C floruna-dotnet-ci -f /tmp/floruna-ci
-ssh deploy@2.24.31.169 'cat >> ~/.ssh/authorized_keys' < /tmp/floruna-ci.pub
-gh secret set VPS_HOST    -R WillianSouzh3/floruna-dotnet-backend -b 2.24.31.169
-gh secret set VPS_USER    -R WillianSouzh3/floruna-dotnet-backend -b deploy
+ssh "$VPS" 'cat >> ~/.ssh/authorized_keys' < /tmp/floruna-ci.pub
+gh secret set VPS_HOST    -R WillianSouzh3/floruna-dotnet-backend -b "${VPS#*@}"
+gh secret set VPS_USER    -R WillianSouzh3/floruna-dotnet-backend -b "${VPS%@*}"
 gh secret set VPS_SSH_KEY -R WillianSouzh3/floruna-dotnet-backend < /tmp/floruna-ci
 shred -u /tmp/floruna-ci /tmp/floruna-ci.pub
 ```
@@ -83,7 +86,7 @@ Daí em diante, todo push na `main` com CI verde implanta sozinho.
 ## Operação
 
 ```bash
-ssh deploy@2.24.31.169
+ssh "$VPS"
 cd ~/floruna-dotnet
 docker compose -f docker-compose.prod.yml ps
 docker compose -f docker-compose.prod.yml logs -f --tail 100 floruna-api      # logs em JSON
