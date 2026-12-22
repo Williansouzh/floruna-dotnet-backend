@@ -79,7 +79,8 @@ internal sealed class FiscalEmitHandler(
             new FiscalIssuer(
                 profile.Cnpj, profile.RazaoSocial, profile.InscricaoEstadual, profile.Regime,
                 new FiscalAddress(profile.Street, profile.Number, profile.Complement, profile.Neighborhood, profile.City, profile.State, profile.ZipCode),
-                certificate, password, csc, profile.CscId),
+                certificate, password, csc, profile.CscId)
+            { Numbering = profile.Numbering },
             new FiscalOrderPayload(
                 order.Id.Value.ToString(), order.SubtotalCents, order.DiscountCents, order.TotalCents, document.BuyerCnpj,
                 [.. order.Items.Select(i => Line(i, fiscalOf[i.ProductId.Value]))])

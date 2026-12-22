@@ -2402,6 +2402,26 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("neighborhood");
 
+                    b.Property<int>("NfceNextNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("nfce_next_number");
+
+                    b.Property<int>("NfceSeries")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("nfce_series");
+
+                    b.Property<int>("NfeNextNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("nfe_next_number");
+
+                    b.Property<int>("NfeSeries")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("nfe_series");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(30)

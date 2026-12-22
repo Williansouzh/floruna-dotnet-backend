@@ -66,6 +66,19 @@ public sealed record FiscalProfileInput(
     bool Enabled, bool DraftMode, string Environment, string Cnpj, string RazaoSocial, string InscricaoEstadual, string Regime, string CscId, string? ProviderRef,
     string DocTypeDefault, bool PdvFiscalDefault, string Street, string Number, string? Complement, string Neighborhood, string City, string State, string ZipCode);
 
+/// <summary>
+/// De onde a numeração continua, para a loja que já emitia em outro sistema. Próximo número 0 = não informado: o provedor numera sozinho.
+/// </summary>
+public sealed record FiscalNumbering(int NfceSeries, int NfceNextNumber, int NfeSeries, int NfeNextNumber)
+{
+    /// <summary>Séries acima desta são reservadas pela SEFAZ.</summary>
+    public const int MaxSeries = 889;
+
+    public const int MaxNumber = 999_999_999;
+
+    public static readonly FiscalNumbering Default = new(1, 0, 1, 0);
+}
+
 /// <summary>Segredos já cifrados: null mantém o que está guardado.</summary>
 public sealed record FiscalSecrets(string? CertificateA1, string? CertificatePassword, string? Csc);
 
@@ -143,6 +156,18 @@ public sealed class FiscalProfile : Entity<Guid>, ITenantOwned
 
     public string ZipCode { get; private set; }
 
+    public int NfceSeries { get; private set; } = FiscalNumbering.Default.NfceSeries;
+
+    /// <summary>Próximo número da NFC-e; 0 = o provedor numera sozinho.</summary>
+    public int NfceNextNumber { get; private set; }
+
+    public int NfeSeries { get; private set; } = FiscalNumbering.Default.NfeSeries;
+
+    /// <summary>Próximo número da NF-e; 0 = o provedor numera sozinho.</summary>
+    public int NfeNextNumber { get; private set; }
+
+    public FiscalNumbering Numbering => new(NfceSeries, NfceNextNumber, NfeSeries, NfeNextNumber);
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -190,6 +215,12 @@ public sealed class FiscalProfile : Entity<Guid>, ITenantOwned
         Csc = secrets.Csc ?? Csc;
         UpdatedAt = now;
         return Result.Success();
+    }
+
+    public void SetNumbering(FiscalNumbering numbering)
+    {
+        ArgumentNullException.ThrowIfNull(numbering);
+        (NfceSeries, NfceNextNumber, NfeSeries, NfeNextNumber) = (numbering.NfceSeries, numbering.NfceNextNumber, numbering.NfeSeries, numbering.NfeNextNumber);
     }
 
     public void Disable(DateTimeOffset now)

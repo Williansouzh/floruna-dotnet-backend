@@ -31,6 +31,9 @@ internal sealed class FiscalProfileConfiguration : IEntityTypeConfiguration<Fisc
         builder.Property(p => p.City).HasMaxLength(120).IsRequired();
         builder.Property(p => p.State).HasMaxLength(2).IsRequired();
         builder.Property(p => p.ZipCode).HasMaxLength(8).IsRequired();
+        builder.Property(p => p.NfceSeries).HasDefaultValue(1).HasSentinel(-1);
+        builder.Property(p => p.NfeSeries).HasDefaultValue(1).HasSentinel(-1);
+        builder.Ignore(p => p.Numbering);
         builder.Ignore(p => p.HasCertificate);
         builder.Ignore(p => p.HasCertificatePassword);
         builder.Ignore(p => p.HasCsc);

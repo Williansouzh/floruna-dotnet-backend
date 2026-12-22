@@ -15,14 +15,14 @@ namespace Floruna.Application.Fiscal;
 public sealed record FiscalProfileView(
     string Id, bool Enabled, bool DraftMode, string Environment, string Cnpj, string RazaoSocial, string InscricaoEstadual, string Regime, string CscId, string ProviderRef,
     string DocTypeDefault, bool PdvFiscalDefault, string Street, string Number, string Complement, string Neighborhood, string City, string State, string ZipCode,
-    string CreatedAt, string UpdatedAt, bool HasCertificate, bool HasCertificatePassword, bool HasCsc)
+    string CreatedAt, string UpdatedAt, bool HasCertificate, bool HasCertificatePassword, bool HasCsc, int NfceSeries, int NfceNextNumber, int NfeSeries, int NfeNextNumber)
 {
     public static FiscalProfileView From(FiscalProfile p)
     {
         ArgumentNullException.ThrowIfNull(p);
         return new(p.Id.ToString(), p.Enabled, p.DraftMode, p.Environment, p.Cnpj, p.RazaoSocial, p.InscricaoEstadual, p.Regime, p.CscId, p.ProviderRef, p.DocTypeDefault,
             p.PdvFiscalDefault, p.Street, p.Number, p.Complement, p.Neighborhood, p.City, p.State, p.ZipCode, CatalogMapping.Iso(p.CreatedAt), CatalogMapping.Iso(p.UpdatedAt),
-            p.HasCertificate, p.HasCertificatePassword, p.HasCsc);
+            p.HasCertificate, p.HasCertificatePassword, p.HasCsc, p.NfceSeries, p.NfceNextNumber, p.NfeSeries, p.NfeNextNumber);
     }
 }
 
@@ -91,7 +91,11 @@ public sealed record FiscalAddress(string Street, string Number, string Compleme
 
 /// <summary>Emitente com os segredos já decifrados (só existem em memória, na hora da chamada).</summary>
 public sealed record FiscalIssuer(
-    string Cnpj, string RazaoSocial, string InscricaoEstadual, string Regime, FiscalAddress Address, string CertificateA1, string CertificatePassword, string Csc, string CscId);
+    string Cnpj, string RazaoSocial, string InscricaoEstadual, string Regime, FiscalAddress Address, string CertificateA1, string CertificatePassword, string Csc, string CscId)
+{
+    /// <summary>De onde a numeração de produção continua.</summary>
+    public FiscalNumbering Numbering { get; init; } = FiscalNumbering.Default;
+}
 
 /// <summary>Item do documento, com a tributação do produto (mesmos campos do Nest).</summary>
 public sealed record FiscalLine(
@@ -148,7 +152,7 @@ public sealed record GetFiscalProfileQuery : IQuery<FiscalProfileResponse>;
 public sealed record SaveFiscalProfileCommand(
     bool? Enabled, bool? DraftMode, string? Environment, string? Cnpj, string? RazaoSocial, string? InscricaoEstadual, string? Regime, string? CertificateA1,
     string? CertificatePassword, string? Csc, string? CscId, string? ProviderRef, string? DocTypeDefault, bool? PdvFiscalDefault, string? Street, string? Number,
-    string? Complement, string? Neighborhood, string? City, string? State, string? ZipCode) : ICommand<FiscalProfileResponse>;
+    string? Complement, string? Neighborhood, string? City, string? State, string? ZipCode, int? NfceSeries, int? NfceNextNumber, int? NfeSeries, int? NfeNextNumber) : ICommand<FiscalProfileResponse>;
 
 public sealed record RetryFiscalCommand(string OrderId) : ICommand<QueuedResponse>;
 
@@ -156,6 +160,9 @@ public sealed record CancelFiscalCommand(string OrderId, string? Reason) : IComm
 
 internal sealed partial class SaveFiscalProfileValidator : AbstractValidator<SaveFiscalProfileCommand>
 {
+    private const string SeriesMessage = "A série da nota deve ficar entre 0 e 889.";
+    private const string NumberMessage = "O próximo número da nota deve ter até 9 dígitos.";
+
     public SaveFiscalProfileValidator()
     {
         RuleFor(x => x.Enabled).NotNull();
@@ -174,6 +181,10 @@ internal sealed partial class SaveFiscalProfileValidator : AbstractValidator<Sav
         RuleFor(x => x.City).NotNull();
         RuleFor(x => x.State).NotNull().Matches(TwoLetters()).WithMessage("state deve ser a UF com duas letras maiúsculas.");
         RuleFor(x => x.ZipCode).NotNull().Matches(Digits8()).WithMessage("zipCode deve ter 8 dígitos.");
+        RuleFor(x => x.NfceSeries).InclusiveBetween(0, FiscalNumbering.MaxSeries).WithMessage(SeriesMessage);
+        RuleFor(x => x.NfeSeries).InclusiveBetween(0, FiscalNumbering.MaxSeries).WithMessage(SeriesMessage);
+        RuleFor(x => x.NfceNextNumber).InclusiveBetween(0, FiscalNumbering.MaxNumber).WithMessage(NumberMessage);
+        RuleFor(x => x.NfeNextNumber).InclusiveBetween(0, FiscalNumbering.MaxNumber).WithMessage(NumberMessage);
     }
 
     [GeneratedRegex(@"^\d{14}$")]
@@ -230,6 +241,11 @@ internal sealed class FiscalHandlers(
         {
             return applied.Error;
         }
+
+        // Ausente mantém o que está guardado: painel antigo não conhece estes campos.
+        profile.SetNumbering(new FiscalNumbering(
+            request.NfceSeries ?? profile.NfceSeries, request.NfceNextNumber ?? profile.NfceNextNumber,
+            request.NfeSeries ?? profile.NfeSeries, request.NfeNextNumber ?? profile.NfeNextNumber));
 
         var readiness = profile.Readiness(await repository.CountIncompleteActiveProductsAsync(cancellationToken));
         var incomplete = profile.Enabled && readiness.Count > 0;

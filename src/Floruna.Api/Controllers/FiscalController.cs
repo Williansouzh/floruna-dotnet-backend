@@ -11,7 +11,7 @@ namespace Floruna.Api.Controllers;
 public sealed record SaveFiscalProfileRequest(
     bool? Enabled, bool? DraftMode, string? Environment, string? Cnpj, string? RazaoSocial, string? InscricaoEstadual, string? Regime, string? CertificateA1,
     string? CertificatePassword, string? Csc, string? CscId, string? ProviderRef, string? DocTypeDefault, bool? PdvFiscalDefault, string? Street, string? Number,
-    string? Complement, string? Neighborhood, string? City, string? State, string? ZipCode);
+    string? Complement, string? Neighborhood, string? City, string? State, string? ZipCode, int? NfceSeries, int? NfceNextNumber, int? NfeSeries, int? NfeNextNumber);
 
 public sealed record CancelFiscalRequest(string? Reason);
 
@@ -36,7 +36,7 @@ public sealed class FiscalController(ISender sender) : ApiController
                 new SaveFiscalProfileCommand(
                     body.Enabled, body.DraftMode, body.Environment, body.Cnpj, body.RazaoSocial, body.InscricaoEstadual, body.Regime, body.CertificateA1, body.CertificatePassword,
                     body.Csc, body.CscId, body.ProviderRef, body.DocTypeDefault, body.PdvFiscalDefault, body.Street, body.Number, body.Complement, body.Neighborhood, body.City,
-                    body.State, body.ZipCode),
+                    body.State, body.ZipCode, body.NfceSeries, body.NfceNextNumber, body.NfeSeries, body.NfeNextNumber),
                 cancellationToken),
             Ok);
     }

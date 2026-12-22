@@ -237,6 +237,7 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
                 csc = production ? issuer.Csc : null,
                 csc_homologacao_id = production ? null : issuer.CscId,
                 csc_homologacao = production ? null : issuer.Csc,
+                series = production ? Series(issuer.Numbering) : null,
             },
             options: Json);
         var saved = await SendAsync(HttpMethod.Put, "emitente", company.Value, emitter, null, cancellationToken);
@@ -247,6 +248,19 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
 
         emitters.Remember(issuer.Cnpj, fingerprint);
         return null;
+    }
+
+    /// <summary>
+    /// Séries com o número de onde continuar; null = nada informado. O número é só o piso deles: reenviar o mesmo depois de emitir não
+    /// volta a contagem. Vale só em produção, porque a homologação numera à parte.
+    /// </summary>
+    private static object[]? Series(FiscalNumbering numbering)
+    {
+        var series = new[] { (Model: "nfce", Series: numbering.NfceSeries, Next: numbering.NfceNextNumber), (Model: "nfe", Series: numbering.NfeSeries, Next: numbering.NfeNextNumber) }
+            .Where(s => s.Next > 0)
+            .Select(object (s) => new { modelo = s.Model, ambiente = "producao", serie = s.Series, proximo = s.Next, padrao = true })
+            .ToArray();
+        return series.Length > 0 ? series : null;
     }
 
     /// <summary>
