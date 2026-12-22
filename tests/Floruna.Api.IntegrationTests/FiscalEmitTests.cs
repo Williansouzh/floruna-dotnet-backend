@@ -29,6 +29,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
     {
         Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
         Provider.OnXml = null;
+        Provider.EmitsOnlineOrders = true;
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Floruna.Infrastructure.Persistence.FlorunaDbContext>();
         foreach (var store in _stores)
@@ -286,6 +287,29 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         document.OrderId.ToString().ShouldBe(orderId);
         document.Status.ShouldBe(FiscalStatuses.Autorizada);
         Provider.Emissions.Count(e => e.Order.Id == orderId).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_paid_online_order_asks_for_no_note_when_the_provider_cannot_issue_it()
+    {
+        var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
+        _stores.Add(store);
+        (await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", Profile())).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await store.Admin.PutAsJsonAsync("/api/v1/settings/payments", new { pixKey = "pix@loja.com.br", pixReceiverName = "Flora e Lis", pixCity = "Sao Paulo" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var (orderId, _) = await store.PlaceAsync(await store.TaxedProductAsync(price: 20_000));
+        using var intent = await store.GetJsonAsync($"/api/v1/payments/intents?orderId={orderId}");
+        var intentId = intent.Data().GetProperty("paymentIntent").GetProperty("id").GetString();
+        (await store.Admin.PostAsJsonAsync($"/api/v1/payments/intents/{intentId}/confirm-manual", new
+        {
+            amount = 20_000,
+            externalId = "E3",
+            evidence = new { type = "pix_receipt", reference = "E3", note = "conferido" },
+            idempotencyKey = "k3",
+        })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        Provider.EmitsOnlineOrders = false;
+        await DrainOutboxAsync();
+
+        await store.SeedAsync(async (db, _) => (await db.FiscalDocuments.CountAsync()).ShouldBe(0));
     }
 
     [Fact]
