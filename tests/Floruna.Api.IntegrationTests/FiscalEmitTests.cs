@@ -186,6 +186,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         await DrainOutboxAsync();
         (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Autorizada);
         Provider.Emissions.Where(e => e.Order.Id == orderId).Select(e => e.IdempotencyKey).ShouldBe([$"order:{orderId}", $"order:{orderId}"]); // mesma chave: não pode sair segunda nota
+        Provider.Emissions.Where(e => e.Order.Id == orderId).Select(e => e.PendingProviderId).ShouldBe([string.Empty, "prov-9"]); // a segunda pergunta pela primeira
     }
 
     [Fact]
