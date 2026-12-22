@@ -11,8 +11,9 @@ namespace Floruna.Application.Fiscal;
 
 /// <summary>
 /// Consome a fila de emissão (<see cref="FiscalEmitRequested"/>): chama o provedor e leva o documento de pendente para autorizado
-/// ou rejeitado. Falha, recusa e "ainda processando" gravam o estado e relançam, para a outbox tentar de novo com backoff e, esgotadas
-/// as tentativas, mandar a mensagem para a fila de mortas (como o Nest: o documento fica <c>rejeitada</c> até alguém usar o retry).
+/// ou rejeitado. Falha do provedor e "ainda processando" gravam o estado e relançam, para a outbox tentar de novo com backoff e,
+/// esgotadas as tentativas, mandar a mensagem para a fila de mortas. Recusa e cadastro incompleto não se repetem sozinhos (o Nest
+/// repetia): o documento fica <c>rejeitada</c>, com o motivo, até alguém corrigir e usar o retry.
 /// </summary>
 internal sealed class FiscalEmitHandler(
     IFiscalRepository repository, IOrderRepository orders, IFiscalProvider provider, ISecretProtector secrets, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)
@@ -34,21 +35,21 @@ internal sealed class FiscalEmitHandler(
         var allowed = PlanCatalog.For(tenantContext.Tenant?.EffectivePlan ?? TenantPlan.Free).Allows(PlanFeature.Fiscal);
         if (!allowed || profile is not { IsOperational: true })
         {
-            await FailAsync(document, "Perfil fiscal não está habilitado para transmissão.", cancellationToken);
+            await StopAsync(document, "Perfil fiscal não está habilitado para transmissão.", cancellationToken);
             return;
         }
 
         var readiness = profile.Readiness(await repository.CountIncompleteActiveProductsAsync(cancellationToken));
         if (readiness.Count > 0)
         {
-            await FailAsync(document, $"Perfil fiscal inválido: {string.Join("; ", readiness)}", cancellationToken);
+            await StopAsync(document, $"Perfil fiscal inválido: {string.Join("; ", readiness)}", cancellationToken);
             return;
         }
 
         var order = await orders.GetAsync(new OrderId(document.OrderId), cancellationToken);
         if (order is null)
         {
-            await FailAsync(document, "Pedido referenciado pela outbox não existe.", cancellationToken);
+            await StopAsync(document, "Pedido referenciado pela outbox não existe.", cancellationToken);
             return;
         }
 
@@ -56,7 +57,7 @@ internal sealed class FiscalEmitHandler(
         var missing = order.Items.FirstOrDefault(i => !fiscalOf.ContainsKey(i.ProductId.Value));
         if (missing is not null)
         {
-            await FailAsync(document, $"Produto fiscal não encontrado: {missing.Name}.", cancellationToken);
+            await StopAsync(document, $"Produto fiscal não encontrado: {missing.Name}.", cancellationToken);
             return;
         }
 
@@ -67,12 +68,12 @@ internal sealed class FiscalEmitHandler(
         var csc = Open("csc", profile.Csc);
         if (certificate is null || password is null || csc is null)
         {
-            await FailAsync(document, "Segredo fiscal ilegível: salve o perfil fiscal de novo.", cancellationToken);
+            await StopAsync(document, "Segredo fiscal ilegível: salve o perfil fiscal de novo.", cancellationToken);
             return;
         }
 
         var request = new FiscalEmitRequest(
-            $"order:{order.Id.Value}",
+            document.EmissionKey,
             profile.Environment,
             document.DocType,
             new FiscalIssuer(
@@ -81,7 +82,16 @@ internal sealed class FiscalEmitHandler(
                 certificate, password, csc, profile.CscId),
             new FiscalOrderPayload(
                 order.Id.Value.ToString(), order.SubtotalCents, order.DiscountCents, order.TotalCents, document.BuyerCnpj,
-                [.. order.Items.Select(i => Line(i, fiscalOf[i.ProductId.Value]))]));
+                [.. order.Items.Select(i => Line(i, fiscalOf[i.ProductId.Value]))])
+            {
+                Origin = order.Origin,
+                DeliveryFee = order.DeliveryFeeCents,
+                GiftCardFee = order.GiftCardFeeCents,
+                Cashback = order.CashbackUsedCents,
+                Payments = order.Payments.Count > 0
+                    ? [.. order.Payments.Select(p => new FiscalPayment(p.Method, p.AmountCents))]
+                    : [new FiscalPayment(order.PaymentMethod, order.TotalCents)],
+            });
 
         var emitted = await provider.EmitAsync(request, cancellationToken);
         if (emitted.IsFailure)
@@ -103,7 +113,9 @@ internal sealed class FiscalEmitHandler(
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 throw new InvalidOperationException(ProcessingMarker);
             case "rejected":
-                await FailAsync(document, string.IsNullOrWhiteSpace(result.Message) ? "Documento rejeitado pelo provedor." : result.Message, cancellationToken);
+                // Recusa é resposta final: reenviar o mesmo documento daria a mesma recusa (e há provedor que cobra por ela).
+                document.RejectByProvider(string.IsNullOrWhiteSpace(result.Message) ? "Documento rejeitado pelo provedor." : result.Message, now);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
                 break;
             default:
                 // O Nest tratava qualquer outro status como autorizado; aqui não se inventa sucesso.
@@ -116,6 +128,14 @@ internal sealed class FiscalEmitHandler(
         item.ProductId.Value.ToString(), item.Name, item.Quantity, item.UnitPriceCents,
         fiscal.Ncm, fiscal.Cest, fiscal.Origem, fiscal.Cfop, fiscal.Csosn, fiscal.Cst, fiscal.Unidade);
 
+    /// <summary>Falta algo que só uma pessoa resolve (cadastro, produto): registra o motivo e encerra; o "tentar de novo" do painel reabre.</summary>
+    private Task StopAsync(FiscalDocument document, string message, CancellationToken cancellationToken)
+    {
+        document.Reject(message, clock.GetUtcNow());
+        return unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Resultado desconhecido (provedor fora do ar ou resposta estranha): registra e relança, para a outbox repetir com a MESMA chave.</summary>
     private async Task FailAsync(FiscalDocument document, string message, CancellationToken cancellationToken)
     {
         document.Reject(message, clock.GetUtcNow());

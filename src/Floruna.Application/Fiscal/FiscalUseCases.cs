@@ -69,7 +69,27 @@ public sealed record FiscalIssuer(
 public sealed record FiscalLine(
     string Code, string Description, int Quantity, long UnitPrice, string Ncm, string Cest, string Origem, string Cfop, string Csosn, string Cst, string Unidade);
 
-public sealed record FiscalOrderPayload(string Id, long Subtotal, long Discount, long Total, string BuyerCnpj, IReadOnlyList<FiscalLine> Items);
+/// <summary>Uma forma de pagamento da venda (centavos), nos nomes do contrato: <c>dinheiro, pix, cartao_debito, cartao_credito, outro</c>.</summary>
+public sealed record FiscalPayment(string Method, long Amount);
+
+/// <summary>
+/// Valores da venda em centavos: <c>Total = Subtotal - Discount + DeliveryFee + GiftCardFee - Cashback</c>. A nota exige as formas de
+/// pagamento e o frete; sem eles os itens não fecham com o total. <c>Cashback</c> é forma de pagamento, não desconto, e por isso a
+/// soma de <c>Payments</c> é o <c>Total</c> (o que foi pago fora do cashback).
+/// </summary>
+public sealed record FiscalOrderPayload(string Id, long Subtotal, long Discount, long Total, string BuyerCnpj, IReadOnlyList<FiscalLine> Items)
+{
+    /// <summary><c>online</c> ou <c>pdv</c>: decide a indicação de presença do comprador.</summary>
+    public string Origin { get; init; } = "online";
+
+    public long DeliveryFee { get; init; }
+
+    public long GiftCardFee { get; init; }
+
+    public long Cashback { get; init; }
+
+    public IReadOnlyList<FiscalPayment> Payments { get; init; } = [];
+}
 
 public sealed record FiscalEmitRequest(string IdempotencyKey, string Environment, string DocType, FiscalIssuer Issuer, FiscalOrderPayload Order);
 

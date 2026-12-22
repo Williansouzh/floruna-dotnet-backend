@@ -118,6 +118,9 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         sent.Issuer.Address.ZipCode.ShouldBe("01001000");
         sent.Order.Id.ShouldBe(orderId);
         sent.Order.Subtotal.ShouldBe(12_500);
+        sent.Order.Origin.ShouldBe("online");
+        sent.Order.Total.ShouldBe(sent.Order.Subtotal - sent.Order.Discount + sent.Order.DeliveryFee + sent.Order.GiftCardFee - sent.Order.Cashback);
+        sent.Order.Payments.ShouldHaveSingleItem().ShouldBe(new FiscalPayment("pix", sent.Order.Total));
         var line = sent.Order.Items.ShouldHaveSingleItem();
         line.UnitPrice.ShouldBe(12_500);
         (line.Ncm, line.Origem, line.Cfop, line.Csosn, line.Unidade).ShouldBe(("06031900", "0", "5102", "102", "un")); // tributação do produto vai junto
@@ -137,9 +140,9 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
     }
 
     [Fact]
-    public async Task A_rejection_keeps_the_reason_and_the_queue_retries_until_it_works()
+    public async Task A_rejection_keeps_the_reason_and_waits_for_a_manual_retry_with_a_new_key()
     {
-        var (store, _) = await QueuedAsync();
+        var (store, orderId) = await QueuedAsync();
         Provider.Emissions.Clear();
         Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "rejected", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, "NCM inválido");
 
@@ -151,25 +154,23 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         await store.SeedAsync(async (db, _) =>
         {
             var message = await db.OutboxMessages.AsNoTracking().SingleAsync(m => m.TenantId == store.TenantId && m.Type.EndsWith("FiscalEmitRequested"));
-            message.State.ShouldBe(OutboxState.Pending);
-            message.Attempts.ShouldBe(1);
-            message.NextAttemptAt.ShouldBeGreaterThan(DateTimeOffset.UtcNow.AddSeconds(20));
+            message.State.ShouldBe(OutboxState.Processed); // recusa não se repete sozinha
         });
 
         Provider.OnEmit = _ => new FiscalEmitResult("prov-2", "authorized", "chave", "11", "1", "proto", "https://d", "https://x", string.Empty);
-        await MakeOutboxDueAsync(store);
+        (await store.Admin.PostAsync($"/api/v1/fiscal/orders/{orderId}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
         await DrainOutboxAsync();
 
         var authorized = await DocumentAsync(store);
         authorized.Status.ShouldBe(FiscalStatuses.Autorizada);
         authorized.LastError.ShouldBeEmpty();
-        Provider.Emissions.Count.ShouldBe(2);
+        Provider.Emissions.Where(e => e.Order.Id == orderId).Select(e => e.IdempotencyKey).ShouldBe([$"order:{orderId}", $"order:{orderId}:1"]);
     }
 
     [Fact]
     public async Task A_document_still_processing_stays_pending_with_the_provider_id_until_authorized()
     {
-        var (store, _) = await QueuedAsync();
+        var (store, orderId) = await QueuedAsync();
         Provider.Emissions.Clear();
         Provider.OnEmit = _ => new FiscalEmitResult("prov-9", "processing", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
 
@@ -184,6 +185,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         await MakeOutboxDueAsync(store);
         await DrainOutboxAsync();
         (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Autorizada);
+        Provider.Emissions.Where(e => e.Order.Id == orderId).Select(e => e.IdempotencyKey).ShouldBe([$"order:{orderId}", $"order:{orderId}"]); // mesma chave: não pode sair segunda nota
     }
 
     [Fact]
