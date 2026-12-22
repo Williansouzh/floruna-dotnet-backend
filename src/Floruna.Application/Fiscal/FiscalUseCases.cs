@@ -63,6 +63,12 @@ public interface IFiscalRepository
 /// <summary>Provedor fiscal da PLATAFORMA (um adaptador neutro; o endpoint configurado traduz para Focus, PlugNotas etc.).</summary>
 public interface IFiscalProvider
 {
+    /// <summary>
+    /// Emite nota de venda pela internet (NF-e com <c>indPres</c> 2). False = pedido online pago não pede nota sozinho: a recusa certa
+    /// só apareceria para o cliente como "nota rejeitada".
+    /// </summary>
+    bool EmitsOnlineOrders { get; }
+
     Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken);
 
     /// <summary>XML autorizado (procNFe) de uma nota já emitida.</summary>

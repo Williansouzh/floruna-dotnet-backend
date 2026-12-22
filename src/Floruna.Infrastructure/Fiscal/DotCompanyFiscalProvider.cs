@@ -54,6 +54,9 @@ internal sealed class DotCompanyFiscalProvider(HttpClient http, IOptions<FiscalP
         ["outro"] = "outro",
     };
 
+    /// <summary>A NF-e deles sai sempre com <c>indPres</c> 1 (presencial) e recusa outro valor: seria declarar errado à SEFAZ.</summary>
+    public bool EmitsOnlineOrders => false;
+
     public async Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

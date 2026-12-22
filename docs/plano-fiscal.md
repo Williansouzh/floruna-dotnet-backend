@@ -58,7 +58,18 @@ Falta:
 - Falta guardar o XML do evento de cancelamento: hoje guardamos só o da nota.
 
 ### 3. NF-e nos pedidos online
-A NFC-e da DotCompany só aceita venda presencial e recusa frete. Hoje o pedido online usa o tipo padrão da loja (NFC-e), então:
+**A DotCompany não serve para esta etapa.** A NF-e dela sai sempre como venda presencial (`indPres` 1) e recusa outro valor
+(guia `fiscal-nfe.md`, lido em 22/12/2026); pedido online é `indPres` 2. Até haver outro provedor, pedido online pago não pede nota sozinho.
+
+Provedores com venda pela internet confirmada na documentação:
+
+| Provedor | Campo | Custo |
+|---|---|---|
+| Fiscal Contora | `presence_indicator`; cita venda em site próprio | R$ 0 até 500 eventos/mês, depois R$ 0,20; CNPJs ilimitados |
+| notas.dev | `presenca: 2` | R$ 0,10 por nota, sem mensalidade; NF-e em beta; até 50 empresas |
+| Focus NFe | `presenca_comprador: 2` | a partir de R$ 94,90/mês; CNPJs ilimitados por R$ 572/mês |
+
+Com o provedor escolhido:
 - pedido online passa a pedir NF-e (até lá é recusado com explicação, para não sair cupom errado);
 - o checkout pede CPF ou CNPJ (hoje só pede no frete nacional);
 - o endereço ganha o código IBGE do município;

@@ -81,6 +81,8 @@ public sealed class ApiCollection : ICollectionFixture<FlorunaApiFactory>
 /// <summary>Provedor fiscal falso: guarda o que recebeu e pode ser instruído a falhar.</summary>
 public sealed class FakeFiscalProvider : IFiscalProvider
 {
+    public bool EmitsOnlineOrders { get; set; } = true;
+
     public List<(string ProviderId, string Reason)> Cancellations { get; } = [];
 
     public bool Fail { get; set; }

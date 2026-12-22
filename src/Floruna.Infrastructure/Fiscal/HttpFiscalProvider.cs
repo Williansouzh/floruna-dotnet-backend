@@ -23,6 +23,8 @@ public sealed class FiscalProviderOptions
 /// <summary>Adaptador HTTP neutro do provedor fiscal da plataforma (mesmo contrato do Nest: <c>POST /documents/{id}/cancel</c>).</summary>
 internal sealed class HttpFiscalProvider(HttpClient http, IOptions<FiscalProviderOptions> options, IHostEnvironment environment) : IFiscalProvider
 {
+    public bool EmitsOnlineOrders => true;
+
     public async Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken)
     {
         var settings = Configured();

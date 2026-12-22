@@ -152,7 +152,7 @@ internal sealed class FiscalEmitHandler(
 /// A venda no balcão pede a emissão na própria venda (<c>fiscal</c>/<c>pdvFiscalDefault</c>, ver <c>PlacePosSaleHandler</c>).
 /// </summary>
 internal sealed class FiscalAutoRequestHandler(
-    IFiscalRepository repository, IOrderRepository orders, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)
+    IFiscalRepository repository, IOrderRepository orders, IFiscalProvider provider, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)
     : INotificationHandler<DomainEventNotification<PaymentConfirmed>>
 {
     public async Task Handle(DomainEventNotification<PaymentConfirmed> notification, CancellationToken cancellationToken)
@@ -170,7 +170,7 @@ internal sealed class FiscalAutoRequestHandler(
         }
 
         var order = await orders.GetAsync(notification.Event.OrderId, cancellationToken);
-        if (order is not { PaymentStatus: "approved" })
+        if (order is not { PaymentStatus: "approved" } || (order.Origin == "online" && !provider.EmitsOnlineOrders))
         {
             return;
         }
