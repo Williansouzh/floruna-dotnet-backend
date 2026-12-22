@@ -169,6 +169,8 @@ public sealed class FlorunaDbContext(DbContextOptions<FlorunaDbContext> options,
 
     public DbSet<Domain.Fiscal.FiscalProfile> FiscalProfiles => Set<Domain.Fiscal.FiscalProfile>();
 
+    public DbSet<Domain.Fiscal.FiscalXml> FiscalXmls => Set<Domain.Fiscal.FiscalXml>();
+
     public DbSet<Domain.Fiscal.FiscalDocument> FiscalDocuments => Set<Domain.Fiscal.FiscalDocument>();
 
     public DbSet<Domain.Operations.AppLog> AppLogs => Set<Domain.Operations.AppLog>();

@@ -51,8 +51,11 @@ Falta:
 É o caso mais simples: venda presencial, CPF opcional, sem frete.
 - Loja que já emitia NFC-e em outro sistema precisa de outra série ou do próximo número; hoje a série vai fixa em 1.
 - Venda com CNPJ do comprador pede NF-e e é recusada com explicação até a etapa 3.
-- Mostrar o DANFE para impressão de 80 mm depois da venda.
-- Guardar o XML autorizado no nosso armazenamento, não só o link do provedor.
+- Feito: o recibo do balcão espera a autorização e abre o cupom do provedor (PDF com QR Code) para imprimir. Falta conferir a
+  largura numa impressora de 80 mm: a documentação deles diz "layout padrão do cupom", sem a medida.
+- Feito: o XML autorizado fica na tabela `fiscal_xmls` e entra no backup do banco. O painel baixa o de cada nota ou o zip do mês,
+  com as canceladas à parte e um `FALTANDO.txt` quando algum ainda não chegou.
+- Falta guardar o XML do evento de cancelamento: hoje guardamos só o da nota.
 
 ### 3. NF-e nos pedidos online
 A NFC-e da DotCompany só aceita venda presencial e recusa frete. Hoje o pedido online usa o tipo padrão da loja (NFC-e), então:

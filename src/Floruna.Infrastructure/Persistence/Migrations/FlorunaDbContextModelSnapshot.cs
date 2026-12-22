@@ -2466,6 +2466,55 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                     b.ToTable("fiscal_profiles", (string)null);
                 });
 
+            modelBuilder.Entity("Floruna.Domain.Fiscal.FiscalXml", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AuthorizedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("authorized_at");
+
+                    b.Property<string>("Chave")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("chave");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Xml")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("xml");
+
+                    b.HasKey("Id")
+                        .HasName("pk_fiscal_xmls");
+
+                    b.HasIndex("TenantId", "AuthorizedAt")
+                        .HasDatabaseName("ix_fiscal_xmls_tenant_id_authorized_at");
+
+                    b.HasIndex("TenantId", "Chave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_fiscal_xmls_tenant_id_chave");
+
+                    b.HasIndex("TenantId", "OrderId")
+                        .HasDatabaseName("ix_fiscal_xmls_tenant_id_order_id");
+
+                    b.ToTable("fiscal_xmls", (string)null);
+                });
+
             modelBuilder.Entity("Floruna.Domain.Fulfillments.DeliveryTask", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7426,6 +7475,16 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_fiscal_profiles_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Floruna.Domain.Fiscal.FiscalXml", b =>
+                {
+                    b.HasOne("Floruna.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fiscal_xmls_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Floruna.Domain.Fulfillments.DeliveryTask", b =>

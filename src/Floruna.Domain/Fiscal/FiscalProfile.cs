@@ -48,6 +48,12 @@ public static class FiscalErrors
 
     public static readonly Error CancelWindowExpired = Error.Validation("VALIDATION_ERROR", "A janela de 30 minutos para cancelamento expirou. Consulte o contador.");
 
+    public static readonly Error XmlNotStored = Error.NotFound("NOT_FOUND", "O XML desta nota ainda não foi recebido do provedor.");
+
+    public static readonly Error InvalidMonth = Error.Validation("VALIDATION_ERROR", "Informe o mês no formato AAAA-MM.");
+
+    public static readonly Error NoNotesInMonth = Error.NotFound("NOT_FOUND", "Nenhuma nota fiscal autorizada neste mês.");
+
     public static Error Incomplete(IEnumerable<string> missing) => Error.Validation("VALIDATION_ERROR", $"Configuração fiscal incompleta: {string.Join("; ", missing)}");
 }
 
@@ -282,8 +288,20 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
 
     public static FiscalDocument CreateFor(TenantId tenantId, Guid orderId, DateTimeOffset now) => new(tenantId, orderId, now);
 
+    /// <summary>O retry do painel parte de "rejeitada". Nota autorizada fica como está; cancelada abre outra nota, com outra chave.</summary>
     public void MarkRejected(DateTimeOffset now)
     {
+        if (Status == FiscalStatuses.Autorizada)
+        {
+            return;
+        }
+
+        if (Status == FiscalStatuses.Cancelada)
+        {
+            Rejections++;
+            ProviderId = string.Empty;
+        }
+
         Status = FiscalStatuses.Rejeitada;
         UpdatedAt = now;
     }
@@ -350,6 +368,7 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
         LastError = string.Empty;
         AuthorizedAt = now;
         UpdatedAt = now;
+        Raise(new FiscalNoteAuthorized(OrderId, TenantId, providerId, chave, now, now));
     }
 
     /// <summary>Só documento autorizado, com id no provedor e dentro da janela de 30 minutos.</summary>
@@ -373,3 +392,42 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
 
 /// <summary>A emissão foi pedida (pedido pago, perfil operacional): quem consome a fila chama o provedor.</summary>
 public sealed record FiscalEmitRequested(Guid DocumentId, Guid OrderId, TenantId TenantId, string DocType, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>A nota foi autorizada: quem consome a fila busca o XML e guarda a nossa cópia.</summary>
+public sealed record FiscalNoteAuthorized(Guid OrderId, TenantId TenantId, string ProviderId, string Chave, DateTimeOffset AuthorizedAt, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>
+/// XML autorizado de uma nota (procNFe), guardado por nós. Separado do <see cref="FiscalDocument"/> porque é arquivo morto: uma nota
+/// cancelada e emitida de novo tem dois XMLs, e os dois precisam continuar existindo.
+/// </summary>
+public sealed class FiscalXml : AggregateRoot<Guid>, ITenantOwned
+{
+    private FiscalXml()
+        : base(Guid.Empty) => Chave = Xml = string.Empty;
+
+    private FiscalXml(TenantId tenantId, Guid orderId, string chave, string xml, DateTimeOffset authorizedAt, DateTimeOffset now)
+        : base(Guid.CreateVersion7())
+    {
+        TenantId = tenantId;
+        OrderId = orderId;
+        Chave = chave;
+        Xml = xml;
+        AuthorizedAt = authorizedAt;
+        CreatedAt = now;
+    }
+
+    public TenantId TenantId { get; private set; }
+
+    public Guid OrderId { get; private set; }
+
+    public string Chave { get; private set; }
+
+    public string Xml { get; private set; }
+
+    public DateTimeOffset AuthorizedAt { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public static FiscalXml Create(TenantId tenantId, Guid orderId, string chave, string xml, DateTimeOffset authorizedAt, DateTimeOffset now) =>
+        new(tenantId, orderId, chave, xml, authorizedAt, now);
+}

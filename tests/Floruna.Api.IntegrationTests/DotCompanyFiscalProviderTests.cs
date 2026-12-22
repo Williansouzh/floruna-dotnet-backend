@@ -150,6 +150,16 @@ public sealed class DotCompanyFiscalProviderTests
     }
 
     [Fact]
+    public async Task The_xml_is_downloaded_by_note()
+    {
+        var (provider, http) = Create((HttpStatusCode.OK, """{"nota_id":98765,"xml":"<nfeProc/>"}""", null), (HttpStatusCode.TooManyRequests, "{}", null));
+
+        (await provider.GetXmlAsync("98765", default)).Value.ShouldBe("<nfeProc/>");
+        http.Calls[0].Path.ShouldBe("GET /api/v1/nfe/xml?nota_id=98765");
+        (await provider.GetXmlAsync("98765", default)).IsFailure.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Cancelling_sends_the_note_and_the_reason()
     {
         var (provider, http) = Create((HttpStatusCode.OK, """{"success":true}""", null), (HttpStatusCode.OK, """{"success":false,"message":"Fora do prazo"}""", null));

@@ -107,6 +107,19 @@ internal sealed class DotCompanyFiscalProvider(HttpClient http, IOptions<FiscalP
             : Error.Upstream(ErrorCode, reply.Message ?? "O provedor fiscal não confirmou o cancelamento.");
     }
 
+    public async Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(options.Value.ProviderToken))
+        {
+            return NotConfigured();
+        }
+
+        var reply = await SendAsync(HttpMethod.Get, $"nfe/xml?nota_id={Uri.EscapeDataString(providerId)}", null, null, cancellationToken);
+        return reply.IsSuccess && Text(reply.Body, "xml") is { Length: > 0 } xml
+            ? xml
+            : Error.Upstream(ErrorCode, reply.Message ?? "O provedor fiscal não devolveu o XML da nota.");
+    }
+
     /// <summary>Cadastra certificado, ambiente, endereço e CSC quando algo mudou. Null = pronto para emitir.</summary>
     private async Task<Result<FiscalEmitResult>?> SyncEmitterAsync(FiscalEmitRequest request, CancellationToken cancellationToken)
     {

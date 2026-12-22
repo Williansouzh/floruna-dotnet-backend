@@ -224,23 +224,29 @@ internal sealed class OrderQueryHandlers(IOrderRepository orders, IOrderQueries 
         {
             // Mesmo erro para "não existe" e "token errado": não revela quais IDs existem (RN-47).
             return order is not null && order.CanBeReadWith(request.Token)
-                ? new OrderEnvelope(OrderResponse.From(order, internalView: false))
+                ? await EnvelopeAsync(order, internalView: false, cancellationToken)
                 : OrderErrors.NotFound;
         }
 
         if (request.Role is not null && Domain.Identity.Roles.Staff.Contains(request.Role))
         {
-            return order is null ? OrderErrors.NotFound : new OrderEnvelope(OrderResponse.From(order, internalView: true));
+            return order is null ? OrderErrors.NotFound : await EnvelopeAsync(order, internalView: true, cancellationToken);
         }
 
         if (request.Role == Domain.Identity.Roles.Customer)
         {
             return order is not null && order.CustomerId == request.UserId
-                ? new OrderEnvelope(OrderResponse.From(order, internalView: false))
+                ? await EnvelopeAsync(order, internalView: false, cancellationToken)
                 : OrderErrors.NotFound;
         }
 
         return OrderErrors.ReadRequiresToken;
+    }
+
+    private async Task<OrderEnvelope> EnvelopeAsync(Order order, bool internalView, CancellationToken cancellationToken)
+    {
+        var fiscal = await queries.FiscalOfAsync([order.Id.Value], internalView, cancellationToken);
+        return new OrderEnvelope(OrderResponse.From(order, internalView) with { Fiscal = fiscal.GetValueOrDefault(order.Id.Value) });
     }
 
     public async Task<Result<OrderPage>> Handle(ListOrdersQuery request, CancellationToken cancellationToken) =>

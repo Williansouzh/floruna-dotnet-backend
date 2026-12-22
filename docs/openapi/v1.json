@@ -3368,6 +3368,72 @@
         ],
         "type": "object"
       },
+      "OrderFiscalResponse": {
+        "description": "Situa\u00E7\u00E3o da nota. \u0060LastError\u0060 e \u0060BuyerCnpj\u0060 s\u00F3 para a equipe; \u0060HasXml\u0060 diz se j\u00E1 guardamos o arquivo.",
+        "properties": {
+          "authorizedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buyerCnpj": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "chave": {
+            "type": "string"
+          },
+          "danfeUrl": {
+            "type": "string"
+          },
+          "docType": {
+            "type": "string"
+          },
+          "hasXml": {
+            "type": "boolean"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numero": {
+            "type": "string"
+          },
+          "protocolo": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serie": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "docType",
+          "status",
+          "chave",
+          "numero",
+          "serie",
+          "protocolo",
+          "danfeUrl",
+          "hasXml",
+          "requestedAt",
+          "authorizedAt"
+        ],
+        "type": "object"
+      },
       "OrderItemRequest": {
         "properties": {
           "productId": {
@@ -3613,6 +3679,17 @@
             "type": [
               "null",
               "array"
+            ]
+          },
+          "fiscal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderFiscalResponse",
+                "description": "Nota fiscal do pedido; ausente = nunca pedida. S\u00F3 nas leituras (\u0060GET /orders\u0060 e \u0060GET /orders/:id\u0060)."
+              }
             ]
           },
           "giftCard": {
@@ -13063,6 +13140,32 @@
         ]
       }
     },
+    "/api/v1/fiscal/orders/{id}/xml": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "XML autorizado da \u00FAltima nota do pedido (base64).",
+        "tags": [
+          "Fiscal"
+        ]
+      }
+    },
     "/api/v1/fiscal/profile": {
       "get": {
         "responses": {
@@ -13108,6 +13211,31 @@
           }
         },
         "summary": "Grava o perfil fiscal. Habilitar com cadastro incompleto \u00E9 recusado e deixa o perfil desabilitado.",
+        "tags": [
+          "Fiscal"
+        ]
+      }
+    },
+    "/api/v1/fiscal/xml": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Zip com os XMLs das notas do m\u00EAs (\u0060AAAA-MM\u0060) para a contabilidade; as canceladas v\u00E3o numa pasta pr\u00F3pria.",
         "tags": [
           "Fiscal"
         ]

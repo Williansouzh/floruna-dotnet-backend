@@ -28,6 +28,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
     public void Dispose()
     {
         Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
+        Provider.OnXml = null;
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Floruna.Infrastructure.Persistence.FlorunaDbContext>();
         foreach (var store in _stores)
@@ -377,5 +378,117 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         public string ContentRootPath { get; set; } = ".";
 
         public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
+    }
+
+    private static async Task<(string Name, byte[] Content)> FileAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var json = await response.ReadJsonAsync();
+        return (json.Data().GetProperty("fileName").GetString()!, json.Data().GetProperty("contentBase64").GetBytesFromBase64());
+    }
+
+    private static async Task<Dictionary<string, string>> ZipAsync(StoreKit store)
+    {
+        var month = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+        var (name, content) = await FileAsync(await store.Admin.GetAsync($"/api/v1/fiscal/xml?month={month}"));
+        name.ShouldBe($"notas-fiscais-{month}.zip");
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(content));
+        return zip.Entries.ToDictionary(e => e.FullName, e =>
+        {
+            using var reader = new StreamReader(e.Open());
+            return reader.ReadToEnd();
+        });
+    }
+
+    [Fact]
+    public async Task The_authorized_xml_is_stored_and_shown_on_the_order_and_survives_a_cancel_and_a_new_note()
+    {
+        const string first = "35260112345678000199650010000000201000000019";
+        const string second = "35260112345678000199650010000000211000000014";
+        var (store, orderId) = await QueuedAsync();
+        Provider.OnEmit = r => new FiscalEmitResult(
+            r.IdempotencyKey.EndsWith(":1", StringComparison.Ordinal) ? "xml-2" : "xml-1", "authorized",
+            r.IdempotencyKey.EndsWith(":1", StringComparison.Ordinal) ? second : first, "20", "1", "proto", "https://danfe/x", "", string.Empty);
+        await DrainOutboxAsync();
+
+        using (var order = await (await store.Admin.GetAsync($"/api/v1/orders/{orderId}")).ReadJsonAsync())
+        {
+            var fiscal = order.Data().GetProperty("order").GetProperty("fiscal");
+            fiscal.GetProperty("status").GetString().ShouldBe("autorizada");
+            fiscal.GetProperty("danfeUrl").GetString().ShouldBe("https://danfe/x");
+            fiscal.GetProperty("hasXml").GetBoolean().ShouldBeTrue();
+        }
+
+        using (var list = await (await store.Admin.GetAsync("/api/v1/orders")).ReadJsonAsync())
+        {
+            list.Data().GetProperty("orders")[0].GetProperty("fiscal").GetProperty("chave").GetString().ShouldBe(first);
+        }
+
+        var (name, content) = await FileAsync(await store.Admin.GetAsync($"/api/v1/fiscal/orders/{orderId}/xml"));
+        name.ShouldBe($"{first}-procNFe.xml");
+        System.Text.Encoding.UTF8.GetString(content).ShouldBe($"<nfeProc>{first}</nfeProc>");
+
+        // Retry de nota autorizada não mexe nela.
+        using (var retry = await (await store.Admin.PostAsync($"/api/v1/fiscal/orders/{orderId}/retry", null)).ReadJsonAsync())
+        {
+            retry.Data().GetProperty("queued").GetBoolean().ShouldBeFalse();
+        }
+
+        (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Autorizada);
+
+        (await store.Admin.PostAsJsonAsync($"/api/v1/fiscal/orders/{orderId}/cancel", new { reason = "Venda desfeita no balcão" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await store.Admin.PostAsync($"/api/v1/fiscal/orders/{orderId}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await DrainOutboxAsync();
+
+        var last = Provider.Emissions.Last(e => e.Order.Id == orderId);
+        (last.IdempotencyKey, last.PendingProviderId).ShouldBe(($"order:{orderId}:1", string.Empty)); // nota nova, não a cancelada
+        (await ZipAsync(store)).Keys.ShouldBe([$"canceladas/{first}-procNFe.xml", $"{second}-procNFe.xml"], ignoreOrder: true);
+
+        // Outra loja não vê nada disso.
+        var other = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
+        (await other.Admin.GetAsync($"/api/v1/fiscal/orders/{orderId}/xml")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_failed_or_wrong_xml_download_repeats_without_emitting_again_and_the_export_says_what_is_missing()
+    {
+        const string key = "35260112345678000199650010000000301000000018";
+        var (store, orderId) = await QueuedAsync();
+        Provider.OnEmit = _ => new FiscalEmitResult("xml-3", "authorized", key, "30", "1", "proto", "https://danfe/y", "", string.Empty);
+        Provider.OnXml = _ => "<nfeProc>outra nota</nfeProc>";
+        await DrainOutboxAsync();
+
+        (await DocumentAsync(store)).Status.ShouldBe(FiscalStatuses.Autorizada); // a nota saiu, mesmo sem o arquivo
+        (await store.Admin.GetAsync($"/api/v1/fiscal/orders/{orderId}/xml")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ZipAsync(store)).ShouldHaveSingleItem().Value.ShouldContain(key);
+
+        Provider.OnXml = null;
+        await store.SeedAsync((db, _) => db.Database.ExecuteSqlRawAsync(
+            "UPDATE outbox_messages SET next_attempt_at = now() - interval '1 second' WHERE state = 'Pending' AND tenant_id = {0} AND type LIKE '%FiscalNoteAuthorized'", store.TenantId));
+        await DrainOutboxAsync();
+
+        (await ZipAsync(store)).Keys.ShouldBe([$"{key}-procNFe.xml"]);
+        Provider.Emissions.Count(e => e.Order.Id == orderId).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_buyer_sees_the_note_but_not_the_internal_reason()
+    {
+        var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
+        var (orderId, token) = await store.PlaceAsync(await store.TaxedProductAsync(price: 5_000));
+        await store.SeedAsync(async (db, _) =>
+        {
+            var document = FiscalDocument.CreateFor(new TenantId(store.TenantId), Guid.Parse(orderId), DateTimeOffset.UtcNow);
+            document.Reject("NCM inexistente", DateTimeOffset.UtcNow);
+            db.FiscalDocuments.Add(document);
+            await db.SaveChangesAsync();
+        });
+
+        using var order = await (await store.Shopper.GetAsync($"/api/v1/orders/{orderId}?token={token}")).ReadJsonAsync();
+        var fiscal = order.Data().GetProperty("order").GetProperty("fiscal");
+        fiscal.GetProperty("status").GetString().ShouldBe("rejeitada");
+        fiscal.TryGetProperty("lastError", out _).ShouldBeFalse();
+        (await store.Admin.GetAsync("/api/v1/fiscal/xml?month=2020-01")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await store.Admin.GetAsync("/api/v1/fiscal/xml?month=janeiro")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 }

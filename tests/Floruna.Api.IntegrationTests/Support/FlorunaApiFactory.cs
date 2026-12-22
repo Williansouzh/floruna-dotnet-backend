@@ -91,11 +91,25 @@ public sealed class FakeFiscalProvider : IFiscalProvider
     public Func<FiscalEmitRequest, Result<FiscalEmitResult>> OnEmit { get; set; } = _ =>
         new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
 
+    /// <summary>XML que o provedor devolve (padrão: um que cita a chave da última emissão com aquele id).</summary>
+    public Func<string, Result<string>>? OnXml { get; set; }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _keys = new();
+
     public Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest request, CancellationToken cancellationToken)
     {
         Emissions.Add(request);
-        return Task.FromResult(OnEmit(request));
+        var result = OnEmit(request);
+        if (result.IsSuccess)
+        {
+            _keys[result.Value.Id] = result.Value.Chave;
+        }
+
+        return Task.FromResult(result);
     }
+
+    public Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken) =>
+        Task.FromResult(OnXml?.Invoke(providerId) ?? $"<nfeProc>{_keys.GetValueOrDefault(providerId)}</nfeProc>");
 
     public Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken)
     {

@@ -49,6 +49,29 @@ internal sealed class HttpFiscalProvider(HttpClient http, IOptions<FiscalProvide
         }
     }
 
+    public async Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken)
+    {
+        var settings = Configured();
+        if (settings.IsFailure)
+        {
+            return settings.Error;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{settings.Value.ProviderUrl!.TrimEnd('/')}/documents/{Uri.EscapeDataString(providerId)}/xml");
+        request.Headers.Authorization = new("Bearer", settings.Value.ProviderToken);
+        try
+        {
+            using var response = await http.SendAsync(request, cancellationToken);
+            return response.IsSuccessStatusCode
+                ? await response.Content.ReadAsStringAsync(cancellationToken)
+                : Error.Upstream("FISCAL_PROVIDER_ERROR", $"O XML da nota respondeu HTTP {(int)response.StatusCode}.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return Error.Upstream("FISCAL_PROVIDER_ERROR", "O provedor fiscal não respondeu.");
+        }
+    }
+
     public async Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest emit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(emit);
