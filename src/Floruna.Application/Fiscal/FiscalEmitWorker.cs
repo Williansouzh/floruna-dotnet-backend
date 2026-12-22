@@ -85,6 +85,10 @@ internal sealed class FiscalEmitHandler(
                 [.. order.Items.Select(i => Line(i, fiscalOf[i.ProductId.Value]))])
             {
                 Origin = order.Origin,
+                Buyer = order.Origin == "online"
+                    ? new FiscalBuyer(order.BuyerDocument, order.Customer.Name, order.Address is { } a ? new FiscalAddress(a.Street, a.Number, a.Complement ?? string.Empty, a.Neighborhood, a.City, a.State, a.ZipCode) : null)
+                    : null,
+                PaidViaGateway = order.PaymentRail == PaymentContract.Rail(PaymentRail.MercadoPago),
                 DeliveryFee = order.DeliveryFeeCents,
                 GiftCardFee = order.GiftCardFeeCents,
                 Cashback = order.CashbackUsedCents,
@@ -152,7 +156,7 @@ internal sealed class FiscalEmitHandler(
 /// A venda no balcão pede a emissão na própria venda (<c>fiscal</c>/<c>pdvFiscalDefault</c>, ver <c>PlacePosSaleHandler</c>).
 /// </summary>
 internal sealed class FiscalAutoRequestHandler(
-    IFiscalRepository repository, IOrderRepository orders, IFiscalProvider provider, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)
+    IFiscalRepository repository, IOrderRepository orders, OnlineFiscalPolicy onlineFiscal, ITenantContext tenantContext, IUnitOfWork unitOfWork, TimeProvider clock)
     : INotificationHandler<DomainEventNotification<PaymentConfirmed>>
 {
     public async Task Handle(DomainEventNotification<PaymentConfirmed> notification, CancellationToken cancellationToken)
@@ -170,7 +174,7 @@ internal sealed class FiscalAutoRequestHandler(
         }
 
         var order = await orders.GetAsync(notification.Event.OrderId, cancellationToken);
-        if (order is not { PaymentStatus: "approved" } || (order.Origin == "online" && !provider.EmitsOnlineOrders))
+        if (order is not { PaymentStatus: "approved" } || (order.Origin == "online" && !await onlineFiscal.AppliesAsync(cancellationToken)))
         {
             return;
         }
@@ -183,7 +187,7 @@ internal sealed class FiscalAutoRequestHandler(
             repository.Add(document);
         }
 
-        if (document.Request(profile.DocTypeDefault, document.BuyerCnpj, now))
+        if (document.Request(order.Origin == "online" ? FiscalDocTypes.Nfe : profile.DocTypeDefault, document.BuyerCnpj, now))
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }

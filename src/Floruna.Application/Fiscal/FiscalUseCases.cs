@@ -91,6 +91,9 @@ public sealed record FiscalIssuer(
 public sealed record FiscalLine(
     string Code, string Description, int Quantity, long UnitPrice, string Ncm, string Cest, string Origem, string Cfop, string Csosn, string Cst, string Unidade);
 
+/// <summary>Quem comprou, para a NF-e. <c>Address</c> é o da entrega; null = retirada na loja (o checkout não pede endereço).</summary>
+public sealed record FiscalBuyer(string Document, string Name, FiscalAddress? Address);
+
 /// <summary>Uma forma de pagamento da venda (centavos), nos nomes do contrato: <c>dinheiro, pix, cartao_debito, cartao_credito, outro</c>.</summary>
 public sealed record FiscalPayment(string Method, long Amount);
 
@@ -103,6 +106,12 @@ public sealed record FiscalOrderPayload(string Id, long Subtotal, long Discount,
 {
     /// <summary><c>online</c> ou <c>pdv</c>: decide a indicação de presença do comprador.</summary>
     public string Origin { get; init; } = "online";
+
+    /// <summary>Só no pedido online.</summary>
+    public FiscalBuyer? Buyer { get; init; }
+
+    /// <summary>Pix gerado pelo gateway (dinâmico); false = chave Pix da loja (estático) ou balcão.</summary>
+    public bool PaidViaGateway { get; init; }
 
     public long DeliveryFee { get; init; }
 
@@ -256,8 +265,9 @@ internal sealed class FiscalHandlers(
 
         // Repetir parte de "rejeitada" (como no Nest); a marcação fica mesmo se a loja não estiver pronta para emitir.
         document.MarkRejected(now);
+        var docType = order.Origin == "online" ? FiscalDocTypes.Nfe : document.DocType;
         var profile = await repository.GetProfileAsync(cancellationToken);
-        var queued = Allowed && profile is { IsOperational: true } && document.Request(document.DocType, document.BuyerCnpj, now);
+        var queued = Allowed && profile is { IsOperational: true } && document.Request(docType, document.BuyerCnpj, now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new QueuedResponse(queued);
     }

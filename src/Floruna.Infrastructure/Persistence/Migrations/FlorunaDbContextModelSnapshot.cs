@@ -4037,6 +4037,13 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("access_token_hash");
 
+                    b.Property<string>("BuyerDocument")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasDefaultValue("")
+                        .HasColumnName("buyer_document");
+
                     b.Property<long>("CashReceivedCents")
                         .HasColumnType("bigint")
                         .HasColumnName("cash_received_cents");

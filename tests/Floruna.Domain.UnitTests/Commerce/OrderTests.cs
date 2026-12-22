@@ -43,12 +43,14 @@ public sealed class OrderTests
     public void Erasing_personal_data_drops_the_recipient_document_but_keeps_what_was_quoted()
     {
         var shipping = new OrderShipping(ShippingProviders.MelhorEnvio, "1", "PAC", "Correios", 2_450, 8, 10, "52998224725");
-        var (order, _) = Order.Place(OrderId.New(), Placement() with { Shipping = shipping }, Now).Value;
+        var (order, _) = Order.Place(OrderId.New(), Placement() with { Shipping = shipping, BuyerDocument = "11144477735" }, Now).Value;
         order.Shipping.ShouldBe(shipping);
+        order.BuyerDocument.ShouldBe("11144477735");
 
         order.ErasePersonalData(Now.AddDays(1));
 
         order.Shipping!.RecipientDocument.ShouldBeEmpty();
+        order.BuyerDocument.ShouldBeEmpty();
         order.Shipping.ServiceName.ShouldBe("PAC");
         order.Shipping.PriceCents.ShouldBe(2_450);
     }

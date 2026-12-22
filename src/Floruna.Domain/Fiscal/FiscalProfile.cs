@@ -42,6 +42,8 @@ public static class FiscalErrors
 
     public static readonly Error OrderNotPaid = Error.Validation("VALIDATION_ERROR", "O pedido ainda não está pago.");
 
+    public static readonly Error BuyerDocumentRequired = Error.Validation("VALIDATION_ERROR", "Informe o CPF ou CNPJ de quem compra para a nota fiscal.");
+
     public static readonly Error ReasonTooShort = Error.Validation("VALIDATION_ERROR", "Informe um motivo com ao menos 15 caracteres.");
 
     public static readonly Error NoAuthorizedDocument = Error.Validation("VALIDATION_ERROR", "Documento fiscal autorizado não encontrado.");

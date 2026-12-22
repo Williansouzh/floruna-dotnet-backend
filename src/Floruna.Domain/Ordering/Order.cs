@@ -212,7 +212,8 @@ public sealed record OrderPlacement(
     Guid? CouponId,
     string? CouponCode,
     SubstitutionMode SubstitutionMode,
-    OrderShipping? Shipping = null);
+    OrderShipping? Shipping = null,
+    string BuyerDocument = "");
 
 /// <summary>
 /// Pedido. Raiz de agregado com máquina de estados (RN-45): avanços podem pular
@@ -243,6 +244,7 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         : base(default)
     {
         Customer = null!;
+        BuyerDocument = string.Empty;
         AccessTokenHash = string.Empty;
     }
 
@@ -269,6 +271,7 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         DeliverySlotScope = p.DeliverySlotScope;
         GiftCard = p.GiftCard;
         Shipping = p.Shipping;
+        BuyerDocument = p.BuyerDocument;
         CouponId = p.CouponId;
         CouponCode = p.CouponCode;
         SubstitutionMode = p.SubstitutionMode;
@@ -411,6 +414,9 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
 
     /// <summary>Quando os dados pessoais foram removidos a pedido do titular (LGPD); o registro financeiro permanece.</summary>
     public DateTimeOffset? PrivacyErasedAt { get; private set; }
+
+    /// <summary>CPF/CNPJ de quem COMPRA, só dígitos, para a NF-e; vazio = a loja não emite nota deste pedido. O de quem recebe fica no frete.</summary>
+    public string BuyerDocument { get; private set; }
 
     /// <summary>
     /// Cria o pedido. Devolve também o token de acesso público EM CLARO (só desta vez):
@@ -618,6 +624,7 @@ public sealed class Order : AggregateRoot<OrderId>, ITenantOwned
         Shipping = Shipping is null ? null : Shipping with { RecipientDocument = string.Empty, LabelUrl = string.Empty };
         CustomerId = null;
         LinkTokenHash = string.Empty;
+        BuyerDocument = string.Empty;
         PrivacyErasedAt = now;
         UpdatedAt = now;
     }

@@ -18,6 +18,12 @@ public sealed class FiscalProviderOptions
     public string? ProviderUrl { get; set; }
 
     public string? ProviderToken { get; set; }
+
+    /// <summary>
+    /// Liga a NF-e dos pedidos online (e o CPF/CNPJ no checkout) nas lojas com perfil fiscal ativo. Desligado até o contador confirmar as
+    /// regras listadas em docs/plano-fiscal.md, etapa 3.
+    /// </summary>
+    public bool OnlineOrders { get; set; }
 }
 
 /// <summary>Adaptador HTTP neutro do provedor fiscal da plataforma (mesmo contrato do Nest: <c>POST /documents/{id}/cancel</c>).</summary>

@@ -121,7 +121,7 @@ internal sealed class StoreSettingsReader(
         SettingsDocument.Build(store, gateway, storefront, tenantContext.RequiredTenantId, persisted);
 }
 
-internal sealed class StoreSettingsQueryHandlers(StoreSettingsReader reader)
+internal sealed class StoreSettingsQueryHandlers(StoreSettingsReader reader, Fiscal.OnlineFiscalPolicy onlineFiscal)
     : IQueryHandler<GetPublicSettingsQuery, SettingsEnvelope>,
       IQueryHandler<GetAdminSettingsQuery, SettingsEnvelope>
 {
@@ -132,6 +132,7 @@ internal sealed class StoreSettingsQueryHandlers(StoreSettingsReader reader)
         // O token já nem entra no documento; alertEmails (e-mails internos, alvo de spam) e o fallback offline ficam de fora.
         document.Remove("alertEmails");
         document.Remove("mercadoPagoOfflineFallbackEnabled");
+        document["buyerDocumentRequired"] = await onlineFiscal.AppliesAsync(cancellationToken); // entrega com nota: o checkout pede CPF/CNPJ
         return new SettingsEnvelope(document);
     }
 

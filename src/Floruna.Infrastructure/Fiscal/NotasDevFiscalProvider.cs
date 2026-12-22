@@ -30,8 +30,8 @@ internal sealed class FiscalEmitterCache
 }
 
 /// <summary>
-/// Provedor notas.dev (docs/plano-fiscal.md). Emite NFC-e da venda no balcão; NF-e (pedido online, nota com CNPJ) é a etapa 3, e a
-/// recusa explica isso na tela.
+/// Provedor notas.dev (docs/plano-fiscal.md). Emite NFC-e da venda no balcão e, com <see cref="FiscalProviderOptions.OnlineOrders"/>, NF-e
+/// da entrega pedida pela internet. O que ainda não tem regra confirmada é recusado com o motivo na tela.
 /// </summary>
 /// <remarks>
 /// <para><b>Ambiente:</b> sem o campo <c>ambiente</c> a nota vai para PRODUÇÃO; por isso ele vai em toda emissão.</para>
@@ -52,7 +52,7 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
     /// <summary>Recusas que só uma pessoa resolve: repetir sozinho daria o mesmo erro.</summary>
     private static readonly HashSet<string> NeedsPerson = new(StringComparer.Ordinal) { "csc_ausente", "cnpj_divergente", "cnpj_em_outra_conta" };
 
-    public bool EmitsOnlineOrders => false; // até a NF-e da etapa 3
+    public bool EmitsOnlineOrders => options.Value.OnlineOrders;
 
     public async Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest request, CancellationToken cancellationToken)
     {
@@ -66,18 +66,14 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
         if (request.PendingProviderId.Length > 0)
         {
             return NoteRef.Parse(request.PendingProviderId) is { } pending
-                ? Read(await SendAsync(HttpMethod.Get, pending.Path, pending.Cnpj, null, null, cancellationToken), pending.Cnpj)
+                ? Read(await SendAsync(HttpMethod.Get, pending.Path, pending.Cnpj, null, null, cancellationToken), pending.Type, pending.Cnpj)
                 : Error.Upstream(ErrorCode, "A nota pendente não é do provedor atual.");
         }
 
-        if (request.DocType != FiscalDocTypes.Nfce)
+        var online = request.Order.Origin != "pdv";
+        if ((online ? OnlineProblem(request) : CounterProblem(request)) is { } problem)
         {
-            return Rejected("Nota com CNPJ do comprador (NF-e) ainda não está disponível. Emita sem CNPJ ou fale com o contador.");
-        }
-
-        if (request.Order.Origin != "pdv")
-        {
-            return Rejected("Pedido online precisa de NF-e, que ainda não está disponível. A NFC-e vale só para a venda no balcão.");
+            return Rejected(problem);
         }
 
         if (request.Issuer.Regime is not ("simples" or "mei"))
@@ -92,13 +88,36 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
         }
 
         var cnpj = request.Issuer.Cnpj;
-        var reply = await SendAsync(HttpMethod.Post, "nfce", cnpj, JsonContent.Create(Coupon(request), options: Json), request.IdempotencyKey, cancellationToken);
+        var reply = await SendAsync(HttpMethod.Post, request.DocType, cnpj, JsonContent.Create(Note(request, online), options: Json), request.IdempotencyKey, cancellationToken);
         if (reply.Code == "sem_certificado")
         {
             emitters.Forget(cnpj); // apagaram o certificado no painel deles: a próxima tentativa envia de novo
         }
 
-        return Read(reply, cnpj);
+        return Read(reply, request.DocType, cnpj);
+    }
+
+    private static string? CounterProblem(FiscalEmitRequest request) => request.DocType == FiscalDocTypes.Nfce
+        ? null
+        : "Nota com CNPJ do comprador no balcão (NF-e) ainda não está disponível. Emita sem CNPJ ou fale com o contador.";
+
+    private string? OnlineProblem(FiscalEmitRequest request)
+    {
+        if (!EmitsOnlineOrders || request.DocType != FiscalDocTypes.Nfe)
+        {
+            return "Pedido online precisa de NF-e, que ainda não está disponível. A NFC-e vale só para a venda no balcão.";
+        }
+
+        return request.Order.Buyer switch
+        {
+            null or { Document.Length: not (11 or 14) } => "O pedido não tem o CPF ou CNPJ de quem comprou. Peça a nota ao contador.",
+            { Address: null } => "Pedido para retirada não tem o endereço que a NF-e exige. Peça a nota ao contador.",
+            // O CFOP do produto é o de venda dentro do estado: outra UF pede outro CFOP, que só o contador define.
+            { Address.State: var state } when !string.Equals(state.Trim(), request.Issuer.Address.State.Trim(), StringComparison.OrdinalIgnoreCase) =>
+                "Venda para outro estado ainda não é emitida por aqui: o CFOP é diferente. Peça a nota ao contador.",
+            { Address: var address } when IbgeCities.CodeOf(address.City, address.State) is null => $"Cidade não encontrada no cadastro do IBGE: {address.City}/{address.State}.",
+            _ => null,
+        };
     }
 
     public async Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken)
@@ -226,13 +245,14 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
         return created.IsSuccess && Text(Property(created.Body, "empresa"), "id") is { Length: > 0 } createdId ? createdId : Problem(created);
     }
 
-    private static object Coupon(FiscalEmitRequest request)
+    private static object Note(FiscalEmitRequest request, bool online)
     {
         var order = request.Order;
         var weights = order.Items.Select(i => i.UnitPrice * i.Quantity).ToList();
         var discounts = Prorate(order.Discount, weights);
         var others = Prorate(order.GiftCardFee, weights);
-        var payments = order.Payments.Where(p => p.Amount > 0).Select(Payment).ToList();
+        var freight = Prorate(order.DeliveryFee, weights);
+        var payments = order.Payments.Where(p => p.Amount > 0).Select(p => Payment(p, order.PaidViaGateway)).ToList();
         if (order.Cashback > 0)
         {
             payments.Add(new { forma = "cashback", valor = Reais(order.Cashback) }); // é forma de pagamento, não desconto
@@ -245,7 +265,9 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
             tipo = "saida",
             finalidade = "normal",
             consumidor_final = true,
-            presenca = 1,
+            presenca = online ? 2 : 1,
+            destinatario = online ? Recipient(request) : null,
+            transporte = online ? new { modalidade_frete = 0 } : null, // a entrega é por conta da loja
             itens = order.Items.Select((item, index) => new
             {
                 codigo = item.Code,
@@ -257,6 +279,7 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
                 quantidade = item.Quantity,
                 valor_unitario = Reais(item.UnitPrice),
                 desconto = discounts[index] > 0 ? Reais(discounts[index]) : (decimal?)null,
+                frete = freight[index] > 0 ? Reais(freight[index]) : (decimal?)null,
                 outras_despesas = others[index] > 0 ? Reais(others[index]) : (decimal?)null,
                 icms = new { orig = int.TryParse(item.Origem, NumberStyles.None, CultureInfo.InvariantCulture, out var origin) ? origin : 0, CSOSN = item.Csosn },
             }),
@@ -264,10 +287,38 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
         };
     }
 
-    private static object Payment(FiscalPayment payment) => payment.Method switch
+    /// <summary>Quem compra é o destinatário, mesmo no presente; o endereço é o da entrega (docs/plano-fiscal.md, etapa 3).</summary>
+    private static object Recipient(FiscalEmitRequest request)
+    {
+        var buyer = request.Order.Buyer!;
+        var address = buyer.Address!;
+        return new
+        {
+            cpf = buyer.Document.Length == 11 ? buyer.Document : null,
+            cnpj = buyer.Document.Length == 14 ? buyer.Document : null,
+            // Fora de produção a SEFAZ exige este nome no lugar do comprador.
+            nome = request.Environment == FiscalEnvironments.Producao ? Cut(buyer.Name) : "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL",
+            ind_ie = 9, // consumidor final, não contribuinte
+            endereco = new
+            {
+                logradouro = Cut(address.Street),
+                numero = Cut(address.Number),
+                complemento = string.IsNullOrWhiteSpace(address.Complement) ? null : Cut(address.Complement),
+                bairro = Cut(address.Neighborhood),
+                codigo_municipio = IbgeCities.CodeOf(address.City, address.State),
+                municipio = Cut(address.City),
+                uf = address.State.Trim().ToUpperInvariant(),
+                cep = new string([.. address.ZipCode.Where(char.IsAsciiDigit)]),
+            },
+        };
+    }
+
+    private static string Cut(string value) => value.Trim() is { Length: > 60 } text ? text[..60].TrimEnd() : value.Trim();
+
+    private static object Payment(FiscalPayment payment, bool viaGateway) => payment.Method switch
     {
         "dinheiro" => new { forma = "dinheiro", valor = Reais(payment.Amount) },
-        "pix" => new { forma = "pix_estatico", valor = Reais(payment.Amount) }, // no balcão o Pix é conferido à mão, sem integração com o banco
+        "pix" => new { forma = viaGateway ? "pix" : "pix_estatico", valor = Reais(payment.Amount) }, // estático: chave da loja, conferido à mão
         "cartao_debito" or "cartao_credito" => new { forma = payment.Method, valor = Reais(payment.Amount), cartao = new { integracao = 2 } }, // maquininha avulsa
         _ => new { forma = "outros", valor = Reais(payment.Amount), descricao = "Outra forma" },
     };
@@ -289,10 +340,10 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
         return parts;
     }
 
-    private static Result<FiscalEmitResult> Read(Reply reply, string cnpj)
+    private static Result<FiscalEmitResult> Read(Reply reply, string type, string cnpj)
     {
         var note = Property(reply.Body, "documento");
-        var id = Text(note, "id") is { Length: > 0 } raw ? new NoteRef("nfce", cnpj, raw).ToString() : string.Empty;
+        var id = Text(note, "id") is { Length: > 0 } raw ? new NoteRef(type, cnpj, raw).ToString() : string.Empty;
         switch (Text(note, "status"))
         {
             case "autorizada" when id.Length > 0:

@@ -111,7 +111,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
 
         var sent = Provider.Emissions.ShouldHaveSingleItem();
         sent.IdempotencyKey.ShouldBe($"order:{orderId}");
-        sent.DocType.ShouldBe("nfce");
+        sent.DocType.ShouldBe("nfe"); // venda pela internet
         sent.Environment.ShouldBe("homologacao");
         sent.Issuer.Cnpj.ShouldBe("12345678000199");
         sent.Issuer.CertificateA1.ShouldBe("CERT-BASE64");
@@ -287,6 +287,69 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         document.OrderId.ToString().ShouldBe(orderId);
         document.Status.ShouldBe(FiscalStatuses.Autorizada);
         Provider.Emissions.Count(e => e.Order.Id == orderId).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_delivery_from_a_store_that_issues_notes_asks_for_the_buyer_document_and_sends_it_to_the_note()
+    {
+        var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
+        _stores.Add(store);
+        var product = await store.TaxedProductAsync(price: 20_000);
+        async Task<bool> RequiredAsync()
+        {
+            using var settings = await store.GetJsonAsync("/api/v1/settings", store.Shopper);
+            return settings.Data().GetProperty("settings").GetProperty("buyerDocumentRequired").GetBoolean();
+        }
+
+        Task<HttpResponseMessage> DeliverAsync(string? buyerDocument) => store.Shopper.PostAsJsonAsync("/api/v1/orders", new
+        {
+            idempotencyKey = Guid.NewGuid().ToString(),
+            customerName = "Maria Compradora",
+            customerPhone = "11999990000",
+            items = new[] { new { productId = product, quantity = 1 } },
+            deliveryMethod = "entrega",
+            address = new { recipientName = "Mãe", street = "Rua das Flores", number = "10", neighborhood = "Centro", city = "São Paulo", state = "SP", zipCode = "01310-100" },
+            deliveryDate = DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            deliveryTimeWindow = "tarde",
+            buyerDocument,
+        });
+        async Task<string> StoredDocumentAsync(HttpResponseMessage response)
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+            using var body = await response.ReadJsonAsync();
+            var id = new OrderId(Guid.Parse(body.Data().GetProperty("order").GetProperty("id").GetString()!));
+            var stored = string.Empty;
+            await store.SeedAsync(async (db, _) => stored = (await db.Orders.AsNoTracking().SingleAsync(o => o.Id == id)).BuyerDocument);
+            return stored;
+        }
+
+        // Sem perfil fiscal a loja não emite: não pede, e o que vier não é guardado.
+        (await RequiredAsync()).ShouldBeFalse();
+        (await StoredDocumentAsync(await DeliverAsync("529.982.247-25"))).ShouldBeEmpty();
+
+        (await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", Profile())).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await RequiredAsync()).ShouldBeTrue();
+        (await DeliverAsync(null)).IsSuccessStatusCode.ShouldBeFalse();
+        (await DeliverAsync("111.111.111-11")).IsSuccessStatusCode.ShouldBeFalse();
+        await store.PlaceAsync(product); // retirada não pede
+
+        var placed = await DeliverAsync("529.982.247-25");
+        (await StoredDocumentAsync(placed)).ShouldBe("52998224725");
+        using var json = await placed.ReadJsonAsync();
+        json.RootElement.GetRawText().ShouldNotContain("52998224725"); // a resposta pública não devolve o documento
+        var orderId = json.Data().GetProperty("order").GetProperty("id").GetString()!;
+        await store.SeedAsync(async (db, _) =>
+        {
+            (await db.Orders.SingleAsync(o => o.Id == new OrderId(Guid.Parse(orderId)))).PaymentStatusChanged("approved", DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync();
+        });
+        (await store.Admin.PostAsync($"/api/v1/fiscal/orders/{orderId}/retry", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await DrainOutboxAsync();
+
+        var sent = Provider.Emissions.Single(e => e.Order.Id == orderId);
+        sent.DocType.ShouldBe("nfe");
+        var buyer = sent.Order.Buyer.ShouldNotBeNull();
+        (buyer.Document, buyer.Name, buyer.Address!.City, buyer.Address.State).ShouldBe(("52998224725", "Maria Compradora", "São Paulo", "SP"));
     }
 
     [Fact]
