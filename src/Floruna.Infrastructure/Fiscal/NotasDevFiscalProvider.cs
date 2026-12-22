@@ -97,6 +97,13 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
         return Read(reply, request.DocType, cnpj);
     }
 
+    /// <summary>Notas que o crédito da plataforma ainda paga; null = o provedor não disse.</summary>
+    public async Task<int?> CreditsAsync(CancellationToken cancellationToken)
+    {
+        var reply = await SendAsync(HttpMethod.Get, "saldo", null, null, null, cancellationToken);
+        return reply.IsSuccess && int.TryParse(Text(reply.Body, "notas_disponiveis"), NumberStyles.None, CultureInfo.InvariantCulture, out var notes) ? notes : null;
+    }
+
     private static string? CounterProblem(FiscalEmitRequest request) => request.DocType == FiscalDocTypes.Nfce
         ? null
         : "Nota com CNPJ do comprador no balcão (NF-e) ainda não está disponível. Emita sem CNPJ ou fale com o contador.";

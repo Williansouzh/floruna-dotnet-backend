@@ -56,7 +56,7 @@ public sealed class FiscalController(ISender sender) : ApiController
     public async Task<IActionResult> ExportXml([FromQuery] string? month, CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new ExportFiscalXmlQuery(month), cancellationToken), Ok);
 
-    /// <summary>Cancela o documento fiscal autorizado (até 30 minutos depois da autorização; motivo com ao menos 15 caracteres).</summary>
+    /// <summary>Cancela o documento fiscal autorizado (NFC-e até 30 minutos e NF-e até 24 horas depois da autorização; motivo com ao menos 15 caracteres).</summary>
     [HttpPost("orders/{id}/cancel")]
     public async Task<IActionResult> Cancel(string id, CancelFiscalRequest? body, CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new CancelFiscalCommand(id, body?.Reason), cancellationToken), Ok);

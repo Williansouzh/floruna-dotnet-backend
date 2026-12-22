@@ -13154,7 +13154,7 @@
             "description": "OK"
           }
         },
-        "summary": "Cancela o documento fiscal autorizado (at\u00E9 30 minutos depois da autoriza\u00E7\u00E3o; motivo com ao menos 15 caracteres).",
+        "summary": "Cancela o documento fiscal autorizado (NFC-e at\u00E9 30 minutos e NF-e at\u00E9 24 horas depois da autoriza\u00E7\u00E3o; motivo com ao menos 15 caracteres).",
         "tags": [
           "Fiscal"
         ]

@@ -66,4 +66,15 @@ public sealed class FiscalProfileTests
         document.MarkRejected(Now);
         document.Request(FiscalDocTypes.Nfce, string.Empty, Now).ShouldBeTrue();
     }
+
+    [Fact]
+    public void An_nfe_can_be_cancelled_for_twenty_four_hours()
+    {
+        var document = FiscalDocument.CreateFor(TenantId.New(), Guid.NewGuid(), Now);
+        document.Request(FiscalDocTypes.Nfe, string.Empty, Now);
+        document.Authorize("prov-1", "chave", "1", "1", "proto", "https://d", "https://x", Now);
+
+        document.CanCancel(Now.AddHours(24)).IsSuccess.ShouldBeTrue();
+        document.CanCancel(Now.AddHours(24).AddMinutes(1)).Error.Message.ShouldBe("A janela de 24 horas para cancelamento expirou. Consulte o contador.");
+    }
 }

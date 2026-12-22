@@ -139,7 +139,7 @@ internal sealed class FiscalEmitHandler(
     /// <summary>Falta algo que só uma pessoa resolve (cadastro, produto): registra o motivo e encerra; o "tentar de novo" do painel reabre.</summary>
     private Task StopAsync(FiscalDocument document, string message, CancellationToken cancellationToken)
     {
-        document.Reject(message, clock.GetUtcNow());
+        document.RejectForGood(message, clock.GetUtcNow());
         return unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

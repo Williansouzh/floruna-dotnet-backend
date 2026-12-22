@@ -171,6 +171,31 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
     }
 
     [Fact]
+    public async Task A_rejection_warns_the_alert_emails_of_the_store_once()
+    {
+        var (store, _) = await QueuedAsync();
+        string first = $"a-{Guid.NewGuid():N}@loja.test", second = $"b-{Guid.NewGuid():N}@loja.test";
+        (await store.Admin.PutAsJsonAsync("/api/v1/settings", new { alertEmails = $"{first}, {second}; {first}" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var mail = new CapturingEmailTransport();
+        using var api = factory.WithEmail(mail);
+        api.Services.GetRequiredService<FakeFiscalProvider>().OnEmit = _ => new FiscalEmitResult("prov-1", "rejected", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, "NCM inválido");
+
+        var processor = api.Services.GetRequiredService<OutboxProcessor>();
+        for (var i = 0; i < 100 && await processor.ProcessOnceAsync(CancellationToken.None) > 0; i++)
+        {
+        }
+
+        foreach (var to in new[] { first, second })
+        {
+            var warning = await mail.WaitForAsync(to);
+            warning.Subject.ShouldContain("Nota fiscal recusada");
+            warning.TextBody.ShouldContain("NCM inválido");
+            warning.TextBody.ShouldNotContain("fiscalRejected.");
+            mail.CountTo(to).ShouldBe(1);
+        }
+    }
+
+    [Fact]
     public async Task A_document_still_processing_stays_pending_with_the_provider_id_until_authorized()
     {
         var (store, orderId) = await QueuedAsync();

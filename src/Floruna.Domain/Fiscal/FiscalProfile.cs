@@ -48,7 +48,9 @@ public static class FiscalErrors
 
     public static readonly Error NoAuthorizedDocument = Error.Validation("VALIDATION_ERROR", "Documento fiscal autorizado não encontrado.");
 
-    public static readonly Error CancelWindowExpired = Error.Validation("VALIDATION_ERROR", "A janela de 30 minutos para cancelamento expirou. Consulte o contador.");
+    public static readonly Error GoodsAlreadyLeft = Error.Validation("VALIDATION_ERROR", "O pedido já saiu para entrega, e a NF-e não pode mais ser cancelada. Consulte o contador sobre a nota de devolução.");
+
+    public static Error CancelWindowExpired(string window) => Error.Validation("VALIDATION_ERROR", $"A janela de {window} para cancelamento expirou. Consulte o contador.");
 
     public static readonly Error XmlNotStored = Error.NotFound("NOT_FOUND", "O XML desta nota ainda não foi recebido do provedor.");
 
@@ -255,8 +257,11 @@ public sealed class FiscalProfile : Entity<Guid>, ITenantOwned
 /// </summary>
 public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
 {
-    /// <summary>Depois disso o cancelamento direto no provedor não vale mais: é com o contador.</summary>
-    public static readonly TimeSpan CancelWindow = TimeSpan.FromMinutes(30);
+    /// <summary>Teto nacional da NFC-e (Ajuste SINIEF 19/16, cláusula décima quinta). Depois disso é com o contador.</summary>
+    public static readonly TimeSpan NfceCancelWindow = TimeSpan.FromMinutes(30);
+
+    /// <summary>Teto nacional da NF-e (Ajuste SINIEF 07/05, cláusula décima segunda). Onde o estado dá menos, quem recusa é a SEFAZ.</summary>
+    public static readonly TimeSpan NfeCancelWindow = TimeSpan.FromHours(24);
 
     private FiscalDocument()
         : base(Guid.Empty)
@@ -377,7 +382,14 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
     {
         Rejections++;
         ProviderId = string.Empty; // a nota pendente acabou: a próxima é outra
+        RejectForGood(error, now);
+    }
+
+    /// <summary>Recusa que não se repete sozinha: fica parada até alguém corrigir, então a loja é avisada.</summary>
+    public void RejectForGood(string error, DateTimeOffset now)
+    {
         Reject(error, now);
+        Raise(new FiscalNoteRejected(OrderId, TenantId, LastError, now));
     }
 
     /// <summary>O provedor aceitou e ainda processa: fica pendente com o id dele, e a fila volta a perguntar.</summary>
@@ -406,7 +418,7 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
         Raise(new FiscalNoteAuthorized(OrderId, TenantId, providerId, chave, now, now));
     }
 
-    /// <summary>Só documento autorizado, com id no provedor e dentro da janela de 30 minutos.</summary>
+    /// <summary>Só documento autorizado, com id no provedor e dentro da janela do tipo da nota.</summary>
     public Result CanCancel(DateTimeOffset now)
     {
         if (Status != FiscalStatuses.Autorizada || ProviderId.Length == 0)
@@ -414,7 +426,8 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
             return FiscalErrors.NoAuthorizedDocument;
         }
 
-        return AuthorizedAt is { } at && now - at > CancelWindow ? FiscalErrors.CancelWindowExpired : Result.Success();
+        var (window, label) = DocType == FiscalDocTypes.Nfe ? (NfeCancelWindow, "24 horas") : (NfceCancelWindow, "30 minutos");
+        return AuthorizedAt is { } at && now - at > window ? FiscalErrors.CancelWindowExpired(label) : Result.Success();
     }
 
     public void MarkCancelled(DateTimeOffset now)
@@ -431,6 +444,9 @@ public sealed record FiscalEmitRequested(Guid DocumentId, Guid OrderId, TenantId
 
 /// <summary>A nota foi autorizada: quem consome a fila busca o XML e guarda a nossa cópia.</summary>
 public sealed record FiscalNoteAuthorized(Guid OrderId, TenantId TenantId, string ProviderId, string Chave, DateTimeOffset AuthorizedAt, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>A nota foi recusada e só volta a ser emitida se alguém corrigir e pedir de novo.</summary>
+public sealed record FiscalNoteRejected(Guid OrderId, TenantId TenantId, string Reason, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
 
 /// <summary>A nota foi cancelada: quem consome a fila busca o XML do evento de cancelamento e o guarda junto do da nota.</summary>
 public sealed record FiscalNoteCancelled(Guid OrderId, TenantId TenantId, string ProviderId, string Chave, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);

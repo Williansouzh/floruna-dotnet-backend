@@ -310,7 +310,13 @@ internal sealed class FiscalHandlers(
             return can.Error;
         }
 
-        var cancelled = await provider.CancelAsync(document!.ProviderId, reason, cancellationToken);
+        // A norma só deixa cancelar a NF-e enquanto a mercadoria não circulou; no balcão a janela curta já resolve.
+        if (document!.DocType == FiscalDocTypes.Nfe && (await orders.GetAsync(new OrderId(orderId), cancellationToken))?.Status is OrderStatus.EmEntrega or OrderStatus.Entregue)
+        {
+            return FiscalErrors.GoodsAlreadyLeft;
+        }
+
+        var cancelled = await provider.CancelAsync(document.ProviderId, reason, cancellationToken);
         if (cancelled.IsFailure)
         {
             return cancelled.Error;

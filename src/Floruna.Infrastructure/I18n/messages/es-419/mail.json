@@ -39,6 +39,12 @@
     "units": "{count} un.",
     "footer": "Entra al panel para ajustar el stock."
   },
+  "fiscalRejected": {
+    "subject": "⚠️ Factura rechazada — {store}",
+    "intro": "La factura del pedido de {name} ({total}) fue rechazada y no se reenviará automáticamente.",
+    "reason": "Motivo",
+    "footer": "Corrige lo que indica el motivo y usa el botón de reintentar en el pedido, en el panel."
+  },
   "customOrderRequest": {
     "subject": "🧺 Nuevo pedido personalizado — {store}",
     "heading": "🧺 Nuevo pedido personalizado",

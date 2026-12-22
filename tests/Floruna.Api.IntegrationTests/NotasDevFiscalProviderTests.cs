@@ -3,8 +3,10 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Floruna.Application.Fiscal;
+using Floruna.Infrastructure;
 using Floruna.Infrastructure.Fiscal;
 using Floruna.SharedKernel;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Floruna.Api.IntegrationTests;
@@ -281,6 +283,35 @@ public sealed class NotasDevFiscalProviderTests
 
         http.Calls.Select(c => c.Path).ShouldBe(["POST /v1/nfce/doc_9/cancelar", "POST /v1/nfce/doc_9/cancelar", "GET /v1/nfce/doc_9/xml", "GET /v1/nfce/doc_9/pdf", "GET /v1/nfce/doc_9/pdf"]);
         http.Calls.ShouldAllBe(c => c.Company == Cnpj);
+    }
+
+    [Fact]
+    public async Task Credits_are_checked_and_only_a_low_or_unknown_balance_is_logged()
+    {
+        static string Balance(int notes) => $$"""{"notas_disponiveis":{{notes}},"saldo_centavos":0,"preco_nota_centavos":10,"ambiente":"producao"}""";
+        var (provider, http) = Create((HttpStatusCode.OK, Balance(100)), (HttpStatusCode.OK, Balance(99)), (HttpStatusCode.OK, Balance(0)), (HttpStatusCode.InternalServerError, "{}"));
+        var log = new RecordingLogger();
+        using var job = new FiscalCreditsJob(null!, TimeProvider.System, Options.Create(new BackgroundJobsOptions()), Options.Create(new FiscalProviderOptions()), log);
+
+        for (var i = 0; i < 4; i++)
+        {
+            await job.CheckAsync(provider, default);
+        }
+
+        http.Calls.ShouldAllBe(c => c.Path == "GET /v1/saldo");
+        log.Levels.ShouldBe([LogLevel.Warning, LogLevel.Error, LogLevel.Warning]);
+    }
+
+    private sealed class RecordingLogger : ILogger<FiscalCreditsJob>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Levels.Add(logLevel);
     }
 
     [Fact]
