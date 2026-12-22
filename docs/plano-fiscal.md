@@ -2,9 +2,9 @@
 
 Preços e recursos lidos nos sites dos provedores em 22/12/2026. Confirme antes de contratar.
 
-## Decisão recomendada
+## Decisão
 
-Usar um provedor pré-pago, sem mensalidade, atrás de `IFiscalProvider`. Primeira opção: **DotCompany**, a R$ 0,04 por nota
+O dono escolheu a DotCompany em 22/12/2026. Usar um provedor pré-pago, sem mensalidade, atrás de `IFiscalProvider`. Escolhido: **DotCompany**, a R$ 0,04 por nota
 autorizada, sujeita a passar na homologação descrita na etapa 1. O pedido nunca depende do provedor: se ele cair, a venda segue
 e a nota fica na fila.
 
@@ -31,26 +31,32 @@ exportação mensal e telas. Nesta mudança entraram:
 - formas de pagamento, frete, taxa do cartão e cashback nos dados da nota (antes os itens não fechavam com o total);
 - recusa não é mais reenviada sozinha até 10 vezes; falha de rede continua se repetindo;
 - chave de idempotência igual nas repetições (não sai segunda nota) e nova só depois de uma recusa;
-- variáveis `FISCAL_PROVIDER_URL` e `FISCAL_PROVIDER_TOKEN` no deploy.
+- variáveis do provedor no deploy: basta `FISCAL_PROVIDER_TOKEN`; `FISCAL_PROVIDER` já vem como `dotcompany`.
 
 ## Etapas
 
 ### 1. Adaptador do provedor e homologação (não precisa da VPS)
-- Criar a conta e uma chave de teste (`dc_test_`).
-- Escrever `DotCompanyFiscalProvider`: cadastrar o emissor com o A1 (`POST /emitters`, multipart), gravar CSC e endereço
-  (`PUT /emitters/{ref}/fiscal-profile`), emitir (`POST /nfce` e `/nfe`), cancelar (`POST /nfe/cancelar`), baixar DANFE e XML.
-- Testes com respostas gravadas e uma rodada real em homologação, inclusive recusa, demora e queda no meio da emissão.
-- **Critério para seguir:** autorizar, cancelar e baixar o XML em homologação com o CNPJ de uma loja real. Se falhar, trocar só
-  o adaptador.
+Feito: `DotCompanyFiscalProvider` cadastra a emissora (certificado, endereço, CSC), emite NFC-e do balcão, resolve nota pendente
+e cancela. Foi testado só contra respostas no formato da documentação deles, ainda **sem nenhuma chamada real**.
+
+Falta:
+- criar a conta e uma chave de teste `dc_test_` com os escopos `nfce:emit`, `nfe:read`, os de cancelamento e os de emissor;
+- simular vendas sem certificado (a simulação deles é grátis);
+- emitir em homologação com o certificado e o CSC de homologação de uma loja real: autorizar, recusar, cancelar e baixar o XML;
+- conferir que `referencia` não volta em `campos_ignorados`: é ela que impede duas notas para a mesma venda.
+
+**Critério para seguir:** os passos acima funcionando. Se falhar, trocar só o adaptador.
 
 ### 2. NFC-e no balcão (primeira entrega)
 É o caso mais simples: venda presencial, CPF opcional, sem frete.
+- Loja que já emitia NFC-e em outro sistema precisa de outra série ou do próximo número; hoje a série vai fixa em 1.
+- Venda com CNPJ do comprador pede NF-e e é recusada com explicação até a etapa 3.
 - Mostrar o DANFE para impressão de 80 mm depois da venda.
 - Guardar o XML autorizado no nosso armazenamento, não só o link do provedor.
 
 ### 3. NF-e nos pedidos online
 A NFC-e da DotCompany só aceita venda presencial e recusa frete. Hoje o pedido online usa o tipo padrão da loja (NFC-e), então:
-- pedido online passa a pedir NF-e;
+- pedido online passa a pedir NF-e (até lá é recusado com explicação, para não sair cupom errado);
 - o checkout pede CPF ou CNPJ (hoje só pede no frete nacional);
 - o endereço ganha o código IBGE do município;
 - confirmar com o contador CFOP para outro estado, frete, taxa do cartão e cashback na nota;

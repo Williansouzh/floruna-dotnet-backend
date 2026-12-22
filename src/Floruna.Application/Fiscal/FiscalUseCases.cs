@@ -91,7 +91,11 @@ public sealed record FiscalOrderPayload(string Id, long Subtotal, long Discount,
     public IReadOnlyList<FiscalPayment> Payments { get; init; } = [];
 }
 
-public sealed record FiscalEmitRequest(string IdempotencyKey, string Environment, string DocType, FiscalIssuer Issuer, FiscalOrderPayload Order);
+public sealed record FiscalEmitRequest(string IdempotencyKey, string Environment, string DocType, FiscalIssuer Issuer, FiscalOrderPayload Order)
+{
+    /// <summary>Id da nota que o provedor já recebeu e ainda não resolveu; vazio = primeira emissão. Não se emite outra: pergunta-se por esta.</summary>
+    public string PendingProviderId { get; init; } = string.Empty;
+}
 
 /// <summary><c>Status</c>: <c>authorized</c>, <c>rejected</c> ou <c>processing</c> (qualquer outro valor é tratado como recusa).</summary>
 public sealed record FiscalEmitResult(string Id, string Status, string Chave, string Numero, string Serie, string Protocolo, string DanfeUrl, string XmlUrl, string Message);

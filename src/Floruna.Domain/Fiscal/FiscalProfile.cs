@@ -323,6 +323,7 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
     public void RejectByProvider(string error, DateTimeOffset now)
     {
         Rejections++;
+        ProviderId = string.Empty; // a nota pendente acabou: a próxima é outra
         Reject(error, now);
     }
 

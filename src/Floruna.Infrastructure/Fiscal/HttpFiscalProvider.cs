@@ -11,6 +11,9 @@ public sealed class FiscalProviderOptions
 {
     public const string SectionName = "Fiscal";
 
+    /// <summary><c>dotcompany</c> ou vazio (endpoint neutro em <see cref="ProviderUrl"/>).</summary>
+    public string? Provider { get; set; }
+
     /// <summary>Endpoint neutro do provedor; ele traduz para Focus, PlugNotas etc. Vazio = provedor não configurado.</summary>
     public string? ProviderUrl { get; set; }
 

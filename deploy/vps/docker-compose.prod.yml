@@ -94,6 +94,7 @@ services:
       MelhorEnvio__ClientSecret: ${MELHORENVIO_CLIENT_SECRET:-}
       MelhorEnvio__RedirectUri: ${MELHORENVIO_REDIRECT_URI:-}
       # Nota fiscal: vazios = emissão desligada (o pedido segue normal e o documento fica com o motivo).
+      Fiscal__Provider: ${FISCAL_PROVIDER:-dotcompany}
       Fiscal__ProviderUrl: ${FISCAL_PROVIDER_URL:-}
       Fiscal__ProviderToken: ${FISCAL_PROVIDER_TOKEN:-}
       Authentication__TwoFactorEnabled: ${TWO_FACTOR_ENABLED:-true}

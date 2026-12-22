@@ -91,7 +91,10 @@ internal sealed class FiscalEmitHandler(
                 Payments = order.Payments.Count > 0
                     ? [.. order.Payments.Select(p => new FiscalPayment(p.Method, p.AmountCents))]
                     : [new FiscalPayment(order.PaymentMethod, order.TotalCents)],
-            });
+            })
+        {
+            PendingProviderId = document.ProviderId,
+        };
 
         var emitted = await provider.EmitAsync(request, cancellationToken);
         if (emitted.IsFailure)
