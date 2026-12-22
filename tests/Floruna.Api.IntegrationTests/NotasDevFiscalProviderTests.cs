@@ -119,6 +119,22 @@ public sealed class NotasDevFiscalProviderTests
     }
 
     [Fact]
+    public async Task The_numbering_continues_from_the_previous_system_only_in_production()
+    {
+        var numbering = new Floruna.Domain.Fiscal.FiscalNumbering(2, 1501, 1, 0);
+        var sale = Sale(environment: "producao");
+        var (provider, http) = Create([.. Onboarding, (HttpStatusCode.Created, Authorized)]);
+        await provider.EmitAsync(sale with { Issuer = sale.Issuer with { Numbering = numbering } }, default);
+        // A NF-e ficou sem número: não vai, e o provedor numera sozinho.
+        http.Calls[3].Body.ShouldContain("\"series\":[{\"modelo\":\"nfce\",\"ambiente\":\"producao\",\"serie\":2,\"proximo\":1501,\"padrao\":true}]");
+
+        var test = Sale();
+        var (homologation, calls) = Create([.. Onboarding, (HttpStatusCode.Created, Authorized)]);
+        await homologation.EmitAsync(test with { Issuer = test.Issuer with { Numbering = numbering } }, default);
+        calls.Calls[3].Body.ShouldNotContain("series");
+    }
+
+    [Fact]
     public async Task A_company_left_halfway_is_reused_instead_of_creating_another()
     {
         var (provider, http) = Create(

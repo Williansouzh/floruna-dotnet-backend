@@ -57,13 +57,15 @@ Só atende Simples Nacional e MEI: o regime normal exige alíquotas que o cadast
 
 ### 2. NFC-e no balcão (primeira entrega)
 É o caso mais simples: venda presencial, CPF opcional, sem frete.
-- Loja que já emitia NFC-e em outro sistema precisa informar o próximo número (`PUT /v1/emitente`, campo `series`); ainda sem tela.
+- Feito: loja que já emitia em outro sistema informa a série e o próximo número no perfil fiscal (NFC-e e NF-e). Vai no
+  `PUT /v1/emitente` (campo `series`), só em produção. Em branco, o provedor numera sozinho. **Conferir com o contador ou no sistema
+  antigo antes da primeira nota**: número repetido é recusado pela SEFAZ. A conferir na homologação: reenviar o mesmo número depois de
+  emitir não pode voltar a contagem (a documentação o chama de piso).
 - Venda com CNPJ do comprador pede NF-e e é recusada com explicação até a etapa 3.
 - Feito: o recibo do balcão espera a autorização e abre o cupom do provedor (PDF com QR Code) para imprimir. Falta conferir a
   largura numa impressora de 80 mm: a documentação deles diz "layout padrão do cupom", sem a medida.
 - Feito: o XML autorizado fica na tabela `fiscal_xmls` e entra no backup do banco. O painel baixa o de cada nota ou o zip do mês,
   com as canceladas à parte e um `FALTANDO.txt` quando algum ainda não chegou.
-- Falta guardar o XML do evento de cancelamento: hoje guardamos só o da nota.
 
 ### 3. NF-e nos pedidos online
 Feito e **desligado** (`FISCAL_ONLINE_ORDERS=false`): entrega paga pede NF-e (`presenca: 2`), o checkout pede o CPF ou CNPJ de quem

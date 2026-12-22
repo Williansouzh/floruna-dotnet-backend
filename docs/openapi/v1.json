@@ -6168,6 +6168,42 @@
               "string"
             ]
           },
+          "nfceNextNumber": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "nfceSeries": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "nfeNextNumber": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "nfeSeries": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
           "number": {
             "type": [
               "null",
@@ -6238,7 +6274,11 @@
           "neighborhood",
           "city",
           "state",
-          "zipCode"
+          "zipCode",
+          "nfceSeries",
+          "nfceNextNumber",
+          "nfeSeries",
+          "nfeNextNumber"
         ],
         "type": "object"
       },

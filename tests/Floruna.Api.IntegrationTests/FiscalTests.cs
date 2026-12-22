@@ -99,6 +99,42 @@ public sealed class FiscalTests(FlorunaApiFactory factory)
     }
 
     [Fact]
+    public async Task The_numbering_is_kept_when_absent_and_refused_out_of_range()
+    {
+        var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
+
+        async Task<(HttpStatusCode Status, string Body)> SaveAsync(object? numbering)
+        {
+            var body = System.Text.Json.JsonSerializer.SerializeToNode(Profile())!.AsObject();
+            foreach (var (key, value) in System.Text.Json.JsonSerializer.SerializeToNode(numbering ?? new { })!.AsObject())
+            {
+                body[key] = value?.DeepClone();
+            }
+
+            var response = await store.Admin.PutAsJsonAsync("/api/v1/fiscal/profile", body);
+            return (response.StatusCode, await response.Content.ReadAsStringAsync());
+        }
+
+        async Task<int[]> NumberingAsync()
+        {
+            using var body = await store.GetJsonAsync("/api/v1/fiscal/profile");
+            var profile = body.Data().GetProperty("profile");
+            return [.. new[] { "nfceSeries", "nfceNextNumber", "nfeSeries", "nfeNextNumber" }.Select(name => profile.GetProperty(name).GetInt32())];
+        }
+
+        (await SaveAsync(null)).Status.ShouldBe(HttpStatusCode.OK);
+        (await NumberingAsync()).ShouldBe([1, 0, 1, 0]);
+
+        (await SaveAsync(new { nfceSeries = 0, nfceNextNumber = 1501, nfeSeries = 3, nfeNextNumber = 42 })).Status.ShouldBe(HttpStatusCode.OK);
+        (await SaveAsync(null)).Status.ShouldBe(HttpStatusCode.OK);
+        (await NumberingAsync()).ShouldBe([0, 1501, 3, 42]);
+
+        (await SaveAsync(new { nfceSeries = 890 })).Status.ShouldBe(HttpStatusCode.BadRequest);
+        (await SaveAsync(new { nfeNextNumber = -1 })).Status.ShouldBe(HttpStatusCode.BadRequest);
+        (await NumberingAsync()).ShouldBe([0, 1501, 3, 42]);
+    }
+
+    [Fact]
     public async Task Enabling_with_missing_data_saves_disabled_and_is_refused_and_production_needs_no_draft()
     {
         var store = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
