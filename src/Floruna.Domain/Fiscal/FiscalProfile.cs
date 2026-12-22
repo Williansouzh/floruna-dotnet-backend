@@ -251,6 +251,15 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
 
     public string LastError { get; private set; }
 
+    /// <summary>Quantas vezes o provedor recusou este documento. Entra na chave de idempotência: ver <see cref="EmissionKey"/>.</summary>
+    public int Rejections { get; private set; }
+
+    /// <summary>
+    /// Chave de idempotência da emissão. Igual em toda repetição por falha ou demora (a nota pode ter saído e a resposta se perdido),
+    /// nova só depois de uma recusa: com a mesma chave o provedor devolveria a recusa antiga mesmo com o cadastro corrigido.
+    /// </summary>
+    public string EmissionKey => Rejections == 0 ? $"order:{OrderId}" : $"order:{OrderId}:{Rejections}";
+
     public string ProviderId { get; private set; }
 
     public string Chave { get; private set; }
@@ -308,6 +317,13 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
         Status = FiscalStatuses.Rejeitada;
         LastError = error.Length > MaxError ? error[..MaxError] : error;
         UpdatedAt = now;
+    }
+
+    /// <summary>O provedor respondeu que a nota foi recusada: a próxima emissão é outra tentativa, com outra chave.</summary>
+    public void RejectByProvider(string error, DateTimeOffset now)
+    {
+        Rejections++;
+        Reject(error, now);
     }
 
     /// <summary>O provedor aceitou e ainda processa: fica pendente com o id dele, e a fila volta a perguntar.</summary>
