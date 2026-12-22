@@ -43,6 +43,16 @@ public interface IFiscalRepository
 
     void Add(FiscalDocument document);
 
+    void Add(FiscalXml xml);
+
+    Task<bool> HasXmlAsync(string chave, CancellationToken cancellationToken);
+
+    /// <summary>XML da nota mais recente do pedido.</summary>
+    Task<FiscalXml?> LatestXmlAsync(Guid orderId, CancellationToken cancellationToken);
+
+    /// <summary>Notas autorizadas no período, inclusive as canceladas depois e as que ainda não têm XML.</summary>
+    Task<IReadOnlyList<FiscalArchiveRow>> ArchiveAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+
     /// <summary>Produtos ATIVOS da loja sem tributação completa (entram na prontidão, como no Nest).</summary>
     Task<int> CountIncompleteActiveProductsAsync(CancellationToken cancellationToken);
 
@@ -54,6 +64,9 @@ public interface IFiscalRepository
 public interface IFiscalProvider
 {
     Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken);
+
+    /// <summary>XML autorizado (procNFe) de uma nota já emitida.</summary>
+    Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken);
 
     /// <summary>Pede a emissão. Falha do provedor (fora do ar, não configurado, HTTP de erro) volta como <c>Error</c>; recusa de negócio vem em <see cref="FiscalEmitResult"/>.</summary>
     Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest request, CancellationToken cancellationToken);

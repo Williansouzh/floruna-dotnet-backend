@@ -73,6 +73,10 @@ public sealed record OrderResponse(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OrderShippingResponse? Shipping { get; init; }
 
+    /// <summary>Nota fiscal do pedido; ausente = nunca pedida. Só nas leituras (<c>GET /orders</c> e <c>GET /orders/:id</c>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OrderFiscalResponse? Fiscal { get; init; }
+
     /// <summary>Trocas aplicadas (os itens continuam como foram vendidos).</summary>
     public IReadOnlyList<OrderSubstitution> Substitutions { get; init; } = [];
 
@@ -120,6 +124,17 @@ public sealed record OrderResponse(
             BouquetPreviews = [.. o.BouquetPreviews.Select(BouquetPreviewResponse.From)],
         };
     }
+}
+
+/// <summary>Situação da nota. <c>LastError</c> e <c>BuyerCnpj</c> só para a equipe; <c>HasXml</c> diz se já guardamos o arquivo.</summary>
+public sealed record OrderFiscalResponse(
+    string DocType, string Status, string Chave, string Numero, string Serie, string Protocolo, string DanfeUrl, bool HasXml, string? RequestedAt, string? AuthorizedAt)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BuyerCnpj { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LastError { get; init; }
 }
 
 public sealed record PosPaymentResponse(string Method, long Amount);
@@ -184,6 +199,9 @@ public sealed record OrderListFilter(string? Status, string? Search, long? MinTo
 public interface IOrderQueries
 {
     Task<OrderPage> ListAsync(OrderListFilter filter, Guid? customerId, CancellationToken cancellationToken);
+
+    /// <summary>Nota de cada pedido da lista (só os que têm).</summary>
+    Task<IReadOnlyDictionary<Guid, OrderFiscalResponse>> FiscalOfAsync(IReadOnlyCollection<Guid> orderIds, bool internalView, CancellationToken cancellationToken);
 
     /// <summary>Todos os pedidos da loja, do mais recente ao mais antigo, lidos em lotes (exportação com memória limitada).</summary>
     IAsyncEnumerable<OrderResponse> StreamAllAsync(CancellationToken cancellationToken);

@@ -46,6 +46,16 @@ public sealed class FiscalController(ISender sender) : ApiController
     public async Task<IActionResult> Retry(string id, CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new RetryFiscalCommand(id), cancellationToken), Ok);
 
+    /// <summary>XML autorizado da última nota do pedido (base64).</summary>
+    [HttpGet("orders/{id}/xml")]
+    public async Task<IActionResult> Xml(string id, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new GetFiscalXmlQuery(id), cancellationToken), Ok);
+
+    /// <summary>Zip com os XMLs das notas do mês (<c>AAAA-MM</c>) para a contabilidade; as canceladas vão numa pasta própria.</summary>
+    [HttpGet("xml")]
+    public async Task<IActionResult> ExportXml([FromQuery] string? month, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new ExportFiscalXmlQuery(month), cancellationToken), Ok);
+
     /// <summary>Cancela o documento fiscal autorizado (até 30 minutos depois da autorização; motivo com ao menos 15 caracteres).</summary>
     [HttpPost("orders/{id}/cancel")]
     public async Task<IActionResult> Cancel(string id, CancelFiscalRequest? body, CancellationToken cancellationToken) =>

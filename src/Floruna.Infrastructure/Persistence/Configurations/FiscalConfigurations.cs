@@ -64,3 +64,19 @@ internal sealed class FiscalDocumentConfiguration : IEntityTypeConfiguration<Fis
         builder.HasOne<Tenant>().WithMany().HasForeignKey(d => d.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class FiscalXmlConfiguration : IEntityTypeConfiguration<FiscalXml>
+{
+    public void Configure(EntityTypeBuilder<FiscalXml> builder)
+    {
+        builder.ToTable("fiscal_xmls");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Chave).HasMaxLength(60).IsRequired();
+        builder.Property(x => x.Xml).HasColumnType("text").IsRequired();
+        builder.HasIndex(x => new { x.TenantId, x.Chave }).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.OrderId });
+        builder.HasIndex(x => new { x.TenantId, x.AuthorizedAt });
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

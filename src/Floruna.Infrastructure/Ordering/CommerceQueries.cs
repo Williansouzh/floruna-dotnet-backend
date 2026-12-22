@@ -3,6 +3,7 @@ using Floruna.Application.Delivery;
 using Floruna.Application.Ordering;
 using Floruna.Application.Outbox;
 using Floruna.Application.Promotions;
+using Floruna.Domain.Fiscal;
 using Floruna.Domain.Ordering;
 using Floruna.Infrastructure.Outbox;
 using Floruna.Infrastructure.Persistence;
@@ -70,9 +71,26 @@ internal sealed class CommerceQueries(FlorunaDbContext db) : ICouponQueries, IDe
         var orders = await query.OrderByDescending(o => o.CreatedAt)
             .Skip((filter.Page - 1) * filter.Limit).Take(filter.Limit)
             .ToListAsync(cancellationToken);
+        var fiscal = await FiscalOfAsync([.. orders.Select(o => o.Id.Value)], customerId is null, cancellationToken);
         return new OrderPage(
-            [.. orders.Select(o => OrderResponse.From(o, internalView: customerId is null))],
+            [.. orders.Select(o => OrderResponse.From(o, internalView: customerId is null) with { Fiscal = fiscal.GetValueOrDefault(o.Id.Value) })],
             total, filter.Page, filter.Limit, (int)Math.Ceiling(total / (double)filter.Limit));
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, OrderFiscalResponse>> FiscalOfAsync(IReadOnlyCollection<Guid> orderIds, bool internalView, CancellationToken cancellationToken)
+    {
+        var rows = await db.FiscalDocuments.AsNoTracking()
+            .Where(d => orderIds.Contains(d.OrderId) && d.Status != FiscalStatuses.NaoFiscal)
+            .Select(d => new { Document = d, HasXml = db.FiscalXmls.Any(x => x.OrderId == d.OrderId) })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(r => r.Document.OrderId, r => new OrderFiscalResponse(
+            r.Document.DocType, r.Document.Status, r.Document.Chave, r.Document.Numero, r.Document.Serie, r.Document.Protocolo, r.Document.DanfeUrl, r.HasXml,
+            r.Document.RequestedAt is { } requested ? CatalogMapping.Iso(requested) : null,
+            r.Document.AuthorizedAt is { } authorized ? CatalogMapping.Iso(authorized) : null)
+        {
+            BuyerCnpj = internalView ? r.Document.BuyerCnpj : null,
+            LastError = internalView ? r.Document.LastError : null,
+        });
     }
 
     public async IAsyncEnumerable<OrderResponse> StreamAllAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
