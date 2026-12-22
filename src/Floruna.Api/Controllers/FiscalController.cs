@@ -61,3 +61,15 @@ public sealed class FiscalController(ISender sender) : ApiController
     public async Task<IActionResult> Cancel(string id, CancelFiscalRequest? body, CancellationToken cancellationToken) =>
         FromResult(await sender.Send(new CancelFiscalCommand(id, body?.Reason), cancellationToken), Ok);
 }
+
+/// <summary>Impressão da nota: separada porque o operador de caixa também imprime, e o resto do fiscal é só de quem administra.</summary>
+[Route(Contracts.ApiVersion.RoutePrefix + "/fiscal/orders/{id}/danfe")]
+[Authorize(Roles = Roles.PointOfSale)]
+[RequiresPlanFeature(PlanFeature.Fiscal)]
+public sealed class FiscalDanfeController(ISender sender) : ApiController
+{
+    /// <summary>PDF da nota autorizada do pedido (base64).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Get(string id, CancellationToken cancellationToken) =>
+        FromResult(await sender.Send(new GetFiscalDanfeQuery(id), cancellationToken), Ok);
+}

@@ -4,9 +4,16 @@ Preços e recursos lidos nos sites dos provedores em 22/12/2026. Confirme antes 
 
 ## Decisão
 
-O dono escolheu a DotCompany em 22/12/2026. Usar um provedor pré-pago, sem mensalidade, atrás de `IFiscalProvider`. Escolhido: **DotCompany**, a R$ 0,04 por nota
-autorizada, sujeita a passar na homologação descrita na etapa 1. O pedido nunca depende do provedor: se ele cair, a venda segue
-e a nota fica na fila.
+O dono escolheu o **notas.dev** em 22/12/2026, para balcão e pedido online: R$ 0,10 por nota autorizada, sem mensalidade, homologação
+grátis, atrás de `IFiscalProvider`. O pedido nunca depende do provedor: se ele cair, a venda segue e a nota fica na fila.
+
+Por que não a DotCompany (primeira escolha, adaptador no histórico do PR #35): a NF-e dela só sai como venda presencial.
+
+Riscos aceitos, a rever antes do piloto:
+- NF-e e NFC-e estão **em beta** desde 18/11/2026, sem contingência: com a SEFAZ fora, a nota espera na fila.
+- Os termos não dizem qual empresa opera o serviço, e ele vai guardar o A1 e a senha das lojas. **Pedir razão social e CNPJ ao suporte
+  antes de enviar o certificado de uma loja real.**
+- Até 50 empresas por conta; mais que isso, só pelo suporte.
 
 | Opção | Preço publicado | Várias lojas (CNPJs) | O que pesa |
 |---|---|---|---|
@@ -31,25 +38,26 @@ exportação mensal e telas. Nesta mudança entraram:
 - formas de pagamento, frete, taxa do cartão e cashback nos dados da nota (antes os itens não fechavam com o total);
 - recusa não é mais reenviada sozinha até 10 vezes; falha de rede continua se repetindo;
 - chave de idempotência igual nas repetições (não sai segunda nota) e nova só depois de uma recusa;
-- variáveis do provedor no deploy: basta `FISCAL_PROVIDER_TOKEN`; `FISCAL_PROVIDER` já vem como `dotcompany`.
+- variáveis do provedor no deploy: basta `FISCAL_PROVIDER_TOKEN`; `FISCAL_PROVIDER` já vem como `notasdev`.
 
 ## Etapas
 
 ### 1. Adaptador do provedor e homologação (não precisa da VPS)
-Feito: `DotCompanyFiscalProvider` cadastra a emissora (certificado, endereço, CSC), emite NFC-e do balcão, resolve nota pendente
-e cancela. Foi testado só contra respostas no formato da documentação deles, ainda **sem nenhuma chamada real**.
+Feito: `NotasDevFiscalProvider` cadastra a loja (empresa, certificado, inscrição, regime, CSC), emite NFC-e do balcão, resolve nota
+pendente, cancela e baixa XML e PDF. Foi testado só contra respostas no formato do OpenAPI deles, **sem nenhuma chamada real**.
 
 Falta:
-- criar a conta e uma chave de teste `dc_test_` com os escopos `nfce:emit`, `nfe:read`, os de cancelamento e os de emissor;
-- simular vendas sem certificado (a simulação deles é grátis);
-- emitir em homologação com o certificado e o CSC de homologação de uma loja real: autorizar, recusar, cancelar e baixar o XML;
-- conferir que `referencia` não volta em `campos_ignorados`: é ela que impede duas notas para a mesma venda.
+- criar a conta e uma chave **de produção, multi-empresa, com escopo `onboarding`**: a chave de teste deles (`nmcp_test_`) não emite nota
+  de produto. O ambiente vai em cada nota, e o padrão do perfil da loja é homologação;
+- confirmar que a conta tem nota de produto liberada (erro `dfe_indisponivel` = pedir ao suporte);
+- com o A1 e o CSC de homologação de uma loja real: autorizar, recusar, cancelar, baixar XML e PDF;
+- conferir o endereço do emitente, que eles leem da Receita e não do nosso perfil.
 
-**Critério para seguir:** os passos acima funcionando. Se falhar, trocar só o adaptador.
+Só atende Simples Nacional e MEI: o regime normal exige alíquotas que o cadastro de produtos não tem.
 
 ### 2. NFC-e no balcão (primeira entrega)
 É o caso mais simples: venda presencial, CPF opcional, sem frete.
-- Loja que já emitia NFC-e em outro sistema precisa de outra série ou do próximo número; hoje a série vai fixa em 1.
+- Loja que já emitia NFC-e em outro sistema precisa informar o próximo número (`PUT /v1/emitente`, campo `series`); ainda sem tela.
 - Venda com CNPJ do comprador pede NF-e e é recusada com explicação até a etapa 3.
 - Feito: o recibo do balcão espera a autorização e abre o cupom do provedor (PDF com QR Code) para imprimir. Falta conferir a
   largura numa impressora de 80 mm: a documentação deles diz "layout padrão do cupom", sem a medida.
@@ -58,18 +66,7 @@ Falta:
 - Falta guardar o XML do evento de cancelamento: hoje guardamos só o da nota.
 
 ### 3. NF-e nos pedidos online
-**A DotCompany não serve para esta etapa.** A NF-e dela sai sempre como venda presencial (`indPres` 1) e recusa outro valor
-(guia `fiscal-nfe.md`, lido em 22/12/2026); pedido online é `indPres` 2. Até haver outro provedor, pedido online pago não pede nota sozinho.
-
-Provedores com venda pela internet confirmada na documentação:
-
-| Provedor | Campo | Custo |
-|---|---|---|
-| Fiscal Contora | `presence_indicator`; cita venda em site próprio | R$ 0 até 500 eventos/mês, depois R$ 0,20; CNPJs ilimitados |
-| notas.dev | `presenca: 2` | R$ 0,10 por nota, sem mensalidade; NF-e em beta; até 50 empresas |
-| Focus NFe | `presenca_comprador: 2` | a partir de R$ 94,90/mês; CNPJs ilimitados por R$ 572/mês |
-
-Com o provedor escolhido:
+O notas.dev aceita venda pela internet (`presenca: 2`). Até isto ficar pronto, pedido online pago não pede nota sozinho.
 - pedido online passa a pedir NF-e (até lá é recusado com explicação, para não sair cupom errado);
 - o checkout pede CPF ou CNPJ (hoje só pede no frete nacional);
 - o endereço ganha o código IBGE do município;

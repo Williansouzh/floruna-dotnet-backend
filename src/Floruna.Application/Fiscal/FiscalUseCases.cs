@@ -74,6 +74,9 @@ public interface IFiscalProvider
     /// <summary>XML autorizado (procNFe) de uma nota já emitida.</summary>
     Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken);
 
+    /// <summary>PDF do documento auxiliar (DANFE), pronto para imprimir.</summary>
+    Task<Result<byte[]>> GetDanfeAsync(string providerId, CancellationToken cancellationToken);
+
     /// <summary>Pede a emissão. Falha do provedor (fora do ar, não configurado, HTTP de erro) volta como <c>Error</c>; recusa de negócio vem em <see cref="FiscalEmitResult"/>.</summary>
     Task<Result<FiscalEmitResult>> EmitAsync(FiscalEmitRequest request, CancellationToken cancellationToken);
 }
