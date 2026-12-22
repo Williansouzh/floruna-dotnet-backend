@@ -53,6 +53,22 @@ Falta:
 - com o A1 e o CSC de homologação de uma loja real: autorizar, recusar, cancelar, baixar XML e PDF;
 - conferir o endereço do emitente, que eles leem da Receita e não do nosso perfil.
 
+Roteiro pronto (`NotasDevHomologacaoTests`): emite NFC-e e NF-e em homologação, repete o envio para provar que não sai segunda nota, baixa
+XML e PDF, cancela e testa uma recusa. **Envia o certificado da loja ao notas.dev**: só rodar depois de saber quem opera o serviço. Pasta
+fora do repositório, com permissão só do dono (`chmod 700`):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `notasdev.token` | chave da API |
+| `certificado.pfx`, `certificado.senha` | A1 da loja e a senha |
+| `csc-homologacao.token` | CSC de homologação |
+| `loja.json` | `cnpj`, `razaoSocial`, `inscricaoEstadual`, `regime` (`simples` ou `mei`), `cscId`, `rua`, `numero`, `bairro`, `cidade`, `uf`, `cep` (CNPJ e CEP só com números) |
+
+```bash
+FLORUNA_HOMOLOGACAO_DIR=~/.config/floruna dotnet test tests/Floruna.Api.IntegrationTests \
+  --filter "FullyQualifiedName~NotasDevHomologacao" --logger "console;verbosity=detailed"
+```
+
 Só atende Simples Nacional e MEI: o regime normal exige alíquotas que o cadastro de produtos não tem.
 
 ### 2. NFC-e no balcão (primeira entrega)
