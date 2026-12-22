@@ -126,6 +126,35 @@ internal sealed class NotasDevFiscalProvider(HttpClient http, IOptions<FiscalPro
         return file.IsFailure ? file.Error : Encoding.UTF8.GetString(file.Value).TrimStart('\uFEFF');
     }
 
+    public async Task<Result<string>> GetCancellationXmlAsync(string providerId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(options.Value.ProviderToken))
+        {
+            return NotConfigured();
+        }
+
+        if (NoteRef.Parse(providerId) is not { } note)
+        {
+            return Error.Upstream(ErrorCode, "Esta nota não foi emitida pelo provedor atual.");
+        }
+
+        var reply = await SendAsync(HttpMethod.Get, $"{note.Path}/eventos", note.Cnpj, null, null, cancellationToken);
+        if (!reply.IsSuccess || Property(reply.Body, "eventos") is not { ValueKind: JsonValueKind.Array } events)
+        {
+            return Problem(reply);
+        }
+
+        // Uma tentativa recusada também fica na lista: só vale o evento registrado.
+        var id = events.EnumerateArray().Where(e => Text(e, "tipo") == "cancelamento" && Text(e, "status") == "registrado").Select(e => Text(e, "id")).LastOrDefault();
+        if (string.IsNullOrEmpty(id))
+        {
+            return Error.Upstream(ErrorCode, "O provedor ainda não registrou o evento de cancelamento.");
+        }
+
+        var file = await DownloadAsync(providerId, $"eventos/{Uri.EscapeDataString(id)}/xml", cancellationToken);
+        return file.IsFailure ? file.Error : Encoding.UTF8.GetString(file.Value).TrimStart('\uFEFF');
+    }
+
     public Task<Result<byte[]>> GetDanfeAsync(string providerId, CancellationToken cancellationToken) => DownloadAsync(providerId, "pdf", cancellationToken);
 
     public async Task<Result> CancelAsync(string providerId, string reason, CancellationToken cancellationToken)

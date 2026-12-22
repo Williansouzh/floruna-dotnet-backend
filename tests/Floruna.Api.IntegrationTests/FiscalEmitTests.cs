@@ -29,6 +29,7 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
     {
         Provider.OnEmit = _ => new FiscalEmitResult("prov-1", "authorized", "chave44", "10", "1", "proto", "https://danfe", "https://xml", string.Empty);
         Provider.OnXml = null;
+        Provider.OnCancellationXml = null;
         Provider.EmitsOnlineOrders = true;
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Floruna.Infrastructure.Persistence.FlorunaDbContext>();
@@ -534,7 +535,9 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
 
         var last = Provider.Emissions.Last(e => e.Order.Id == orderId);
         (last.IdempotencyKey, last.PendingProviderId).ShouldBe(($"order:{orderId}:1", string.Empty)); // nota nova, não a cancelada
-        (await ZipAsync(store)).Keys.ShouldBe([$"canceladas/{first}-procNFe.xml", $"{second}-procNFe.xml"], ignoreOrder: true);
+        var archive = await ZipAsync(store);
+        archive.Keys.ShouldBe([$"canceladas/{first}-procNFe.xml", $"canceladas/{first}-procEventoNFe.xml", $"{second}-procNFe.xml"], ignoreOrder: true);
+        archive[$"canceladas/{first}-procEventoNFe.xml"].ShouldBe($"<procEventoNFe>{first}</procEventoNFe>");
 
         // Outra loja não vê nada disso.
         var other = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);
@@ -561,6 +564,29 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
 
         (await ZipAsync(store)).Keys.ShouldBe([$"{key}-procNFe.xml"]);
         Provider.Emissions.Count(e => e.Order.Id == orderId).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_cancellation_event_that_has_not_arrived_is_reported_as_missing_and_fetched_later()
+    {
+        const string key = "35260112345678000199650010000000401000000017";
+        var (store, orderId) = await QueuedAsync();
+        Provider.OnEmit = _ => new FiscalEmitResult("xml-4", "authorized", key, "40", "1", "proto", "", "", string.Empty);
+        Provider.OnCancellationXml = _ => "<procEventoNFe>outra nota</procEventoNFe>";
+        await DrainOutboxAsync();
+        (await store.Admin.PostAsJsonAsync($"/api/v1/fiscal/orders/{orderId}/cancel", new { reason = "Venda desfeita no balcão" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await DrainOutboxAsync();
+
+        var incomplete = await ZipAsync(store);
+        incomplete.Keys.ShouldBe([$"canceladas/{key}-procNFe.xml", "FALTANDO.txt"], ignoreOrder: true);
+        incomplete["FALTANDO.txt"].ShouldContain($"{key} (evento de cancelamento)");
+
+        Provider.OnCancellationXml = null;
+        await store.SeedAsync((db, _) => db.Database.ExecuteSqlRawAsync(
+            "UPDATE outbox_messages SET next_attempt_at = now() - interval '1 second' WHERE state = 'Pending' AND tenant_id = {0} AND type LIKE '%FiscalNoteCancelled'", store.TenantId));
+        await DrainOutboxAsync();
+
+        (await ZipAsync(store)).Keys.ShouldBe([$"canceladas/{key}-procNFe.xml", $"canceladas/{key}-procEventoNFe.xml"], ignoreOrder: true);
     }
 
     [Fact]

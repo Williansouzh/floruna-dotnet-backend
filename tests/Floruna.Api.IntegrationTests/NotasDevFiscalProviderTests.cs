@@ -267,6 +267,21 @@ public sealed class NotasDevFiscalProviderTests
         http.Calls.ShouldAllBe(c => c.Company == Cnpj);
     }
 
+    [Fact]
+    public async Task The_cancellation_xml_comes_from_the_registered_event()
+    {
+        var (provider, http) = Create(
+            (HttpStatusCode.OK, """{"ok":true,"eventos":[{"id":1,"tipo":"carta_correcao","status":"registrado"},{"id":2,"tipo":"cancelamento","status":"recusado"},{"id":3,"tipo":"cancelamento","status":"registrado"}]}"""),
+            (HttpStatusCode.OK, "<procEventoNFe/>"),
+            (HttpStatusCode.OK, """{"ok":true,"eventos":[{"id":2,"tipo":"cancelamento","status":"recusado"}]}"""));
+        var id = $"nfe:{Cnpj}:doc_9";
+
+        (await provider.GetCancellationXmlAsync(id, default)).Value.ShouldBe("<procEventoNFe/>");
+        (await provider.GetCancellationXmlAsync(id, default)).IsFailure.ShouldBeTrue();
+
+        http.Calls.Select(c => (c.Path, c.Company)).ShouldBe([("GET /v1/nfe/doc_9/eventos", Cnpj), ("GET /v1/nfe/doc_9/eventos/3/xml", Cnpj), ("GET /v1/nfe/doc_9/eventos", Cnpj)]);
+    }
+
     [Theory]
     [InlineData(100, new long[] { 1, 1, 1 }, new long[] { 33, 33, 34 })]
     [InlineData(1, new long[] { 5_000, 5_000 }, new long[] { 0, 1 })]

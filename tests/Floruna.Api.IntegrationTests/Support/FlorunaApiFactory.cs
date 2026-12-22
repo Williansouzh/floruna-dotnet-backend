@@ -110,6 +110,12 @@ public sealed class FakeFiscalProvider : IFiscalProvider
         return Task.FromResult(result);
     }
 
+    /// <summary>XML do evento de cancelamento (padrão: um que cita a chave da nota).</summary>
+    public Func<string, Result<string>>? OnCancellationXml { get; set; }
+
+    public Task<Result<string>> GetCancellationXmlAsync(string providerId, CancellationToken cancellationToken) =>
+        Task.FromResult(OnCancellationXml?.Invoke(providerId) ?? $"<procEventoNFe>{_keys.GetValueOrDefault(providerId)}</procEventoNFe>");
+
     public Task<Result<byte[]>> GetDanfeAsync(string providerId, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success(System.Text.Encoding.UTF8.GetBytes($"%PDF {providerId}")));
 

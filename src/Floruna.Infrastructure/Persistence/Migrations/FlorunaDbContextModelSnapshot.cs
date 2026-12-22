@@ -2476,6 +2476,10 @@ namespace Floruna.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("authorized_at");
 
+                    b.Property<string>("CancellationXml")
+                        .HasColumnType("text")
+                        .HasColumnName("cancellation_xml");
+
                     b.Property<string>("Chave")
                         .IsRequired()
                         .HasMaxLength(60)

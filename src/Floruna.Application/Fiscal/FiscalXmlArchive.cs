@@ -13,7 +13,7 @@ namespace Floruna.Application.Fiscal;
 public sealed record FiscalFileResponse(string FileName, string Mime, string ContentBase64);
 
 /// <summary>Nota de um mês, com o XML guardado (null = o provedor ainda não o entregou).</summary>
-public sealed record FiscalArchiveRow(string Chave, string? Xml, bool Cancelled);
+public sealed record FiscalArchiveRow(string Chave, string? Xml, bool Cancelled, string? CancellationXml);
 
 /// <summary>XML da última nota de um pedido.</summary>
 public sealed record GetFiscalXmlQuery(string OrderId) : IQuery<FiscalFileResponse>;
@@ -53,6 +53,40 @@ internal sealed class StoreFiscalXmlHandler(IFiscalRepository repository, IFisca
         }
 
         repository.Add(FiscalXml.Create(tenantContext.RequiredTenantId, note.OrderId, note.Chave, xml.Value, note.AuthorizedAt, clock.GetUtcNow()));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+}
+
+/// <summary>
+/// Nota cancelada: guarda o XML do evento, sem o qual a contabilidade não comprova o cancelamento. Se o XML da nota ainda não chegou,
+/// falha de propósito: a fila repete depois que ele chegar.
+/// </summary>
+internal sealed class StoreFiscalCancellationHandler(IFiscalRepository repository, IFiscalProvider provider, IUnitOfWork unitOfWork)
+    : INotificationHandler<DomainEventNotification<FiscalNoteCancelled>>
+{
+    public async Task Handle(DomainEventNotification<FiscalNoteCancelled> notification, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        var note = notification.Event;
+        var stored = await repository.XmlOfAsync(note.Chave, cancellationToken)
+            ?? throw new InvalidOperationException("O XML da nota cancelada ainda não foi guardado.");
+        if (stored.CancellationXml is not null)
+        {
+            return;
+        }
+
+        var xml = await provider.GetCancellationXmlAsync(note.ProviderId, cancellationToken);
+        if (xml.IsFailure)
+        {
+            throw new InvalidOperationException(xml.Error.Message);
+        }
+
+        if (!xml.Value.Contains(note.Chave, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("O XML de cancelamento devolvido pelo provedor é de outra nota.");
+        }
+
+        stored.AttachCancellation(xml.Value);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
@@ -102,11 +136,17 @@ internal sealed class FiscalXmlHandlers(IFiscalRepository repository, IFiscalPro
                 await WriteAsync(zip, $"{(row.Cancelled ? "canceladas/" : string.Empty)}{row.Chave}-procNFe.xml", row.Xml!, cancellationToken);
             }
 
+            foreach (var row in rows.Where(r => r.CancellationXml is not null))
+            {
+                await WriteAsync(zip, $"canceladas/{row.Chave}-procEventoNFe.xml", row.CancellationXml!, cancellationToken);
+            }
+
             // Um zip incompleto não pode parecer completo para o contador.
-            var missing = rows.Where(r => r.Xml is null).Select(r => r.Chave).ToList();
+            var missing = rows.Where(r => r.Xml is null).Select(r => r.Chave)
+                .Concat(rows.Where(r => r.Cancelled && r.CancellationXml is null).Select(r => $"{r.Chave} (evento de cancelamento)")).ToList();
             if (missing.Count > 0)
             {
-                await WriteAsync(zip, "FALTANDO.txt", "Notas autorizadas cujo XML ainda não foi recebido do provedor:\n" + string.Join('\n', missing) + "\n", cancellationToken);
+                await WriteAsync(zip, "FALTANDO.txt", "XMLs ainda não recebidos do provedor:\n" + string.Join('\n', missing) + "\n", cancellationToken);
             }
         }
 
