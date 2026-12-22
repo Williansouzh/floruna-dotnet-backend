@@ -39,6 +39,12 @@
     "units": "{count} units",
     "footer": "Open the panel to adjust your stock."
   },
+  "fiscalRejected": {
+    "subject": "⚠️ Invoice rejected — {store}",
+    "intro": "The invoice for {name}'s order ({total}) was rejected and will not be resent automatically.",
+    "reason": "Reason",
+    "footer": "Fix what the reason points to and use the retry button on the order, in the panel."
+  },
   "customOrderRequest": {
     "subject": "🧺 New custom order — {store}",
     "heading": "🧺 New custom order",

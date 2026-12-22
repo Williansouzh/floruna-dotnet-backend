@@ -39,6 +39,12 @@
     "units": "{count} un.",
     "footer": "Acesse o painel para ajustar o estoque."
   },
+  "fiscalRejected": {
+    "subject": "⚠️ Nota fiscal recusada — {store}",
+    "intro": "A nota fiscal do pedido de {name} ({total}) foi recusada e não será reenviada sozinha.",
+    "reason": "Motivo",
+    "footer": "Corrija o que o motivo indica e use \"Tentar novamente\" no pedido, no painel."
+  },
   "customOrderRequest": {
     "subject": "🧺 Novo pedido personalizado — {store}",
     "heading": "🧺 Novo pedido personalizado",

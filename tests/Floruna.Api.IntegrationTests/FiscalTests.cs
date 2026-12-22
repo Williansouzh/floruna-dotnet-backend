@@ -251,6 +251,44 @@ public sealed class FiscalTests(FlorunaApiFactory factory)
     }
 
     [Fact]
+    public async Task An_nfe_is_not_cancelled_after_the_order_left_for_delivery()
+    {
+        var (store, orderId) = await PaidOrderAsync();
+        var fake = factory.Services.GetRequiredService<FakeFiscalProvider>();
+        fake.Cancellations.Clear();
+        async Task MoveAsync(OrderStatus status) => await store.SeedAsync(async (db, _) =>
+        {
+            db.Entry(await db.Orders.SingleAsync(o => o.Id == new OrderId(Guid.Parse(orderId)))).Property(o => o.Status).CurrentValue = status;
+            await db.SaveChangesAsync();
+        });
+        await store.SeedAsync(async (db, tenant) =>
+        {
+            var authorized = DateTimeOffset.UtcNow.AddHours(-2);
+            var document = FiscalDocument.CreateFor(tenant, Guid.Parse(orderId), authorized);
+            document.Request(FiscalDocTypes.Nfe, string.Empty, authorized);
+            document.Authorize("prov-nfe", "chave", "1", "1", "proto", "https://d", "https://x", authorized);
+            db.FiscalDocuments.Add(document);
+            await db.SaveChangesAsync();
+        });
+        Task<HttpResponseMessage> CancelAsync() => store.Admin.PostAsJsonAsync($"/api/v1/fiscal/orders/{orderId}/cancel", new { reason = "Pedido cancelado a pedido do cliente" });
+
+        foreach (var status in new[] { OrderStatus.EmEntrega, OrderStatus.Entregue })
+        {
+            await MoveAsync(status);
+            var refused = await CancelAsync();
+            refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).ShouldContain("saiu para entrega");
+        }
+
+        fake.Cancellations.ShouldBeEmpty();
+
+        // Duas horas depois, mas ainda na loja: a janela da NF-e é de 24 horas.
+        await MoveAsync(OrderStatus.EmPreparo);
+        (await CancelAsync()).StatusCode.ShouldBe(HttpStatusCode.OK);
+        fake.Cancellations.Single().ProviderId.ShouldBe("prov-nfe");
+    }
+
+    [Fact]
     public async Task Stores_are_isolated_and_plan_and_role_are_enforced()
     {
         var a = await factory.CreateStoreOnPlanAsync(TenantPlan.Complete);

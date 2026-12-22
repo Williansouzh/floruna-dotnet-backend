@@ -83,13 +83,16 @@ Recusado com o motivo na tela, até haver regra:
 - nota com CNPJ no balcão (faltam nome e endereço);
 - pedido feito antes de ligar a opção, porque não tem o documento.
 
-Falta também: rever o prazo de cancelamento, hoje 30 minutos para os dois tipos de nota. O XML do cancelamento já é guardado e vai no
-zip mensal, na pasta `canceladas`.
+Cancelamento: NFC-e até 30 minutos e NF-e até 24 horas depois da autorização, os tetos nacionais (Ajustes SINIEF 19/16 e 07/05). A NF-e
+não é cancelada depois que o pedido sai para entrega. **A confirmar com o contador:** o prazo do estado da loja, que pode ser menor; nesse
+caso a SEFAZ recusa e o motivo aparece no pedido. O XML do cancelamento é guardado e vai no zip mensal, na pasta `canceladas`.
 
 ### 4. Produção, uma loja piloto
 - VPS no ar, `.env` com o token, A1 e CSC de produção da loja, tributação dos produtos conferida pelo contador.
 - Emitir poucas notas reais, conferir no portal da SEFAZ e cancelar uma.
-- Alerta para nota recusada e para saldo de crédito baixo no provedor.
+- Feito: nota recusada avisa os e-mails de alerta das configurações da loja (sem e-mail cadastrado, só aparece no pedido).
+- Feito: o crédito do notas.dev é conferido a cada 6 horas; com menos de 100 notas, vira aviso nos logs do painel da plataforma. Não há
+  envio por e-mail: é preciso olhar o painel.
 
 ### 5. Depois do piloto
 Carta de correção, inutilização de número, devolução e contingência.

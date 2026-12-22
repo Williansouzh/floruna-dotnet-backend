@@ -50,6 +50,7 @@ internal static class ParityModules
         // Teto largo: com a SEFAZ lenta o provedor segura a resposta por dezenas de segundos. Só a fila chama, nunca a venda.
         services.AddHttpClient<Fiscal.NotasDevFiscalProvider>(http => http.Timeout = TimeSpan.FromSeconds(90));
         services.AddSingleton<Fiscal.FiscalEmitterCache>();
+        services.AddHostedService<Fiscal.FiscalCreditsJob>();
         services.AddTransient<Application.Fiscal.IFiscalProvider>(sp =>
             string.Equals(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Fiscal.FiscalProviderOptions>>().Value.Provider, Fiscal.NotasDevFiscalProvider.Name, StringComparison.OrdinalIgnoreCase)
                 ? sp.GetRequiredService<Fiscal.NotasDevFiscalProvider>()
