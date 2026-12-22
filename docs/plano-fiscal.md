@@ -81,7 +81,8 @@ Recusado com o motivo na tela, até haver regra:
 - nota com CNPJ no balcão (faltam nome e endereço);
 - pedido feito antes de ligar a opção, porque não tem o documento.
 
-Falta também: guardar o XML do cancelamento e rever o prazo de cancelamento, hoje 30 minutos para os dois tipos de nota.
+Falta também: rever o prazo de cancelamento, hoje 30 minutos para os dois tipos de nota. O XML do cancelamento já é guardado e vai no
+zip mensal, na pasta `canceladas`.
 
 ### 4. Produção, uma loja piloto
 - VPS no ar, `.env` com o token, A1 e CSC de produção da loja, tributação dos produtos conferida pelo contador.

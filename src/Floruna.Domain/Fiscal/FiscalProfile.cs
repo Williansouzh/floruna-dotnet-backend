@@ -391,6 +391,7 @@ public sealed class FiscalDocument : AggregateRoot<Guid>, ITenantOwned
         Status = FiscalStatuses.Cancelada;
         LastError = string.Empty;
         UpdatedAt = now;
+        Raise(new FiscalNoteCancelled(OrderId, TenantId, ProviderId, Chave, now));
     }
 }
 
@@ -399,6 +400,9 @@ public sealed record FiscalEmitRequested(Guid DocumentId, Guid OrderId, TenantId
 
 /// <summary>A nota foi autorizada: quem consome a fila busca o XML e guarda a nossa cópia.</summary>
 public sealed record FiscalNoteAuthorized(Guid OrderId, TenantId TenantId, string ProviderId, string Chave, DateTimeOffset AuthorizedAt, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
+
+/// <summary>A nota foi cancelada: quem consome a fila busca o XML do evento de cancelamento e o guarda junto do da nota.</summary>
+public sealed record FiscalNoteCancelled(Guid OrderId, TenantId TenantId, string ProviderId, string Chave, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
 
 /// <summary>
 /// XML autorizado de uma nota (procNFe), guardado por nós. Separado do <see cref="FiscalDocument"/> porque é arquivo morto: uma nota
@@ -428,10 +432,15 @@ public sealed class FiscalXml : AggregateRoot<Guid>, ITenantOwned
 
     public string Xml { get; private set; }
 
+    /// <summary>XML do evento de cancelamento (procEventoNFe); null = nota não cancelada ou evento ainda não recebido.</summary>
+    public string? CancellationXml { get; private set; }
+
     public DateTimeOffset AuthorizedAt { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static FiscalXml Create(TenantId tenantId, Guid orderId, string chave, string xml, DateTimeOffset authorizedAt, DateTimeOffset now) =>
         new(tenantId, orderId, chave, xml, authorizedAt, now);
+
+    public void AttachCancellation(string xml) => CancellationXml = xml;
 }

@@ -74,6 +74,7 @@ internal sealed class FiscalXmlConfiguration : IEntityTypeConfiguration<FiscalXm
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Chave).HasMaxLength(60).IsRequired();
         builder.Property(x => x.Xml).HasColumnType("text").IsRequired();
+        builder.Property(x => x.CancellationXml).HasColumnType("text");
         builder.HasIndex(x => new { x.TenantId, x.Chave }).IsUnique();
         builder.HasIndex(x => new { x.TenantId, x.OrderId });
         builder.HasIndex(x => new { x.TenantId, x.AuthorizedAt });

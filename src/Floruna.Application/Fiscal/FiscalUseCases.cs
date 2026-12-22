@@ -45,6 +45,9 @@ public interface IFiscalRepository
 
     void Add(FiscalXml xml);
 
+    /// <summary>XML guardado de uma nota, para alterar.</summary>
+    Task<FiscalXml?> XmlOfAsync(string chave, CancellationToken cancellationToken);
+
     Task<bool> HasXmlAsync(string chave, CancellationToken cancellationToken);
 
     /// <summary>XML da nota mais recente do pedido.</summary>
@@ -73,6 +76,9 @@ public interface IFiscalProvider
 
     /// <summary>XML autorizado (procNFe) de uma nota já emitida.</summary>
     Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken);
+
+    /// <summary>XML do evento de cancelamento de uma nota já cancelada.</summary>
+    Task<Result<string>> GetCancellationXmlAsync(string providerId, CancellationToken cancellationToken);
 
     /// <summary>PDF do documento auxiliar (DANFE), pronto para imprimir.</summary>
     Task<Result<byte[]>> GetDanfeAsync(string providerId, CancellationToken cancellationToken);

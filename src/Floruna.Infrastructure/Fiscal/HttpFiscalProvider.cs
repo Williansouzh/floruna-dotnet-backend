@@ -63,6 +63,12 @@ internal sealed class HttpFiscalProvider(HttpClient http, IOptions<FiscalProvide
         return file.IsFailure ? file.Error : System.Text.Encoding.UTF8.GetString(file.Value);
     }
 
+    public async Task<Result<string>> GetCancellationXmlAsync(string providerId, CancellationToken cancellationToken)
+    {
+        var file = await DownloadAsync(providerId, "cancellation-xml", cancellationToken);
+        return file.IsFailure ? file.Error : System.Text.Encoding.UTF8.GetString(file.Value);
+    }
+
     public Task<Result<byte[]>> GetDanfeAsync(string providerId, CancellationToken cancellationToken) => DownloadAsync(providerId, "pdf", cancellationToken);
 
     private async Task<Result<byte[]>> DownloadAsync(string providerId, string kind, CancellationToken cancellationToken)

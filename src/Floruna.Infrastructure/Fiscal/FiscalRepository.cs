@@ -21,6 +21,8 @@ internal sealed class FiscalRepository(FlorunaDbContext db) : IFiscalRepository
 
     public Task<bool> HasXmlAsync(string chave, CancellationToken cancellationToken) => db.FiscalXmls.AnyAsync(x => x.Chave == chave, cancellationToken);
 
+    public Task<FiscalXml?> XmlOfAsync(string chave, CancellationToken cancellationToken) => db.FiscalXmls.FirstOrDefaultAsync(x => x.Chave == chave, cancellationToken);
+
     public Task<FiscalXml?> LatestXmlAsync(Guid orderId, CancellationToken cancellationToken) =>
         db.FiscalXmls.AsNoTracking().Where(x => x.OrderId == orderId).OrderByDescending(x => x.AuthorizedAt).FirstOrDefaultAsync(cancellationToken);
 
@@ -29,11 +31,11 @@ internal sealed class FiscalRepository(FlorunaDbContext db) : IFiscalRepository
         var stored = await db.FiscalXmls.AsNoTracking().Where(x => x.AuthorizedAt >= from && x.AuthorizedAt < to)
             .OrderBy(x => x.AuthorizedAt)
             // Vigente é só a nota que o documento do pedido ainda aponta como autorizada; as outras foram canceladas.
-            .Select(x => new FiscalArchiveRow(x.Chave, x.Xml, !db.FiscalDocuments.Any(d => d.Chave == x.Chave && d.Status == FiscalStatuses.Autorizada)))
+            .Select(x => new FiscalArchiveRow(x.Chave, x.Xml, !db.FiscalDocuments.Any(d => d.Chave == x.Chave && d.Status == FiscalStatuses.Autorizada), x.CancellationXml))
             .ToListAsync(cancellationToken);
         var missing = await db.FiscalDocuments.AsNoTracking()
             .Where(d => d.AuthorizedAt >= from && d.AuthorizedAt < to && d.Chave != "" && !db.FiscalXmls.Any(x => x.Chave == d.Chave))
-            .Select(d => new FiscalArchiveRow(d.Chave, null, d.Status != FiscalStatuses.Autorizada))
+            .Select(d => new FiscalArchiveRow(d.Chave, null, d.Status != FiscalStatuses.Autorizada, null))
             .ToListAsync(cancellationToken);
         return [.. stored, .. missing];
     }
