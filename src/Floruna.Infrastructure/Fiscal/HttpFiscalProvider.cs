@@ -11,7 +11,7 @@ public sealed class FiscalProviderOptions
 {
     public const string SectionName = "Fiscal";
 
-    /// <summary><c>dotcompany</c> ou vazio (endpoint neutro em <see cref="ProviderUrl"/>).</summary>
+    /// <summary><c>notasdev</c> ou vazio (endpoint neutro em <see cref="ProviderUrl"/>).</summary>
     public string? Provider { get; set; }
 
     /// <summary>Endpoint neutro do provedor; ele traduz para Focus, PlugNotas etc. Vazio = provedor não configurado.</summary>
@@ -53,20 +53,28 @@ internal sealed class HttpFiscalProvider(HttpClient http, IOptions<FiscalProvide
 
     public async Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken)
     {
+        var file = await DownloadAsync(providerId, "xml", cancellationToken);
+        return file.IsFailure ? file.Error : System.Text.Encoding.UTF8.GetString(file.Value);
+    }
+
+    public Task<Result<byte[]>> GetDanfeAsync(string providerId, CancellationToken cancellationToken) => DownloadAsync(providerId, "pdf", cancellationToken);
+
+    private async Task<Result<byte[]>> DownloadAsync(string providerId, string kind, CancellationToken cancellationToken)
+    {
         var settings = Configured();
         if (settings.IsFailure)
         {
             return settings.Error;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"{settings.Value.ProviderUrl!.TrimEnd('/')}/documents/{Uri.EscapeDataString(providerId)}/xml");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{settings.Value.ProviderUrl!.TrimEnd('/')}/documents/{Uri.EscapeDataString(providerId)}/{kind}");
         request.Headers.Authorization = new("Bearer", settings.Value.ProviderToken);
         try
         {
             using var response = await http.SendAsync(request, cancellationToken);
             return response.IsSuccessStatusCode
-                ? await response.Content.ReadAsStringAsync(cancellationToken)
-                : Error.Upstream("FISCAL_PROVIDER_ERROR", $"O XML da nota respondeu HTTP {(int)response.StatusCode}.");
+                ? await response.Content.ReadAsByteArrayAsync(cancellationToken)
+                : Error.Upstream("FISCAL_PROVIDER_ERROR", $"O arquivo da nota respondeu HTTP {(int)response.StatusCode}.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {

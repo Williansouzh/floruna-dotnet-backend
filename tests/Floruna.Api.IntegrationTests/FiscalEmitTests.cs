@@ -452,6 +452,11 @@ public sealed class FiscalEmitTests(FlorunaApiFactory factory) : IDisposable
         name.ShouldBe($"{first}-procNFe.xml");
         System.Text.Encoding.UTF8.GetString(content).ShouldBe($"<nfeProc>{first}</nfeProc>");
 
+        var (pdfName, pdf) = await FileAsync(await store.Admin.GetAsync($"/api/v1/fiscal/orders/{orderId}/danfe"));
+        pdfName.ShouldBe($"{first}-danfe.pdf");
+        System.Text.Encoding.UTF8.GetString(pdf).ShouldBe("%PDF xml-1");
+        (await store.Shopper.GetAsync($"/api/v1/fiscal/orders/{orderId}/danfe")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
         // Retry de nota autorizada não mexe nela.
         using (var retry = await (await store.Admin.PostAsync($"/api/v1/fiscal/orders/{orderId}/retry", null)).ReadJsonAsync())
         {

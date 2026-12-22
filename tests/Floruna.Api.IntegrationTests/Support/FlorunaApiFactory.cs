@@ -110,6 +110,9 @@ public sealed class FakeFiscalProvider : IFiscalProvider
         return Task.FromResult(result);
     }
 
+    public Task<Result<byte[]>> GetDanfeAsync(string providerId, CancellationToken cancellationToken) =>
+        Task.FromResult(Result.Success(System.Text.Encoding.UTF8.GetBytes($"%PDF {providerId}")));
+
     public Task<Result<string>> GetXmlAsync(string providerId, CancellationToken cancellationToken) =>
         Task.FromResult(OnXml?.Invoke(providerId) ?? $"<nfeProc>{_keys.GetValueOrDefault(providerId)}</nfeProc>");
 

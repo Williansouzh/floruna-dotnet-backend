@@ -50,6 +50,8 @@ public static class FiscalErrors
 
     public static readonly Error XmlNotStored = Error.NotFound("NOT_FOUND", "O XML desta nota ainda não foi recebido do provedor.");
 
+    public static readonly Error DanfeUnavailable = Error.NotFound("NOT_FOUND", "Este pedido não tem nota fiscal autorizada para imprimir.");
+
     public static readonly Error InvalidMonth = Error.Validation("VALIDATION_ERROR", "Informe o mês no formato AAAA-MM.");
 
     public static readonly Error NoNotesInMonth = Error.NotFound("NOT_FOUND", "Nenhuma nota fiscal autorizada neste mês.");

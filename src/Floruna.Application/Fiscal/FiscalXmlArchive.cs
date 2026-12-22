@@ -18,6 +18,9 @@ public sealed record FiscalArchiveRow(string Chave, string? Xml, bool Cancelled)
 /// <summary>XML da última nota de um pedido.</summary>
 public sealed record GetFiscalXmlQuery(string OrderId) : IQuery<FiscalFileResponse>;
 
+/// <summary>PDF da nota do pedido, buscado no provedor na hora (o link dele exige a chave da plataforma).</summary>
+public sealed record GetFiscalDanfeQuery(string OrderId) : IQuery<FiscalFileResponse>;
+
 /// <summary>Todos os XMLs do mês (<c>yyyy-MM</c>, no fuso da loja) num zip: é o que a contabilidade pede.</summary>
 public sealed record ExportFiscalXmlQuery(string? Month) : IQuery<FiscalFileResponse>;
 
@@ -54,10 +57,23 @@ internal sealed class StoreFiscalXmlHandler(IFiscalRepository repository, IFisca
     }
 }
 
-internal sealed class FiscalXmlHandlers(IFiscalRepository repository, ITenantContext tenantContext)
+internal sealed class FiscalXmlHandlers(IFiscalRepository repository, IFiscalProvider provider, ITenantContext tenantContext)
     : IQueryHandler<GetFiscalXmlQuery, FiscalFileResponse>,
+      IQueryHandler<GetFiscalDanfeQuery, FiscalFileResponse>,
       IQueryHandler<ExportFiscalXmlQuery, FiscalFileResponse>
 {
+    public async Task<Result<FiscalFileResponse>> Handle(GetFiscalDanfeQuery request, CancellationToken cancellationToken)
+    {
+        var document = Guid.TryParse(request.OrderId, out var orderId) ? await repository.GetDocumentAsync(orderId, cancellationToken) : null;
+        if (document is not { Status: FiscalStatuses.Autorizada, ProviderId.Length: > 0 })
+        {
+            return FiscalErrors.DanfeUnavailable;
+        }
+
+        var pdf = await provider.GetDanfeAsync(document.ProviderId, cancellationToken);
+        return pdf.IsFailure ? pdf.Error : new FiscalFileResponse($"{document.Chave}-danfe.pdf", "application/pdf", Convert.ToBase64String(pdf.Value));
+    }
+
     public async Task<Result<FiscalFileResponse>> Handle(GetFiscalXmlQuery request, CancellationToken cancellationToken) =>
         Guid.TryParse(request.OrderId, out var orderId) && await repository.LatestXmlAsync(orderId, cancellationToken) is { } stored
             ? new FiscalFileResponse($"{stored.Chave}-procNFe.xml", "application/xml", Convert.ToBase64String(Encoding.UTF8.GetBytes(stored.Xml)))

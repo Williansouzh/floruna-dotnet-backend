@@ -13114,6 +13114,32 @@
         ]
       }
     },
+    "/api/v1/fiscal/orders/{id}/danfe": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "PDF da nota autorizada do pedido (base64).",
+        "tags": [
+          "FiscalDanfe"
+        ]
+      }
+    },
     "/api/v1/fiscal/orders/{id}/retry": {
       "post": {
         "parameters": [
@@ -18861,6 +18887,9 @@
     },
     {
       "name": "Fiscal"
+    },
+    {
+      "name": "FiscalDanfe"
     },
     {
       "name": "Fulfillments"

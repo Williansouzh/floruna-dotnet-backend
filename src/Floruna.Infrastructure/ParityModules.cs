@@ -48,11 +48,11 @@ internal static class ParityModules
         services.AddOptions<Fiscal.FiscalProviderOptions>().BindConfiguration(Fiscal.FiscalProviderOptions.SectionName);
         services.AddHttpClient<Fiscal.HttpFiscalProvider>(http => http.Timeout = TimeSpan.FromSeconds(20));
         // Teto largo: com a SEFAZ lenta o provedor segura a resposta por dezenas de segundos. Só a fila chama, nunca a venda.
-        services.AddHttpClient<Fiscal.DotCompanyFiscalProvider>(http => http.Timeout = TimeSpan.FromSeconds(90));
-        services.AddSingleton<Fiscal.DotCompanyEmitterCache>();
+        services.AddHttpClient<Fiscal.NotasDevFiscalProvider>(http => http.Timeout = TimeSpan.FromSeconds(90));
+        services.AddSingleton<Fiscal.FiscalEmitterCache>();
         services.AddTransient<Application.Fiscal.IFiscalProvider>(sp =>
-            string.Equals(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Fiscal.FiscalProviderOptions>>().Value.Provider, Fiscal.DotCompanyFiscalProvider.Name, StringComparison.OrdinalIgnoreCase)
-                ? sp.GetRequiredService<Fiscal.DotCompanyFiscalProvider>()
+            string.Equals(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Fiscal.FiscalProviderOptions>>().Value.Provider, Fiscal.NotasDevFiscalProvider.Name, StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<Fiscal.NotasDevFiscalProvider>()
                 : sp.GetRequiredService<Fiscal.HttpFiscalProvider>());
         services.AddScoped<Application.Integrations.IWebhookDeliveryStore, Integrations.WebhookDeliveryStore>();
         services.AddHttpClient<Application.Integrations.IWebhookTransport, Integrations.HttpWebhookTransport>(http => http.Timeout = TimeSpan.FromSeconds(10))
