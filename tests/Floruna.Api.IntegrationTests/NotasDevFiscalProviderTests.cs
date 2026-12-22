@@ -46,10 +46,31 @@ public sealed class NotasDevFiscalProviderTests
             Payments = [new FiscalPayment("pix", 10_000), new FiscalPayment("cartao_credito", 3_800)],
         });
 
-    private static (NotasDevFiscalProvider Provider, Script Http) Create(params (HttpStatusCode Status, string Body)[] replies)
+    private static FiscalEmitRequest Delivery(string city = "São Paulo", string state = "SP", string document = "52998224725", string environment = "producao")
+    {
+        var sale = Sale(environment: environment);
+        return sale with
+        {
+            DocType = "nfe",
+            Order = sale.Order with
+            {
+                Origin = "online",
+                Total = 16_300,
+                DeliveryFee = 2_000,
+                GiftCardFee = 500,
+                Payments = [new FiscalPayment("pix", 16_300)],
+                PaidViaGateway = true,
+                Buyer = new FiscalBuyer(document, "Maria Compradora", new FiscalAddress("Rua A", "10", "", "Centro", city, state, "01310-100")),
+            },
+        };
+    }
+
+    private static (NotasDevFiscalProvider Provider, Script Http) Create(params (HttpStatusCode Status, string Body)[] replies) => Create(false, replies);
+
+    private static (NotasDevFiscalProvider Provider, Script Http) Create(bool online, params (HttpStatusCode Status, string Body)[] replies)
     {
         var script = new Script(replies);
-        return (new NotasDevFiscalProvider(new HttpClient(script), Options.Create(new FiscalProviderOptions { Provider = "notasdev", ProviderToken = "nmcp_x" }), new FiscalEmitterCache()), script);
+        return (new NotasDevFiscalProvider(new HttpClient(script), Options.Create(new FiscalProviderOptions { Provider = "notasdev", ProviderToken = "nmcp_x", OnlineOrders = online }), new FiscalEmitterCache()), script);
     }
 
     [Fact]
@@ -121,6 +142,69 @@ public sealed class NotasDevFiscalProviderTests
         (await provider.EmitAsync(sale with { Issuer = sale.Issuer with { Regime = "normal" } }, default)).Value.Message.ShouldContain("Simples Nacional");
         http.Calls.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task An_online_delivery_becomes_an_nfe_to_the_buyer_and_closes_with_the_total()
+    {
+        var (provider, http) = Create(true, [.. Onboarding, (HttpStatusCode.Created, Authorized)]);
+
+        (await provider.EmitAsync(Delivery(), default)).Value.Id.ShouldBe($"nfe:{Cnpj}:doc_9");
+
+        http.Calls[^1].Path.ShouldBe("POST /v1/nfe");
+        using var sent = JsonDocument.Parse(http.Calls[^1].Body);
+        var note = sent.RootElement;
+        note.GetProperty("presenca").GetInt32().ShouldBe(2);
+        var recipient = note.GetProperty("destinatario");
+        recipient.GetProperty("cpf").GetString().ShouldBe("52998224725");
+        recipient.TryGetProperty("cnpj", out _).ShouldBeFalse();
+        recipient.GetProperty("nome").GetString().ShouldBe("Maria Compradora");
+        var address = recipient.GetProperty("endereco");
+        address.GetProperty("codigo_municipio").GetString().ShouldBe("3550308");
+        address.GetProperty("cep").GetString().ShouldBe("01310100");
+
+        decimal Sum(string name) => note.GetProperty("itens").EnumerateArray().Sum(i => i.TryGetProperty(name, out var v) ? v.GetDecimal() : 0);
+        (Sum("frete"), Sum("outras_despesas"), Sum("desconto")).ShouldBe((20m, 5m, 10m));
+        var payments = note.GetProperty("pagamentos").EnumerateArray().ToList();
+        payments.Sum(p => p.GetProperty("valor").GetDecimal()).ShouldBe(150m + 20m + 5m - 10m);
+        payments[0].GetProperty("forma").GetString().ShouldBe("pix");
+    }
+
+    [Fact]
+    public async Task Outside_production_the_buyer_name_is_replaced()
+    {
+        var (provider, http) = Create(true, [.. Onboarding, (HttpStatusCode.Created, Authorized)]);
+
+        await provider.EmitAsync(Delivery(environment: "homologacao"), default);
+
+        http.Calls[^1].Body.ShouldNotContain("Maria Compradora");
+        http.Calls[^1].Body.ShouldContain("SEM VALOR FISCAL");
+    }
+
+    [Fact]
+    public async Task An_online_order_without_a_confirmed_rule_is_refused_with_the_reason_before_any_call()
+    {
+        var (provider, http) = Create(true);
+        async Task<string> ReasonAsync(FiscalEmitRequest request) => (await provider.EmitAsync(request, default)).Value.Message;
+        var delivery = Delivery();
+
+        (await ReasonAsync(Delivery("Rio de Janeiro", "RJ"))).ShouldContain("outro estado");
+        (await ReasonAsync(Delivery("Cidade Inventada"))).ShouldContain("Cidade Inventada/SP");
+        (await ReasonAsync(Delivery(document: ""))).ShouldContain("CPF ou CNPJ");
+        (await ReasonAsync(delivery with { Order = delivery.Order with { Buyer = delivery.Order.Buyer! with { Address = null } } })).ShouldContain("retirada");
+        http.Calls.ShouldBeEmpty();
+
+        var (off, offHttp) = Create();
+        (await off.EmitAsync(delivery, default)).Value.Message.ShouldContain("Pedido online");
+        offHttp.Calls.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("São Paulo", "SP", "3550308")]
+    [InlineData("  sao paulo ", "sp", "3550308")]
+    [InlineData("SANTA BARBARA D OESTE", "SP", "3545803")]
+    [InlineData("Bom Jesus", "PB", "2502201")] // o mesmo nome existe em outros estados
+    [InlineData("São Paulo", "RJ", null)]
+    public void The_city_code_is_found_by_name_and_state(string city, string state, string? expected) => IbgeCities.CodeOf(city, state).ShouldBe(expected);
 
     [Fact]
     public async Task A_pending_note_is_asked_about_and_never_emitted_again()

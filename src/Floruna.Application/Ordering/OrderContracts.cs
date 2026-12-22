@@ -191,7 +191,8 @@ public sealed record CheckoutInput(
     string? CouponCode,
     string? SubstitutionMode,
     long? UseCashback = null,
-    ShippingChoiceInput? Shipping = null);
+    ShippingChoiceInput? Shipping = null,
+    string? BuyerDocument = null);
 
 public sealed record OrderListFilter(string? Status, string? Search, long? MinTotal, long? MaxTotal, int Page, int Limit);
 

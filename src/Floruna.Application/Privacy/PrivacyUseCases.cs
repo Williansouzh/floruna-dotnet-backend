@@ -19,7 +19,7 @@ public sealed record ExportedOrderItem(string Name, string? VariantLabel, int Qu
 public sealed record ExportedOrder(
     string Id, string CreatedAt, string Status, string PaymentStatus, string CustomerName, string CustomerPhone, string? CustomerEmail, string DeliveryMethod,
     DeliveryAddress? Address, GiftCard? GiftCard, string? DeliveryDate, string? DeliveryTimeWindow, IReadOnlyList<ExportedOrderItem> Items,
-    long Subtotal, long Discount, long DeliveryFee, long Total);
+    long Subtotal, long Discount, long DeliveryFee, long Total, string BuyerDocument);
 
 public sealed record ExportedRegistration(string Id, string EventId, string Name, string Phone, string? Email);
 
@@ -221,7 +221,7 @@ internal sealed class PrivacyHandlers(IPrivacyStore store, IAuditRepository audi
                 o.Id.ToString(), CatalogMapping.Iso(o.CreatedAt), OrderStatusContract.ToContract(o.Status), o.PaymentStatus, o.Customer.Name, o.Customer.Phone, o.Customer.Email,
                 o.DeliveryMethod.ToString().ToLowerInvariant(), o.Address, o.GiftCard, o.DeliveryDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
                 o.DeliveryWindow?.ToString().ToLowerInvariant(), [.. o.Items.Select(i => new ExportedOrderItem(i.Name, i.VariantLabel, i.Quantity, i.UnitPriceCents))],
-                o.SubtotalCents, o.DiscountCents, o.DeliveryFeeCents, o.TotalCents))],
+                o.SubtotalCents, o.DiscountCents, o.DeliveryFeeCents, o.TotalCents, o.BuyerDocument))],
             [.. registrations.Select(r => new ExportedRegistration(r.Id.ToString(), r.WorkshopId.ToString(), r.Name, r.Phone, r.Email))]);
     }
 }

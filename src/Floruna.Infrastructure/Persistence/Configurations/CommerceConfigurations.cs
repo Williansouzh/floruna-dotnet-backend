@@ -101,6 +101,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.IdempotencyKey).HasMaxLength(120);
         builder.Property(o => o.CouponCode).HasMaxLength(40);
         builder.Property(o => o.AccessTokenHash).HasMaxLength(64).IsRequired();
+        builder.Property(o => o.BuyerDocument).HasMaxLength(14).IsRequired().HasDefaultValue(string.Empty).ValueGeneratedNever();
         builder.Property(o => o.LinkTokenHash).HasMaxLength(64).IsRequired().HasDefaultValue(string.Empty).ValueGeneratedNever();
 
         // Varreduras das réguas: convite para avaliar (entregue há 7 dias) e lembrete de pagamento.

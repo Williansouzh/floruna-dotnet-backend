@@ -840,6 +840,12 @@
               }
             ]
           },
+          "buyerDocument": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "couponCode": {
             "type": [
               "null",

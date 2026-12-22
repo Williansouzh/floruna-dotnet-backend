@@ -66,12 +66,22 @@ Só atende Simples Nacional e MEI: o regime normal exige alíquotas que o cadast
 - Falta guardar o XML do evento de cancelamento: hoje guardamos só o da nota.
 
 ### 3. NF-e nos pedidos online
-O notas.dev aceita venda pela internet (`presenca: 2`). Até isto ficar pronto, pedido online pago não pede nota sozinho.
-- pedido online passa a pedir NF-e (até lá é recusado com explicação, para não sair cupom errado);
-- o checkout pede CPF ou CNPJ (hoje só pede no frete nacional);
-- o endereço ganha o código IBGE do município;
-- confirmar com o contador CFOP para outro estado, frete, taxa do cartão e cashback na nota;
-- presente: decidir quem é o destinatário, o comprador ou quem recebe as flores.
+Feito e **desligado** (`FISCAL_ONLINE_ORDERS=false`): entrega paga pede NF-e (`presenca: 2`), o checkout pede o CPF ou CNPJ de quem
+compra, e o código IBGE sai de uma tabela embutida (`municipios-ibge.tsv`). Desligado, o checkout não pede nem guarda o documento.
+
+O código assume estas regras, **a confirmar com o contador antes de ligar em produção**:
+- presente: o destinatário é quem compra, com o endereço da entrega;
+- taxa de entrega vai como frete, com `modalidade_frete` 0 (por conta da loja);
+- taxa do cartão vai como outras despesas, e cashback como forma de pagamento;
+- comprador é sempre consumidor final não contribuinte, mesmo com CNPJ.
+
+Recusado com o motivo na tela, até haver regra:
+- entrega em outro estado (o CFOP do produto é o de venda dentro do estado);
+- retirada na loja (falta o endereço do comprador);
+- nota com CNPJ no balcão (faltam nome e endereço);
+- pedido feito antes de ligar a opção, porque não tem o documento.
+
+Falta também: guardar o XML do cancelamento e rever o prazo de cancelamento, hoje 30 minutos para os dois tipos de nota.
 
 ### 4. Produção, uma loja piloto
 - VPS no ar, `.env` com o token, A1 e CSC de produção da loja, tributação dos produtos conferida pelo contador.

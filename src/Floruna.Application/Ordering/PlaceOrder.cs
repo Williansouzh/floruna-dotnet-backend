@@ -48,6 +48,8 @@ internal sealed partial class PlaceOrderValidator : AbstractValidator<PlaceOrder
         RuleFor(x => x.Input.Shipping!.ServiceId).NotEmpty().When(x => x.Input.Shipping is not null).WithMessage("Escolha a opção de frete.");
         RuleFor(x => x.Input.Shipping!.Document).Must(d => TaxDocument.IsValid(d)).When(x => x.Input.Shipping is { ServiceId: not ShippingProviders.FallbackServiceId })
             .WithMessage("Informe um CPF ou CNPJ válido do destinatário para o envio.");
+        RuleFor(x => x.Input.BuyerDocument).Must(d => TaxDocument.IsValid(d)).When(x => !string.IsNullOrWhiteSpace(x.Input.BuyerDocument))
+            .WithMessage("Informe um CPF ou CNPJ válido para a nota fiscal.");
         RuleFor(x => x.Input.GiftCard!.Message).NotEmpty().MaximumLength(300).When(x => x.Input.GiftCard is not null).WithMessage("A mensagem do cartão deve ter até 300 caracteres.");
         RuleFor(x => x.Input.IdempotencyKey).MaximumLength(120);
         RuleFor(x => x.Input.UseCashback).GreaterThanOrEqualTo(0).When(x => x.Input.UseCashback is not null).WithMessage("Cashback inválido.");
@@ -85,6 +87,7 @@ internal sealed class PlaceOrderHandler(
     ISender sender,
     IStoreSettingsRepository storeSettings,
     OrderCompositionResolver compositions,
+    Fiscal.OnlineFiscalPolicy onlineFiscal,
     TimeProvider clock) : ICommandHandler<PlaceOrderCommand, OrderEnvelope>
 {
     public async Task<Result<OrderEnvelope>> Handle(PlaceOrderCommand request, CancellationToken cancellationToken)
@@ -99,6 +102,13 @@ internal sealed class PlaceOrderHandler(
         if (input.IdempotencyKey is { Length: > 0 } key && await orders.FindByIdempotencyKeyAsync(key, cancellationToken) is { } existing)
         {
             return new OrderEnvelope(OrderResponse.From(existing, internalView: false));
+        }
+
+        // CPF/CNPJ só quando a loja emite a nota da entrega; fora disso o que vier é descartado (LGPD: não guardar sem uso).
+        var needsDocument = input.DeliveryMethod == "entrega" && await onlineFiscal.AppliesAsync(cancellationToken);
+        if (needsDocument && string.IsNullOrWhiteSpace(input.BuyerDocument))
+        {
+            return Domain.Fiscal.FiscalErrors.BuyerDocumentRequired;
         }
 
         // 2. Itens com preço DO CATÁLOGO e snapshot (RN-40, RN-43).
@@ -192,7 +202,7 @@ internal sealed class PlaceOrderHandler(
             tenant.Id, input.IdempotencyKey, new CustomerContact(input.CustomerName!.Trim(), input.CustomerPhone!.Trim(), input.CustomerEmail?.Trim().ToLowerInvariant()),
             request.CustomerId, items.Value, totals, method, method == DeliveryMethod.Entrega ? input.Address : null,
             resolved.Value.Date, resolved.Value.Window, resolved.Value.ZoneId, resolved.Value.Slot?.ScopeZoneId, giftCard, coupon?.Id, coupon?.Code,
-            ParseSubstitution(input.SubstitutionMode), nationalShipping), now);
+            ParseSubstitution(input.SubstitutionMode), nationalShipping, needsDocument ? TaxDocument.Digits(input.BuyerDocument) : string.Empty), now);
         if (placed.IsFailure)
         {
             return placed.Error;

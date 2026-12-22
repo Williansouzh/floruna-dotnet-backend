@@ -21,7 +21,7 @@ public sealed record OrderItemRequest(string? ProductId, int Quantity, string? V
 public sealed record CheckoutRequest(
     string? IdempotencyKey, string? CustomerName, string? CustomerPhone, string? CustomerEmail, IReadOnlyList<OrderItemRequest>? Items,
     string? DeliveryMethod, DeliveryAddress? Address, string? DeliveryDate, string? DeliveryTimeWindow, GiftCardInput? GiftCard,
-    string? CouponCode, string? SubstitutionMode, long? UseCashback = null, ShippingChoiceInput? Shipping = null)
+    string? CouponCode, string? SubstitutionMode, long? UseCashback = null, ShippingChoiceInput? Shipping = null, string? BuyerDocument = null)
 {
     public CheckoutInput ToInput() => new(IdempotencyKey, CustomerName, CustomerPhone, CustomerEmail,
         Items?.Select(i => new OrderItemInput(i.ProductId, i.Quantity, i.VariantLabel)).ToList(),
@@ -32,7 +32,7 @@ public sealed record CheckoutRequest(
         },
         DeliveryDate, DeliveryTimeWindow,
         GiftCard is null ? null : new GiftCardInput(GiftCard.Message, GiftCard.From ?? string.Empty, GiftCard.To ?? string.Empty, GiftCard.TemplateId),
-        CouponCode, SubstitutionMode, UseCashback, Shipping);
+        CouponCode, SubstitutionMode, UseCashback, Shipping, BuyerDocument);
 }
 
 public sealed record UpdateOrderStatusRequest(string? Status, string? ExpectedState, string? IdempotencyKey, string? Reason);

@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<Integrations.IWebhookDispatcher, Integrations.WebhookDispatcher>();
         services.AddScoped<Payments.PaymentConfirmation>();
         services.AddScoped<Settings.StoreSettingsReader>();
+        services.AddScoped<Fiscal.OnlineFiscalPolicy>();
         services.AddScoped<Tenants.GoLiveEvaluator>();
         services.AddScoped<Tenants.PlanReconciler>();
 

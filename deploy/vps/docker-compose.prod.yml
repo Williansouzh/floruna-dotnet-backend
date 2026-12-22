@@ -97,6 +97,7 @@ services:
       Fiscal__Provider: ${FISCAL_PROVIDER:-notasdev}
       Fiscal__ProviderUrl: ${FISCAL_PROVIDER_URL:-}
       Fiscal__ProviderToken: ${FISCAL_PROVIDER_TOKEN:-}
+      Fiscal__OnlineOrders: ${FISCAL_ONLINE_ORDERS:-false}
       Authentication__TwoFactorEnabled: ${TWO_FACTOR_ENABLED:-true}
       # Um processo só faz HTTP e jobs (outbox, expirações): a VPS é pequena para separar papéis.
       BackgroundJobs__Enabled: "true"
